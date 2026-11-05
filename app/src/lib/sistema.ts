@@ -6,8 +6,8 @@ export async function abrirExterno(url: string): Promise<void> {
   else window.open(url, '_blank', 'noopener')
 }
 
-export function guardarFicheiro(nome: string, conteudo: string): void {
-  const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/calendar;charset=utf-8' }))
+export function guardarFicheiro(nome: string, conteudo: string, tipo = 'text/calendar;charset=utf-8'): void {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }))
   const a = document.createElement('a')
   a.href = url
   a.download = nome
