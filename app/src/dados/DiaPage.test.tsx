@@ -1,0 +1,60 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { DiaPage } from './DiaPage'
+import { createDayStore, type DayData, type RemoteDays } from './dayStore'
+import { dataLocal } from './resumoDia'
+
+function montar(dados: DayData, versao = 1) {
+  const m = new Map<string, string>()
+  const remote: RemoteDays = {
+    fetchRange: vi.fn(async (from: string) => [{ date: from, dados, versao }]),
+    mergeDay: vi.fn(async (_d: string, patch: DayData) => ({ versao: versao + 1, dados: { ...dados, ...patch } })),
+  }
+  const store = createDayStore({
+    remote,
+    storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) },
+    uid: 'u1',
+    setTimer: () => {},
+  })
+  render(<DiaPage store={store} />)
+  return { remote }
+}
+
+describe('DiaPage', () => {
+  it('mostra os registos guardados', async () => {
+    montar({ waterCount: 3, weight: '80', meals: { lunch: [{ name: 'Arroz', cal: 500 }] } })
+    expect(await screen.findByText('Arroz')).toBeInTheDocument()
+    expect(screen.getByText('80')).toBeInTheDocument()
+    expect(screen.getByText('500')).toBeInTheDocument()
+  })
+
+  it('mostra nomes com HTML como texto', async () => {
+    const nome = '<img src=x onerror="window.__xss=1">'
+    montar({ meals: { lunch: [{ name: nome, cal: 1 }] } })
+    expect(await screen.findByText(nome)).toBeInTheDocument()
+    expect(document.querySelector('.cartao img')).toBeNull()
+  })
+
+  it('o botão de água grava só esse campo', async () => {
+    const { remote } = montar({ waterCount: 3, campoDaAppAntiga: 'manter' })
+    const user = userEvent.setup()
+    await screen.findByText(/de 8 copos/)
+    await waitFor(() => expect(screen.getByText('3', { exact: false })).toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Mais um copo' }))
+    await waitFor(() => expect(remote.mergeDay).toHaveBeenCalled())
+    const [data, patch] = vi.mocked(remote.mergeDay).mock.calls[0]
+    expect(data).toBe(dataLocal(new Date()))
+    expect(patch.waterCount).toBe(4)
+    expect(patch).not.toHaveProperty('campoDaAppAntiga')
+  })
+
+  it('não deixa avançar para o futuro e permite voltar atrás', async () => {
+    montar({})
+    const user = userEvent.setup()
+    expect(screen.getByRole('button', { name: 'Dia seguinte' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Dia anterior' }))
+    expect(screen.getByRole('button', { name: 'Dia seguinte' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Hoje' })).toBeInTheDocument()
+  })
+})

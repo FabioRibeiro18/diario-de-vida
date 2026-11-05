@@ -1,0 +1,194 @@
+// Guarda os registos diários: mostra logo as alterações, envia-as por fila
+// e sobrevive a falhas de rede e a fechar a app.
+//
+// Envia só os campos alterados. O merge_dia junta-os no servidor, por isso esta
+// app pode conviver com a app antiga sem apagar campos que ainda não conhece.
+
+export type DayData = Record<string, unknown>
+
+export type RemoteDay = { date: string; dados: DayData; versao: number }
+
+export type RemoteDays = {
+  fetchRange(from: string, to: string): Promise<RemoteDay[]>
+  mergeDay(date: string, patch: DayData, baseVersao: number | null): Promise<{ versao: number; dados: DayData }>
+}
+
+export type KeyValue = {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
+}
+
+export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
+
+export type DayStore = {
+  getDay(date: string): DayData
+  update(date: string, patch: DayData): void
+  refresh(from: string, to: string): Promise<void>
+  retry(): Promise<void>
+  status(): SyncStatus
+  pendingCount(): number
+  subscribe(listener: () => void): () => void
+}
+
+type Job = { date: string; patch: DayData }
+type Estado = { days: Record<string, { dados: DayData; versao: number | null }>; queue: Job[] }
+
+type Options = {
+  remote: RemoteDays
+  storage: KeyValue
+  uid: string
+  now?: () => Date
+  setTimer?: (fn: () => void, ms: number) => void
+}
+
+export function isNetworkError(erro: unknown): boolean {
+  const msg = erro instanceof Error ? erro.message : String(erro)
+  return /failed to fetch|networkerror|network request failed|load failed|timeout/i.test(msg)
+}
+
+export function createDayStore({ remote, storage, uid, now = () => new Date(), setTimer = setTimeout }: Options): DayStore {
+  const chave = `dv2:${uid}:dias`
+  const estado = carregar()
+  const listeners = new Set<() => void>()
+  let aEnviar: Job | null = null
+  let drenagem: Promise<void> | null = null
+  let falha: 'offline' | 'error' | null = null
+  let tentativas = 0
+  let temporizador = false
+
+  function carregar(): Estado {
+    try {
+      const v = JSON.parse(storage.getItem(chave) ?? 'null') as Partial<Estado> | null
+      if (v && typeof v === 'object') return { days: v.days ?? {}, queue: Array.isArray(v.queue) ? v.queue : [] }
+    } catch {
+      // cópia local corrompida: a nuvem repõe os dados no próximo refresh
+    }
+    return { days: {}, queue: [] }
+  }
+
+  function guardar() {
+    try {
+      storage.setItem(chave, JSON.stringify(estado))
+    } catch (e) {
+      console.error('Não foi possível guardar a cópia local', e)
+    }
+  }
+
+  function avisar() {
+    listeners.forEach((f) => f())
+  }
+
+  function pendentes(date: string): DayData {
+    return Object.assign({}, ...estado.queue.filter((j) => j.date === date).map((j) => j.patch)) as DayData
+  }
+
+  // Alterações feitas durante um envio que falhou seguem juntas na próxima tentativa.
+  function juntarEnviosDoMesmoDia() {
+    estado.queue = estado.queue.reduce<Job[]>((fila, job) => {
+      const anterior = fila[fila.length - 1]
+      if (anterior?.date === job.date) anterior.patch = { ...anterior.patch, ...job.patch }
+      else fila.push(job)
+      return fila
+    }, [])
+  }
+
+  function registarFalha(erro: unknown) {
+    falha = isNetworkError(erro) ? 'offline' : 'error'
+  }
+
+  function agendarNovaTentativa() {
+    if (temporizador) return
+    temporizador = true
+    tentativas += 1
+    const espera = Math.min(300_000, 1000 * 2 ** Math.min(tentativas, 9))
+    setTimer(() => {
+      temporizador = false
+      void drenar()
+    }, espera)
+  }
+
+  function drenar(): Promise<void> {
+    if (drenagem) return drenagem
+    drenagem = (async () => {
+      try {
+        while (estado.queue.length) {
+          const job = estado.queue[0]
+          aEnviar = job
+          avisar()
+          try {
+            const r = await remote.mergeDay(job.date, job.patch, estado.days[job.date]?.versao ?? null)
+            estado.queue.shift()
+            estado.days[job.date] = { dados: { ...r.dados, ...pendentes(job.date) }, versao: r.versao }
+            falha = null
+            tentativas = 0
+            guardar()
+          } catch (e) {
+            aEnviar = null
+            juntarEnviosDoMesmoDia()
+            guardar()
+            registarFalha(e)
+            agendarNovaTentativa()
+            return
+          } finally {
+            aEnviar = null
+          }
+        }
+      } finally {
+        drenagem = null
+        avisar()
+      }
+    })()
+    return drenagem
+  }
+
+  return {
+    getDay(date) {
+      return estado.days[date]?.dados ?? {}
+    },
+
+    update(date, patch) {
+      const completo = { ...patch, savedAt: now().toISOString() }
+      const dia = estado.days[date] ?? { dados: {}, versao: null }
+      estado.days[date] = { ...dia, dados: { ...dia.dados, ...completo } }
+      const ultimo = estado.queue[estado.queue.length - 1]
+      if (ultimo && ultimo.date === date && ultimo !== aEnviar) Object.assign(ultimo.patch, completo)
+      else estado.queue.push({ date, patch: completo })
+      guardar()
+      avisar()
+      void drenar()
+    },
+
+    async refresh(from, to) {
+      try {
+        const dias = await remote.fetchRange(from, to)
+        for (const d of dias) {
+          estado.days[d.date] = { dados: { ...d.dados, ...pendentes(d.date) }, versao: d.versao }
+        }
+        if (!estado.queue.length) falha = null
+        guardar()
+      } catch (e) {
+        registarFalha(e)
+      }
+      avisar()
+    },
+
+    retry() {
+      return drenar()
+    },
+
+    status() {
+      if (aEnviar) return 'syncing'
+      if (falha) return falha
+      return estado.queue.length ? 'syncing' : 'synced'
+    },
+
+    pendingCount() {
+      return estado.queue.length
+    },
+
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+  }
+}
