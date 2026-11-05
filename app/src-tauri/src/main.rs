@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-  diario_de_vida_lib::run();
+    diario_de_vida_lib::run();
 }

@@ -144,3 +144,15 @@ button.ligacao:hover:not(:disabled) { color: var(--teal); filter: none; }
 .relatorio-mes::first-letter { text-transform: uppercase; }
 .relatorio-grelha { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
 .relatorio-grelha small { color: var(--suave); font-size: 12px; }
+.navegacao { flex-wrap: wrap; }
+.form-lista { display: grid; grid-template-columns: minmax(0, 1fr) 90px 130px auto; gap: 8px; }
+.form-lista input, .form-lista select { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.grupo-lista { margin-top: 14px; }
+.grupo-lista h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--suave); }
+.lista-vazia { margin-top: 12px; }
+label.opcao { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--texto); cursor: pointer; }
+label.opcao input { width: 16px; height: 16px; padding: 0; accent-color: var(--serie); }
+.riscado { color: var(--suave); text-decoration: line-through; }
+.acoes-lista { margin-top: 14px; }
+.lista-compras { margin-top: 14px; }
+.pagina > .cartao { max-width: 760px; }

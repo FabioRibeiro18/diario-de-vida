@@ -1,0 +1,18 @@
+import { openUrl } from '@tauri-apps/plugin-opener'
+
+// Na janela do programa, os links abrem no browser do computador.
+export async function abrirExterno(url: string): Promise<void> {
+  if ('__TAURI_INTERNALS__' in window) await openUrl(url)
+  else window.open(url, '_blank', 'noopener')
+}
+
+export function guardarFicheiro(nome: string, conteudo: string): void {
+  const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/calendar;charset=utf-8' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = nome
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1500)
+}

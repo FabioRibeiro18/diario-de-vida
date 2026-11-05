@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react'
 import { LoginForm } from './auth/LoginForm'
+import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
+import { ComprasPage } from './compras/ComprasPage'
+import { criarListaStore } from './compras/lista'
+import { remoteLista } from './compras/listaSupabase'
+import { abrirExterno, guardarFicheiro } from './lib/sistema'
+import { supabase } from './lib/supabase'
 import { entrar, sair, useSession } from './auth/useSession'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
@@ -12,9 +18,24 @@ import { pedirIaSupabase } from './ia/iaSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano } from './passadeira/planoSupabase'
 
+type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'compras' | 'calendario' | 'chat'
+
+const SEPARADORES: { id: Pagina; nome: string }[] = [
+  { id: 'dia', nome: 'Dia' },
+  { id: 'passadeira', nome: 'Passadeira' },
+  { id: 'estatisticas', nome: 'Estatísticas' },
+  { id: 'compras', nome: 'Compras' },
+  { id: 'calendario', nome: 'Calendário' },
+  { id: 'chat', nome: 'Chat IA' },
+]
+
+function copiarTexto(texto: string): Promise<void> {
+  return navigator.clipboard.writeText(texto)
+}
+
 export default function App() {
   const session = useSession()
-  const [pagina, setPagina] = useState<'dia' | 'passadeira' | 'estatisticas' | 'chat'>('dia')
+  const [pagina, setPagina] = useState<Pagina>('dia')
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
@@ -23,6 +44,13 @@ export default function App() {
     [uid],
   )
 
+  const lista = useMemo(() => (uid ? criarListaStore(remoteLista(uid), window.localStorage, uid) : null), [uid])
+  const configCalendario = useMemo(() => async (): Promise<ConfigCalendario> => {
+    const { data, error } = await supabase.from('diario_perfil').select('config').eq('user_id', uid ?? '').maybeSingle()
+    if (error) throw new Error(error.message)
+    const c = (data?.config ?? {}) as { treadmillPlan?: { text?: unknown }; reminders?: ConfigCalendario['preferencias'] }
+    return { plano: typeof c.treadmillPlan?.text === 'string' ? c.treadmillPlan.text : null, preferencias: c.reminders ?? null }
+  }, [uid])
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
 
   if (session === undefined) return <main className="centro" aria-busy="true" />
@@ -40,21 +68,18 @@ export default function App() {
         <div className="topo-esquerda">
           <h1 className="marca">Diário de Vida</h1>
           <nav className="navegacao" aria-label="Secções">
-            <button type="button" className="separador" aria-current={pagina === 'dia' ? 'page' : undefined} onClick={() => setPagina('dia')}>Dia</button>
-            <button type="button" className="separador" aria-current={pagina === 'passadeira' ? 'page' : undefined} onClick={() => {
-              setHoje(dataLocal(new Date()))
-              setPagina('passadeira')
-            }}>Passadeira</button>
-            <button
-              type="button"
-              className="separador"
-              aria-current={pagina === 'estatisticas' ? 'page' : undefined}
-              onClick={() => {
-                setHoje(dataLocal(new Date()))
-                setPagina('estatisticas')
-              }}
-            >Estatísticas</button>
-            <button type="button" className="separador" aria-current={pagina === 'chat' ? 'page' : undefined} onClick={() => setPagina('chat')}>Chat IA</button>
+            {SEPARADORES.map((s) => (
+              <button
+                type="button"
+                key={s.id}
+                className="separador"
+                aria-current={pagina === s.id ? 'page' : undefined}
+                onClick={() => {
+                  setHoje(dataLocal(new Date()))
+                  setPagina(s.id)
+                }}
+              >{s.nome}</button>
+            ))}
           </nav>
         </div>
         <div className="conta">
@@ -69,6 +94,10 @@ export default function App() {
           <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
+        ) : pagina === 'compras' && lista ? (
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} />
+        ) : pagina === 'calendario' ? (
+          <CalendarioPage hoje={hoje} carregar={configCalendario} abrirExterno={abrirExterno} guardarFicheiro={guardarFicheiro} />
         ) : (
           <ChatPage
             uid={session.user.id}
