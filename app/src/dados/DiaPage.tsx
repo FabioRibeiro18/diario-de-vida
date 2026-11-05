@@ -4,6 +4,7 @@ import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
 import { TrabalhoCard } from './TrabalhoCard'
 import type { DayStore, SyncStatus } from './dayStore'
+import type { Estimativa } from '../ia/ia'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 import { BANCO_INICIO } from './trabalho'
 
@@ -21,7 +22,7 @@ function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 }
 
-export function DiaPage({ store }: { store: DayStore }) {
+export function DiaPage({ store, calcularKcal }: { store: DayStore; calcularKcal?: (nome: string) => Promise<Estimativa> }) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   useSyncExternalStore(store.subscribe, store.version)
@@ -102,6 +103,7 @@ export function DiaPage({ store }: { store: DayStore }) {
           diaAnterior={store.getDay(somarDias(data, -1))}
           historico={historico.map((h) => h.dados).reverse()}
           onGuardar={(meals) => store.update(data, { meals })}
+          calcularKcal={calcularKcal}
         />
 
         <DiarioCard key={`diario-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />

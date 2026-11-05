@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import type { Estimativa } from '../ia/ia'
 import type { DayData } from './dayStore'
 import {
   MOMENTOS,
@@ -21,14 +22,41 @@ type Props = {
   diaAnterior: DayData
   historico: DayData[]
   onGuardar: (refeicoes: Refeicoes) => void
+  calcularKcal?: (nome: string) => Promise<Estimativa>
 }
 
 type Removido = { momento: Momento; indice: number; item: ItemRefeicao }
 
-function FormRefeicao({ nomeMomento, onAdicionar }: { nomeMomento: string; onAdicionar: (nome: string, kcal: string) => void }) {
+function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
+  nomeMomento: string
+  onAdicionar: (nome: string, kcal: string, aiCalc: boolean) => void
+  calcularKcal?: (nome: string) => Promise<Estimativa>
+}) {
   const [nome, setNome] = useState('')
   const [kcal, setKcal] = useState('')
+  const [aCalcular, setACalcular] = useState(false)
+  const [estado, setEstado] = useState('')
+  const [calculado, setCalculado] = useState<{ nome: string; kcal: string } | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
+
+  async function calcular() {
+    if (!calcularKcal || !nome.trim()) {
+      campoNome.current?.focus()
+      return
+    }
+    setACalcular(true)
+    setEstado('A calcular…')
+    try {
+      const r = await calcularKcal(nome)
+      setKcal(String(r.kcal))
+      setCalculado({ nome, kcal: String(r.kcal) })
+      setEstado(`Estimativa: P ${r.proteina} g · HC ${r.carbo} g · G ${r.gordura} g. Confirma e carrega em Adicionar.`)
+    } catch (e) {
+      setEstado(e instanceof Error ? e.message : 'Não foi possível calcular. Escreve as calorias à mão.')
+    } finally {
+      setACalcular(false)
+    }
+  }
 
   function submeter(e: FormEvent) {
     e.preventDefault()
@@ -36,9 +64,11 @@ function FormRefeicao({ nomeMomento, onAdicionar }: { nomeMomento: string; onAdi
       campoNome.current?.focus()
       return
     }
-    onAdicionar(nome, kcal)
+    onAdicionar(nome, kcal, calculado?.nome === nome && calculado.kcal === kcal)
     setNome('')
     setKcal('')
+    setEstado('')
+    setCalculado(null)
     campoNome.current?.focus()
   }
 
@@ -65,11 +95,17 @@ function FormRefeicao({ nomeMomento, onAdicionar }: { nomeMomento: string; onAdi
         onChange={(e) => setKcal(e.target.value)}
       />
       <button type="submit" className="secundario">Adicionar</button>
+      {calcularKcal ? (
+        <div className="form-ia">
+          <button type="button" className="sugestao" disabled={aCalcular} aria-label={`Calcular calorias com IA em ${nomeMomento}`} onClick={() => void calcular()}>Calcular com IA</button>
+          <small role="status">{estado}</small>
+        </div>
+      ) : null}
     </form>
   )
 }
 
-export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar }: Props) {
+export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal }: Props) {
   const refeicoes = lerRefeicoes(dia)
   const anterior = lerRefeicoes(diaAnterior)
   const [removido, setRemovido] = useState<Removido | null>(null)
@@ -143,10 +179,11 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar }: Props)
 
               <FormRefeicao
                 nomeMomento={m.nome}
-                onAdicionar={(nome, kcal) => {
+                calcularKcal={calcularKcal}
+                onAdicionar={(nome, kcal, aiCalc) => {
                   setRemovido(null)
                   setAviso('')
-                  onGuardar(adicionar(refeicoes, m.id, nome, kcal))
+                  onGuardar(adicionar(refeicoes, m.id, nome, kcal, aiCalc))
                 }}
               />
 
