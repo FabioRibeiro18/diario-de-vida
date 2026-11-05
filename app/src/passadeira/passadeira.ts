@@ -193,6 +193,11 @@ export function lerPlano(textoPlano: string, hoje: string): SessaoPlano[] {
   return ordenadas.slice(inicio, inicio + 7)
 }
 
+// O texto do plano começa pela data, que os ecrãs já mostram à parte.
+export function descricaoSessao(s: SessaoPlano): string {
+  return s.texto.replace(/^\d{4}-\d{2}-\d{2}\s*[:·-]?\s*/, '')
+}
+
 export type EstadoSessao = 'feito' | 'falhado' | 'hoje' | 'futuro' | 'descanso'
 
 export function estadoDaSessao(s: SessaoPlano, dia: DayData | undefined, hoje: string): EstadoSessao {

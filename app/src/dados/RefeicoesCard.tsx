@@ -23,6 +23,7 @@ type Props = {
   historico: DayData[]
   onGuardar: (refeicoes: Refeicoes) => void
   calcularKcal?: (nome: string) => Promise<Estimativa>
+  horaAgora?: () => string
 }
 
 type Removido = { momento: Momento; indice: number; item: ItemRefeicao }
@@ -105,7 +106,7 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
   )
 }
 
-export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal }: Props) {
+export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, horaAgora }: Props) {
   const refeicoes = lerRefeicoes(dia)
   const anterior = lerRefeicoes(diaAnterior)
   const [removido, setRemovido] = useState<Removido | null>(null)
@@ -183,7 +184,7 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
                 onAdicionar={(nome, kcal, aiCalc) => {
                   setRemovido(null)
                   setAviso('')
-                  onGuardar(adicionar(refeicoes, m.id, nome, kcal, aiCalc))
+                  onGuardar(adicionar(refeicoes, m.id, nome, kcal, aiCalc, horaAgora?.()))
                 }}
               />
 
@@ -200,7 +201,7 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
                       onClick={() => {
                         setRemovido(null)
                         setAviso('')
-                        onGuardar(adicionar(refeicoes, m.id, s.nome, s.kcal))
+                        onGuardar(adicionar(refeicoes, m.id, s.nome, s.kcal, false, horaAgora?.()))
                       }}
                     >
                       {s.nome}{s.kcal ? ` · ${s.kcal}` : ''}

@@ -5,26 +5,50 @@ import { RefeicoesCard } from './RefeicoesCard'
 import { TrabalhoCard } from './TrabalhoCard'
 import type { DayStore, SyncStatus } from './dayStore'
 import type { Estimativa } from '../ia/ia'
+import { Grafico } from '../estatisticas/Grafico'
+import { METRICAS, formatarHorasMin, resumoSerie, serie } from '../estatisticas/estatisticas'
+import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../passadeira/passadeira'
+import { eventosDoDia } from './linhaDoTempo'
+import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
-import { BANCO_INICIO } from './trabalho'
+import { BANCO_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
 
 const ESTADO: Record<SyncStatus, string> = {
-  synced: '☁ Tudo guardado na nuvem',
+  synced: '☁ Tudo guardado',
   syncing: '⟳ A guardar…',
   offline: '📴 Sem ligação. Envio quando a ligação voltar',
   error: '⚠ Erro ao guardar. Nova tentativa em breve',
 }
 
-// dias anteriores usados nas sugestões de refeições
+const PAINEIS = [
+  { id: 'refeicao', nome: 'Refeição' },
+  { id: 'peso', nome: 'Peso' },
+  { id: 'sono', nome: 'Sono' },
+  { id: 'trabalho', nome: 'Trabalho' },
+  { id: 'exercicio', nome: 'Exercício' },
+  { id: 'diario', nome: 'Diário' },
+] as const
+
+type Painel = (typeof PAINEIS)[number]['id']
+
+// dias anteriores usados nas sugestões de refeições e no gráfico de peso
 const DIAS_HISTORICO = Array.from({ length: 30 }, (_, i) => i + 1)
 
 function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 }
 
-export function DiaPage({ store, calcularKcal }: { store: DayStore; calcularKcal?: (nome: string) => Promise<Estimativa> }) {
+type Props = {
+  store: DayStore
+  calcularKcal?: (nome: string) => Promise<Estimativa>
+  carregarPlano?: () => Promise<string | null>
+}
+
+export function DiaPage({ store, calcularKcal, carregarPlano }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
+  const [painel, setPainel] = useState<Painel | null>(null)
+  const [plano, setPlano] = useState<string | null>(null)
   useSyncExternalStore(store.subscribe, store.version)
 
   useEffect(() => {
@@ -48,66 +72,135 @@ export function DiaPage({ store, calcularKcal }: { store: DayStore; calcularKcal
     }
   }, [store, data, hoje])
 
-  const dia = resumirDia(store.getDay(data))
+  useEffect(() => {
+    if (!carregarPlano) return
+    let ativo = true
+    carregarPlano().then((p) => {
+      if (ativo) setPlano(p)
+    }).catch(() => {
+      // sem plano, a página funciona na mesma
+    })
+    return () => {
+      ativo = false
+    }
+  }, [carregarPlano])
+
+  const dados = store.getDay(data)
+  const dia = resumirDia(dados)
+  const peso = paraNumero(dados.weight)
+  const trabalho = calcularDia(dados)
+  const sono = horasDeSono(dados.bedtime, dados.waketime)
+  const banco = bancoDeHoras(store.daysBetween(BANCO_INICIO, hoje))
+  const eventos = eventosDoDia(dados)
   // do mais recente para o mais antigo
   const historico = DIAS_HISTORICO.map((n) => {
     const d = somarDias(data, -n)
     return { data: d, dados: store.getDay(d) }
   })
+  const pesos = serie([...historico, { data, dados }], data, 30, METRICAS.peso)
+  const rPesos = resumoSerie(pesos)
+  const variacao = rPesos.dias > 1 && rPesos.primeiro !== null && rPesos.ultimo !== null ? rPesos.ultimo - rPesos.primeiro : null
+  const sessao = data === hoje && plano ? lerPlano(plano, hoje).find((s) => s.data === hoje) : undefined
+  const proxima = sessao && estadoDaSessao(sessao, dados, hoje) === 'hoje' ? sessao : undefined
+  const registoProxima = proxima ? concluirSessao(proxima) : null
   const mudarCopos = (delta: number) => store.update(data, { waterCount: Math.max(0, dia.copos + delta) })
+  const guardar = (patch: Record<string, unknown>) => store.update(data, patch)
 
   return (
-    <>
+    <div className="pagina-dia">
       <div className="dia-topo">
+        <h2 className="titulo-pagina">{data === hoje ? `Hoje, ${formatarData(data)}` : formatarData(data)}</h2>
         <div className="dia-nav">
-          <button type="button" className="secundario" aria-label="Dia anterior" onClick={() => setData(somarDias(data, -1))}>‹</button>
-          <h2>{data === hoje ? 'Hoje' : formatarData(data)}</h2>
-          <button type="button" className="secundario" aria-label="Dia seguinte" disabled={data >= hoje} onClick={() => setData(somarDias(data, 1))}>›</button>
+          <span role="status" className={`estado estado-${store.status()}`}>{ESTADO[store.status()]}</span>
           {data !== hoje ? <button type="button" className="secundario" onClick={() => setData(hoje)}>Hoje</button> : null}
+          <button type="button" className="secundario quadrado" aria-label="Dia anterior" onClick={() => setData(somarDias(data, -1))}>‹</button>
+          <button type="button" className="secundario quadrado" aria-label="Dia seguinte" disabled={data >= hoje} onClick={() => setData(somarDias(data, 1))}>›</button>
         </div>
-        <span role="status" className={`estado estado-${store.status()}`}>{ESTADO[store.status()]}</span>
       </div>
 
-      <div className="cartoes">
-        <section className="cartao">
-          <h3>Água</h3>
-          <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
-          <div className="acoes">
-            <button type="button" className="secundario" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
-            <button type="button" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ Copo</button>
-          </div>
-        </section>
+      <section className="faixa" aria-label="Resumo do dia">
+        <div><span>Calorias</span><strong>{formatarNumero(dia.kcal)}</strong></div>
+        <div><span>Peso</span><strong>{peso === null ? '—' : formatarNumero(peso)} {peso === null ? null : <small>kg</small>}</strong></div>
+        <div><span>Sono</span><strong>{sono === null ? '—' : formatarHorasMin(sono)}</strong></div>
+        <div><span>Trabalho</span><strong>{trabalho ? formatarHoras(trabalho.trabalhado) : '—'}</strong></div>
+        <div><span>Banco de horas</span><strong className="realce">{formatarSaldo(banco.totalMin)}</strong></div>
+      </section>
 
-        <PesoCard
-          key={`peso-${data}`}
-          dia={store.getDay(data)}
-          historico={historico}
-          horaAgora={horaAgora}
-          onGuardar={(patch) => store.update(data, patch)}
-        />
+      <div className="dia-colunas">
+        <main className="dia-principal">
+          <section className="cartao">
+            <div className="registar" role="group" aria-label="Registar">
+              <span className="registar-rotulo">Registar</span>
+              {PAINEIS.map((p) => (
+                <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(painel === p.id ? null : p.id)}>{p.nome}</button>
+              ))}
+            </div>
+          </section>
 
-        <SonoCard key={`sono-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
+          {painel === 'refeicao' ? (
+            <RefeicoesCard
+              key={data}
+              dia={dados}
+              diaAnterior={store.getDay(somarDias(data, -1))}
+              historico={historico.map((h) => h.dados).reverse()}
+              onGuardar={(meals) => store.update(data, { meals })}
+              calcularKcal={calcularKcal}
+              horaAgora={data === hoje ? horaAgora : undefined}
+            />
+          ) : null}
+          {painel === 'peso' ? <PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /> : null}
+          {painel === 'sono' ? <SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /> : null}
+          {painel === 'trabalho' ? <TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /> : null}
+          {painel === 'exercicio' ? <ExercicioCard key={`exercicio-${data}`} dia={dados} onGuardar={guardar} /> : null}
+          {painel === 'diario' ? <DiarioCard key={`diario-${data}`} dia={dados} onGuardar={guardar} /> : null}
 
-        <ExercicioCard key={`exercicio-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
+          <section className="cartao">
+            <h3>O teu dia</h3>
+            {eventos.length === 0 && !proxima ? <p className="vazio">Ainda não há registos neste dia.</p> : null}
+            <ol className="linha-tempo">
+              {eventos.map((e) => (
+                <li key={e.id}>
+                  <time>{e.hora ?? '—'}</time>
+                  <div>
+                    <span className="linha-titulo">{e.titulo}</span>
+                    {e.detalhe ? <small>{e.detalhe}</small> : null}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {proxima ? (
+              <div className="a-seguir">
+                <div>
+                  <strong>A seguir: passadeira</strong>
+                  <small>{descricaoSessao(proxima)}</small>
+                </div>
+                {registoProxima ? <button type="button" className="secundario" onClick={() => store.update(data, registoProxima)}>Registar sessão</button> : null}
+              </div>
+            ) : null}
+          </section>
+        </main>
 
-        <TrabalhoCard
-          dia={store.getDay(data)}
-          todosOsDias={store.daysBetween(BANCO_INICIO, hoje)}
-          horaAgora={horaAgora}
-          onGuardar={(patch) => store.update(data, patch)}
-        />
-
-        <RefeicoesCard
-          key={data}
-          dia={store.getDay(data)}
-          diaAnterior={store.getDay(somarDias(data, -1))}
-          historico={historico.map((h) => h.dados).reverse()}
-          onGuardar={(meals) => store.update(data, { meals })}
-          calcularKcal={calcularKcal}
-        />
-
-        <DiarioCard key={`diario-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
+        <aside className="dia-lateral" aria-label="Progresso">
+          <section className="cartao">
+            <h3>Água</h3>
+            <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
+            <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
+              <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
+            </div>
+            <div className="acoes">
+              <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
+              <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
+            </div>
+          </section>
+          <Grafico
+            titulo="Peso, 30 dias"
+            unidade="kg"
+            tipo="linha"
+            pontos={pesos}
+            resumo={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg`}
+          />
+        </aside>
       </div>
-    </>
+    </div>
   )
 }

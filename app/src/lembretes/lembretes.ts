@@ -1,6 +1,6 @@
 import type { DayData } from '../dados/dayStore'
 import { paraNumero } from '../dados/pesoSono'
-import { lerPlano } from '../passadeira/passadeira'
+import { descricaoSessao, lerPlano } from '../passadeira/passadeira'
 
 // Mesmo formato de config.reminders da app antiga.
 export type Prefs = {
@@ -65,7 +65,7 @@ export function lembretesDevidos(prefs: Prefs, agora: Date, hoje: string, dia: D
   if (prefs.treino.enabled && dentroDaJanela(prefs.treino.hora, agora)) {
     const fez = (paraNumero(dia.treadmillTime) ?? 0) > 0 || (paraNumero(dia.treadmillDistance) ?? 0) > 0
     const sessao = plano ? lerPlano(plano, hoje).find((s) => s.data === hoje && !s.descanso) : undefined
-    if (sessao && !fez) lista.push({ id: 'treino', titulo: 'Treino de hoje', corpo: `${sessao.texto}. Se não der, fica para amanhã.` })
+    if (sessao && !fez) lista.push({ id: 'treino', titulo: 'Treino de hoje', corpo: `${descricaoSessao(sessao)}. Se não der, fica para amanhã.` })
   }
   return lista.filter((l) => !enviados.includes(l.id))
 }

@@ -35,11 +35,11 @@ function chave(nome: string): string {
   return nome.trim().toLowerCase()
 }
 
-export function adicionar(refeicoes: Refeicoes, momento: Momento, nome: string, kcal: string | number, aiCalc = false): Refeicoes {
+export function adicionar(refeicoes: Refeicoes, momento: Momento, nome: string, kcal: string | number, aiCalc = false, hora?: string): Refeicoes {
   const limpo = nome.trim()
   if (!limpo) return refeicoes
   const cal = Math.max(0, Number.parseInt(String(kcal), 10) || 0)
-  return { ...refeicoes, [momento]: [...itensDe(refeicoes, momento), { name: limpo, cal, aiCalc }] }
+  return { ...refeicoes, [momento]: [...itensDe(refeicoes, momento), { name: limpo, cal, aiCalc, ...(hora ? { hora } : {}) }] }
 }
 
 export function remover(refeicoes: Refeicoes, momento: Momento, indice: number): Refeicoes {

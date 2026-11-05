@@ -7,6 +7,7 @@ import {
   bateuRecorde,
   calorias,
   concluirSessao,
+  descricaoSessao,
   estadoDaSessao,
   estatisticas,
   lerPlano,
@@ -173,7 +174,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
                   <li className="sessao" key={s.data}>
                     <div className="item-nome">
                       <span>{formatarData(s.data)}</span>
-                      <small>{s.texto}</small>
+                      <small>{descricaoSessao(s)}</small>
                     </div>
                     <small className={`estado-sessao estado-${estado}`}>{ROTULO_ESTADO[estado]}</small>
                     {podeConcluir && patch ? (

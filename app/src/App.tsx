@@ -127,6 +127,11 @@ export default function App() {
 
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
 
+  function abrir(p: Pagina) {
+    setHoje(dataLocal(new Date()))
+    setPagina(p)
+  }
+
   if (session === undefined) return <main className="centro" aria-busy="true" />
   if (!session || !store) {
     return (
@@ -138,32 +143,19 @@ export default function App() {
 
   return (
     <div className="shell">
-      <header className="topo">
-        <div className="topo-esquerda">
-          <h1 className="marca">Diário de Vida</h1>
-          <nav className="navegacao" aria-label="Secções">
-            {SEPARADORES.filter((s) => s.id !== 'ranking' || podeVerRanking).map((s) => (
-              <button
-                type="button"
-                key={s.id}
-                className="separador"
-                aria-current={pagina === s.id ? 'page' : undefined}
-                onClick={() => {
-                  setHoje(dataLocal(new Date()))
-                  setPagina(s.id)
-                }}
-              >{s.nome}</button>
-            ))}
-          </nav>
+      <nav className="lateral" aria-label="Secções">
+        <h1 className="marca">Diário de Vida</h1>
+        {SEPARADORES.filter((s) => s.id !== 'ranking' && s.id !== 'conta' || (s.id === 'ranking' && podeVerRanking)).map((s) => (
+          <button type="button" key={s.id} className="lateral-item" aria-current={pagina === s.id ? 'page' : undefined} onClick={() => abrir(s.id)}>{s.nome}</button>
+        ))}
+        <div className="lateral-fim">
+          <button type="button" className="lateral-item" aria-current={pagina === 'conta' ? 'page' : undefined} onClick={() => abrir('conta')}>Conta</button>
+          <button type="button" className="lateral-item" onClick={() => void sair()}>Sair</button>
         </div>
-        <div className="conta">
-          <span title={session.user.email}>{session.user.email}</span>
-          <button type="button" className="secundario" onClick={() => void sair()}>Sair</button>
-        </div>
-      </header>
+      </nav>
       <main className="conteudo">
         {pagina === 'dia' ? (
-          <DiaPage store={store} calcularKcal={(nome) => calcularCalorias(nome, pedirIaSupabase, window.localStorage)} />
+          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIaSupabase, window.localStorage)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
         ) : pagina === 'estatisticas' ? (

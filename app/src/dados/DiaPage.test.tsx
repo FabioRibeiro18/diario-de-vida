@@ -25,7 +25,7 @@ describe('DiaPage', () => {
   it('mostra os registos guardados', async () => {
     montar({ waterCount: 3, weight: '80', meals: { lunch: [{ name: 'Arroz', cal: 500 }] } })
     expect(await screen.findByText('Arroz')).toBeInTheDocument()
-    expect(screen.getByText('80')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resumo do dia' })).toHaveTextContent('80 kg')
     expect(screen.getByText('500')).toBeInTheDocument()
   })
 
