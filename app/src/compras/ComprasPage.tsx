@@ -196,8 +196,9 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
         ) : aviso ? <span>{aviso}</span> : null}
       </div>
 
-      <div className="cartoes">
-        <section className="cartao largo">
+      <div className="dia-colunas">
+        <main className="dia-principal">
+        <section className="cartao">
           <h3>Por comprar ({pendentes.length})</h3>
           <form className="form-lista" onSubmit={adicionar}>
             <input ref={campoNome} name="item" autoComplete="off" aria-label="Item" placeholder="O que falta comprar…" value={nome} onChange={(e) => setNome(e.target.value)} />
@@ -253,8 +254,10 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
             </div>
           ) : null}
         </section>
+        </main>
 
-        <section className="cartao largo">
+        <aside className="dia-lateral coluna-larga" aria-label="Gastos">
+        <section className="cartao">
           <div className="refeicoes-topo">
             <h3>Gasto do mês</h3>
             <p className="valor">{formatarEuros(total)}</p>
@@ -278,6 +281,7 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
             </ul>
           ) : null}
         </section>
+        </aside>
       </div>
     </div>
   )

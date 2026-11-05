@@ -53,10 +53,6 @@ export function eventosDoDia(d: DayData): EventoDia[] {
     })
   }
 
-  if (typeof d.journalEntry === 'string' && d.journalEntry.trim()) {
-    lista.push({ id: 'diario', hora: null, titulo: 'Escreveste no diário', detalhe: '' })
-  }
-
   const comHora = lista.filter((e) => e.hora).sort((a, b) => (a.hora as string).localeCompare(b.hora as string))
   return [...comHora, ...lista.filter((e) => !e.hora)]
 }

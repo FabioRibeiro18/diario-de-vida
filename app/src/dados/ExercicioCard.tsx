@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
 import { INTENSIDADES, novoExercicio } from './trabalho'
 
@@ -81,97 +81,6 @@ export function ExercicioCard({ dia, onGuardar }: { dia: DayData; onGuardar: (pa
         </label>
         <button type="submit" className="secundario campo-inteiro">Adicionar exercício</button>
       </form>
-    </section>
-  )
-}
-
-// Guarda sozinho ao parar de escrever e ao sair do campo, para o texto não se perder.
-export function CampoDiario({ rotulo, valor, onGuardar, linhas = 3, esperaMs = 800 }: {
-  rotulo: string
-  valor: string
-  onGuardar: (texto: string) => void
-  linhas?: number
-  esperaMs?: number
-}) {
-  const [rascunho, setRascunho] = useState<string | null>(null)
-  const pendente = useRef<string | null>(null)
-  const temporizador = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const guardar = useRef(onGuardar)
-  useEffect(() => {
-    guardar.current = onGuardar
-  })
-
-  const gravarPendente = () => {
-    clearTimeout(temporizador.current)
-    if (pendente.current !== null) {
-      guardar.current(pendente.current)
-      pendente.current = null
-    }
-  }
-
-  // ao mudar de dia ou fechar a página, grava o que ficou por gravar
-  useEffect(() => gravarPendente, [])
-
-  return (
-    <label className="campo-inteiro">
-      {rotulo}
-      <textarea
-        rows={linhas}
-        autoComplete="off"
-        value={rascunho ?? valor}
-        onChange={(e) => {
-          const texto = e.target.value
-          setRascunho(texto)
-          pendente.current = texto
-          clearTimeout(temporizador.current)
-          temporizador.current = setTimeout(gravarPendente, esperaMs)
-        }}
-        onBlur={() => {
-          gravarPendente()
-          setRascunho(null)
-        }}
-      />
-    </label>
-  )
-}
-
-const CAMPOS_DIARIO = [
-  { campo: 'journalEntry', rotulo: 'Como foi o dia', linhas: 5 },
-  { campo: 'bestMoment', rotulo: 'Melhor momento', linhas: 2 },
-  { campo: 'gratitude', rotulo: 'Gratidão', linhas: 2 },
-]
-
-const NIVEIS = [
-  { campo: 'energyLevel', rotulo: 'Energia' },
-  { campo: 'stressLevel', rotulo: 'Stress' },
-  { campo: 'anxietyLevel', rotulo: 'Ansiedade' },
-]
-
-function textoDe(dia: DayData, campo: string): string {
-  const v = dia[campo]
-  return typeof v === 'string' || typeof v === 'number' ? String(v) : ''
-}
-
-export function DiarioCard({ dia, onGuardar }: { dia: DayData; onGuardar: (patch: DayData) => void }) {
-  return (
-    <section className="cartao largo">
-      <h3>Diário</h3>
-      <div className="form-campos">
-        {CAMPOS_DIARIO.map(({ campo, rotulo, linhas }) => (
-          <CampoDiario key={campo} rotulo={rotulo} linhas={linhas} valor={textoDe(dia, campo)} onGuardar={(t) => onGuardar({ [campo]: t })} />
-        ))}
-        <div className="niveis campo-inteiro">
-          {NIVEIS.map(({ campo, rotulo }) => (
-            <label key={campo}>
-              {rotulo} (1 a 10)
-              <select name={campo} value={textoDe(dia, campo)} onChange={(e) => onGuardar({ [campo]: e.target.value })}>
-                <option value="">Sem registo</option>
-                {Array.from({ length: 10 }, (_, i) => String(i + 1)).map((n) => <option key={n}>{n}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
-      </div>
     </section>
   )
 }

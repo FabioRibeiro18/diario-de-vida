@@ -135,74 +135,75 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
 
       <p aria-live="polite" className="detalhe">{aviso}</p>
 
-      <div className="cartoes">
-        <section className="cartao">
-          <h3>{data === hoje ? 'Treino de hoje' : formatarData(data)}</h3>
-          <FormTreino
-            key={`${data}|${atual.tempo}|${atual.distancia}|${atual.inclinacao}`}
-            inicial={atual}
-            peso={ultimoPeso(dias)}
-            onGuardar={guardar}
-            onApagar={() => {
-              setAviso('')
-              store.update(data, TREINO_VAZIO)
-            }}
-          />
-        </section>
+      <section className="faixa" aria-label="Progresso">
+        <div><span>Sessões</span><strong>{stats.sessoes}</strong></div>
+        <div><span>Distância total</span><strong>{formatarNumero(stats.km)} <small>km</small></strong></div>
+        <div><span>Tempo total</span><strong>{formatarNumero(stats.minutos)} <small>min</small></strong></div>
+        <div><span>Dias seguidos</span><strong>{stats.sequencia}</strong></div>
+        <div><span>Maior distância</span><strong>{formatarNumero(stats.maiorDistancia)} <small>km</small></strong></div>
+        <div><span>Melhor velocidade</span><strong className="realce">{formatarNumero(stats.melhorVelocidade)} <small>km/h</small></strong></div>
+      </section>
 
-        <section className="cartao">
-          <h3>Progresso</h3>
-          <dl className="metricas">
-            <div><dt>Sessões</dt><dd>{stats.sessoes}</dd></div>
-            <div><dt>Distância total</dt><dd>{formatarNumero(stats.km)} km</dd></div>
-            <div><dt>Tempo total</dt><dd>{formatarNumero(stats.minutos)} min</dd></div>
-            <div><dt>Dias seguidos</dt><dd>{stats.sequencia}</dd></div>
-            <div><dt>Maior distância</dt><dd>{formatarNumero(stats.maiorDistancia)} km</dd></div>
-            <div><dt>Melhor velocidade</dt><dd>{formatarNumero(stats.melhorVelocidade)} km/h</dd></div>
-          </dl>
-        </section>
+      <div className="dia-colunas">
+        <main className="dia-principal">
+          <section className="cartao">
+            <h3>{data === hoje ? 'Treino de hoje' : formatarData(data)}</h3>
+            <FormTreino
+              key={`${data}|${atual.tempo}|${atual.distancia}|${atual.inclinacao}`}
+              inicial={atual}
+              peso={ultimoPeso(dias)}
+              onGuardar={guardar}
+              onApagar={() => {
+                setAviso('')
+                store.update(data, TREINO_VAZIO)
+              }}
+            />
+          </section>
 
-        <section className="cartao largo">
-          <h3>Plano</h3>
-          {sessoes.length === 0 ? <p className="vazio">Sem plano para estes dias. Os planos são criados na app antiga.</p> : (
-            <ul>
-              {sessoes.map((s) => {
-                const estado = estadoDaSessao(s, store.getDay(s.data), hoje)
-                const patch = concluirSessao(s)
-                const podeConcluir = !!patch && (estado === 'hoje' || estado === 'falhado')
-                return (
-                  <li className="sessao" key={s.data}>
-                    <div className="item-nome">
-                      <span>{formatarData(s.data)}</span>
-                      <small>{descricaoSessao(s)}</small>
-                    </div>
-                    <small className={`estado-sessao estado-${estado}`}>{ROTULO_ESTADO[estado]}</small>
-                    {podeConcluir && patch ? (
-                      <button type="button" className="secundario" aria-label={`Registar sessão de ${formatarData(s.data)}`} onClick={() => store.update(s.data, patch)}>Registar</button>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+          <section className="cartao">
+            <h3>Plano</h3>
+            {sessoes.length === 0 ? <p className="vazio">Sem plano para estes dias. Os planos são criados na app antiga.</p> : (
+              <ul className="lista-linhas">
+                {sessoes.map((s) => {
+                  const estado = estadoDaSessao(s, store.getDay(s.data), hoje)
+                  const patch = concluirSessao(s)
+                  const podeConcluir = !!patch && (estado === 'hoje' || estado === 'falhado')
+                  return (
+                    <li className="sessao" key={s.data}>
+                      <div className="item-nome">
+                        <span>{formatarData(s.data)}</span>
+                        <small>{descricaoSessao(s)}</small>
+                      </div>
+                      <small className={`estado-sessao estado-${estado}`}>{ROTULO_ESTADO[estado]}</small>
+                      {podeConcluir && patch ? (
+                        <button type="button" className="secundario" aria-label={`Registar sessão de ${formatarData(s.data)}`} onClick={() => store.update(s.data, patch)}>Registar</button>
+                      ) : null}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </main>
 
-        <section className="cartao largo">
-          <h3>Últimos treinos</h3>
-          {anteriores.length === 0 ? <p className="vazio">Sem treinos registados.</p> : (
-            <ul>
-              {anteriores.map((d) => {
-                const t = lerTreino(d.dados)
-                return (
-                  <li className="linha" key={d.data}>
-                    <button type="button" className="ligacao" onClick={() => setData(d.data)}>{formatarData(d.data)}</button>
-                    <span>{[t.tempo && `${t.tempo} min`, t.distancia && `${t.distancia} km`, t.inclinacao && `${t.inclinacao}%`].filter(Boolean).join(' · ')}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </section>
+        <aside className="dia-lateral" aria-label="Últimos treinos">
+          <section className="cartao">
+            <h3>Últimos treinos</h3>
+            {anteriores.length === 0 ? <p className="vazio">Sem treinos registados.</p> : (
+              <ul className="lista-linhas">
+                {anteriores.map((d) => {
+                  const t = lerTreino(d.dados)
+                  return (
+                    <li className="treino" key={d.data}>
+                      <button type="button" className="ligacao" onClick={() => setData(d.data)}>{formatarData(d.data)}</button>
+                      <small>{[t.tempo && `${t.tempo} min`, t.distancia && `${t.distancia} km`, t.inclinacao && `${t.inclinacao}%`].filter(Boolean).join(' · ')}</small>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </aside>
       </div>
     </div>
   )

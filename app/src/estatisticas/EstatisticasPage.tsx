@@ -78,6 +78,10 @@ export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: strin
     return m === null ? undefined : `Média ${formatarNumero(m >= 100 ? Math.round(m) : m)} ${unidade}`
   }
   const totalKm = resumoSerie(de('km')).total
+  const valorMedia = (nome: string, casas: number) => {
+    const m = resumoSerie(de(nome)).media
+    return m === null ? '—' : formatarNumero(Number(m.toFixed(casas)))
+  }
 
   return (
     <div className="pagina">
@@ -89,6 +93,14 @@ export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: strin
           ))}
         </div>
       </div>
+      <section className="faixa" aria-label="Resumo do período">
+        <div><span>Peso</span><strong>{rPeso.ultimo === null ? '—' : formatarNumero(rPeso.ultimo)} {rPeso.ultimo === null ? null : <small>kg</small>}</strong></div>
+        <div><span>Calorias por dia</span><strong>{valorMedia('kcal', 0)} <small>kcal</small></strong></div>
+        <div><span>Água por dia</span><strong>{valorMedia('agua', 1)} <small>copos</small></strong></div>
+        <div><span>Sono por noite</span><strong>{valorMedia('sono', 1)} <small>h</small></strong></div>
+        <div><span>Passadeira</span><strong className="realce">{formatarNumero(totalKm)} <small>km</small></strong></div>
+      </section>
+
       <div className="cartoes graficos">
         <Grafico titulo="Peso" unidade="kg" tipo="linha" pontos={peso} resumo={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg no período`} />
         <Grafico titulo="Calorias" unidade="kcal" tipo="barras" pontos={de('kcal')} resumo={mediaDe('kcal', 'kcal')} />

@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { DiarioCard, ExercicioCard } from './ExercicioDiarioCards'
+import { ExercicioCard } from './ExercicioCard'
 import { TrabalhoCard } from './TrabalhoCard'
 import type { DayData } from './dayStore'
 
@@ -70,51 +70,5 @@ describe('ExercicioCard', () => {
     expect(guardado).toHaveBeenLastCalledWith({ exercises: [] })
     await user.click(screen.getByRole('button', { name: 'Anular' }))
     expect(guardado).toHaveBeenLastCalledWith({ exercises: [item] })
-  })
-})
-
-describe('DiarioCard', () => {
-  const montar = (dia: DayData) => comEstado(dia, (p) => <DiarioCard {...p} />)
-
-  it('guarda sozinho depois de parar de escrever', () => {
-    vi.useFakeTimers()
-    try {
-      const { guardado } = montar({})
-      fireEvent.change(screen.getByLabelText('Como foi o dia'), { target: { value: 'Um bom dia' } })
-      expect(guardado).not.toHaveBeenCalled()
-      act(() => { vi.advanceTimersByTime(800) })
-      expect(guardado).toHaveBeenCalledWith({ journalEntry: 'Um bom dia' })
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('guarda logo ao sair do campo, sem repetir', () => {
-    vi.useFakeTimers()
-    try {
-      const { guardado } = montar({})
-      const campo = screen.getByLabelText('Gratidão')
-      fireEvent.change(campo, { target: { value: 'Família' } })
-      fireEvent.blur(campo)
-      expect(guardado).toHaveBeenCalledTimes(1)
-      act(() => { vi.advanceTimersByTime(2000) })
-      expect(guardado).toHaveBeenCalledTimes(1)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('não perde o texto ao mudar de dia', () => {
-    const { guardado, unmount } = montar({})
-    fireEvent.change(screen.getByLabelText('Melhor momento'), { target: { value: 'Praia' } })
-    unmount()
-    expect(guardado).toHaveBeenCalledWith({ bestMoment: 'Praia' })
-  })
-
-  it('grava os níveis', () => {
-    const { guardado } = montar({ energyLevel: '5' })
-    expect(screen.getByLabelText('Energia (1 a 10)')).toHaveValue('5')
-    fireEvent.change(screen.getByLabelText('Stress (1 a 10)'), { target: { value: '3' } })
-    expect(guardado).toHaveBeenCalledWith({ stressLevel: '3' })
   })
 })

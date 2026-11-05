@@ -23,12 +23,12 @@ describe('eventosDoDia', () => {
 
   it('devolve lista vazia num dia sem registos e aguenta dados inválidos', () => {
     expect(eventosDoDia({})).toEqual([])
-    expect(eventosDoDia({ meals: 'lixo', exercises: [null, { name: 3 }], waketime: 'x', weight: 'y', journalEntry: '  ' })).toEqual([])
+    expect(eventosDoDia({ meals: 'lixo', exercises: [null, { name: 3 }], waketime: 'x', weight: 'y' })).toEqual([])
   })
 
-  it('inclui trabalho, exercício e diário', () => {
+  it('inclui trabalho e exercício, sem o diário', () => {
     const r = eventosDoDia({ workStart: '09:00', workEnd: '18:00', lunchStart: '13:00', exercises: [{ name: 'Yoga', duration: 20 }], journalEntry: 'Olá' })
-    expect(r.map((e) => e.titulo)).toEqual(['Entrada no trabalho', 'Pausa de almoço', 'Saída do trabalho', 'Yoga', 'Escreveste no diário'])
+    expect(r.map((e) => e.titulo)).toEqual(['Entrada no trabalho', 'Pausa de almoço', 'Saída do trabalho', 'Yoga'])
     expect(r[2].detalhe).toBe('8h00 trabalhadas')
   })
 

@@ -15,7 +15,6 @@ export type ResumoDia = {
   acordar: string
   entrada: string
   saida: string
-  diario: string
 }
 
 function numero(v: unknown): number {
@@ -48,7 +47,6 @@ export function resumirDia(d: DayData): ResumoDia {
     acordar: texto(d.waketime),
     entrada: texto(d.workStart),
     saida: texto(d.workEnd),
-    diario: texto(d.journalEntry),
   }
 }
 

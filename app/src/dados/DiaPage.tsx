@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { DiarioCard, ExercicioCard } from './ExercicioDiarioCards'
+import { ExercicioCard } from './ExercicioCard'
 import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
 import { TrabalhoCard } from './TrabalhoCard'
@@ -26,7 +26,6 @@ const PAINEIS = [
   { id: 'sono', nome: 'Sono' },
   { id: 'trabalho', nome: 'Trabalho' },
   { id: 'exercicio', nome: 'Exercício' },
-  { id: 'diario', nome: 'Diário' },
 ] as const
 
 type Painel = (typeof PAINEIS)[number]['id']
@@ -152,7 +151,6 @@ export function DiaPage({ store, calcularKcal, carregarPlano }: Props) {
           {painel === 'sono' ? <SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /> : null}
           {painel === 'trabalho' ? <TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /> : null}
           {painel === 'exercicio' ? <ExercicioCard key={`exercicio-${data}`} dia={dados} onGuardar={guardar} /> : null}
-          {painel === 'diario' ? <DiarioCard key={`diario-${data}`} dia={dados} onGuardar={guardar} /> : null}
 
           <section className="cartao">
             <h3>O teu dia</h3>
