@@ -5,6 +5,7 @@ import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
 import { dataLocal } from './dados/resumoDia'
+import { EstatisticasPage } from './estatisticas/EstatisticasPage'
 import { ChatPage } from './ia/ChatPage'
 import { calcularCalorias, contextoDoDia } from './ia/ia'
 import { pedirIaSupabase } from './ia/iaSupabase'
@@ -13,7 +14,7 @@ import { carregarPlano } from './passadeira/planoSupabase'
 
 export default function App() {
   const session = useSession()
-  const [pagina, setPagina] = useState<'dia' | 'passadeira' | 'chat'>('dia')
+  const [pagina, setPagina] = useState<'dia' | 'passadeira' | 'estatisticas' | 'chat'>('dia')
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
@@ -44,6 +45,15 @@ export default function App() {
               setHoje(dataLocal(new Date()))
               setPagina('passadeira')
             }}>Passadeira</button>
+            <button
+              type="button"
+              className="separador"
+              aria-current={pagina === 'estatisticas' ? 'page' : undefined}
+              onClick={() => {
+                setHoje(dataLocal(new Date()))
+                setPagina('estatisticas')
+              }}
+            >Estatísticas</button>
             <button type="button" className="separador" aria-current={pagina === 'chat' ? 'page' : undefined} onClick={() => setPagina('chat')}>Chat IA</button>
           </nav>
         </div>
@@ -57,6 +67,8 @@ export default function App() {
           <DiaPage store={store} calcularKcal={(nome) => calcularCalorias(nome, pedirIaSupabase, window.localStorage)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
+        ) : pagina === 'estatisticas' ? (
+          <EstatisticasPage store={store} hoje={hoje} />
         ) : (
           <ChatPage
             uid={session.user.id}

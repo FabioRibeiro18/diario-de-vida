@@ -6,6 +6,7 @@
   --texto: #eef1f6;
   --suave: #9aa3b5;
   --teal: #2dd4bf;
+  --serie: #12a594;
   --erro: #fb7185;
   font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
 }
@@ -116,3 +117,30 @@ button.separador[aria-current='page'] { color: var(--texto); background: var(--b
 button.ligacao { padding: 0; font-weight: 400; font-size: 14px; color: var(--texto); background: transparent; text-decoration: underline; text-underline-offset: 2px; }
 button.ligacao:hover:not(:disabled) { color: var(--teal); filter: none; }
 .cartao li.linha button.ligacao::first-letter { text-transform: uppercase; }
+.separador[aria-pressed='true'] { color: var(--texto); background: var(--borda); }
+.cartoes.graficos { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
+.grafico-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.grafico-topo h3 { margin: 0; }
+.grafico-topo small { color: var(--suave); font-variant-numeric: tabular-nums; }
+.grafico-area { position: relative; }
+.grafico-area svg { display: block; width: 100%; height: auto; }
+.grafico-grelha { stroke: var(--borda); stroke-width: 1; }
+.grafico-eixo { fill: var(--suave); font-size: 11px; font-variant-numeric: tabular-nums; }
+.grafico-marca { fill: var(--serie); }
+.grafico-marca.ativa { fill: var(--teal); }
+.grafico-linha { fill: none; stroke: var(--serie); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.grafico-ponto { fill: var(--serie); stroke: var(--superficie); stroke-width: 2; }
+.grafico-mira { stroke: var(--suave); stroke-width: 1; }
+.grafico-alvo { fill: transparent; }
+.grafico-dica { position: absolute; top: 0; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; font-size: 13px; white-space: nowrap; pointer-events: none; background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; }
+.grafico-dica small { color: var(--suave); }
+.grafico-tabela { margin-top: 8px; font-size: 13px; color: var(--suave); }
+.grafico-tabela summary { cursor: pointer; }
+.grafico-tabela table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; color: var(--texto); }
+.grafico-tabela th, .grafico-tabela td { padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--borda); font-weight: 400; }
+.relatorio .dia-topo { margin-bottom: 12px; }
+.relatorio .dia-topo h3 { margin: 0; }
+.relatorio-mes { min-width: 150px; text-align: center; font-weight: 600; }
+.relatorio-mes::first-letter { text-transform: uppercase; }
+.relatorio-grelha { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; }
+.relatorio-grelha small { color: var(--suave); font-size: 12px; }
