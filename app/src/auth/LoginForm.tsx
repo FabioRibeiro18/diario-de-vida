@@ -26,15 +26,15 @@ export function LoginForm({ onEntrar }: Props) {
 
   return (
     <form className="login" onSubmit={submeter}>
-      <img src="./icon.png" alt="" className="login-icon" />
+      <img src="./icon.png" alt="" width={56} height={56} className="login-icon" />
       <h1>Diário de Vida</h1>
       <label>
         Email
-        <input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input name="email" type="email" autoComplete="email" spellCheck={false} autoFocus required value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
       <label>
         Palavra-passe
-        <input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input name="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
       {erro && <p role="alert" className="erro">{erro}</p>}
       <button type="submit" disabled={aEntrar}>{aEntrar ? 'A entrar…' : 'Entrar'}</button>

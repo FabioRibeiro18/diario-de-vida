@@ -12,6 +12,8 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 body { background: var(--fundo); color: var(--texto); }
+h1, h2 { text-wrap: balance; }
+@media (pointer: fine) { html { overscroll-behavior: none; } }
 .centro { min-height: 100%; display: grid; place-items: center; padding: 24px; }
 .login { width: min(100%, 380px); display: flex; flex-direction: column; gap: 16px; padding: 32px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 16px; }
 .login-icon { width: 56px; height: 56px; border-radius: 14px; align-self: center; }
@@ -20,9 +22,10 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color:
 input { padding: 10px 12px; font: inherit; font-size: 15px; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; }
 input:focus-visible, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 button { padding: 10px 16px; font: inherit; font-weight: 600; color: #04211e; background: var(--teal); border: 0; border-radius: 8px; cursor: pointer; }
-button:hover { filter: brightness(1.08); }
+button:hover:not(:disabled) { filter: brightness(1.08); }
 button:disabled { opacity: .6; cursor: default; }
 button.secundario { color: var(--texto); background: transparent; border: 1px solid var(--borda); font-weight: 500; padding: 6px 12px; }
+button.secundario:hover:not(:disabled) { border-color: var(--suave); background: var(--borda); filter: none; }
 .erro { margin: 0; font-size: 14px; color: var(--erro); }
 .shell { min-height: 100%; display: flex; flex-direction: column; }
 .topo { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px; background: var(--superficie); border-bottom: 1px solid var(--borda); }
@@ -41,7 +44,8 @@ button.secundario:disabled { opacity: .35; }
 .cartao { padding: 18px 20px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 14px; min-width: 0; }
 .cartao.largo { grid-column: 1 / -1; }
 .cartao h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--teal); }
-.valor { margin: 0; font-size: 26px; font-weight: 600; }
+.valor { margin: 0; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.marca { margin: 0; font-size: 16px; font-weight: 700; }
 .valor small { font-size: 13px; font-weight: 400; color: var(--suave); }
 .vazio { margin: 0; font-size: 14px; color: var(--suave); }
 .diario { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }

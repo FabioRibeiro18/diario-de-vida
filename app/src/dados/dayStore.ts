@@ -28,6 +28,8 @@ export type DayStore = {
   status(): SyncStatus
   pendingCount(): number
   subscribe(listener: () => void): () => void
+  // muda sempre que há algo novo para mostrar
+  version(): number
 }
 
 type Job = { date: string; patch: DayData }
@@ -55,6 +57,7 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
   let falha: 'offline' | 'error' | null = null
   let tentativas = 0
   let temporizador = false
+  let versao = 0
 
   function carregar(): Estado {
     try {
@@ -75,6 +78,7 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
   }
 
   function avisar() {
+    versao += 1
     listeners.forEach((f) => f())
   }
 
@@ -189,6 +193,10 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
     subscribe(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
+    },
+
+    version() {
+      return versao
     },
   }
 }

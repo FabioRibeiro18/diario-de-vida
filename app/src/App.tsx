@@ -25,9 +25,9 @@ export default function App() {
   return (
     <div className="shell">
       <header className="topo">
-        <strong>Diário de Vida</strong>
+        <h1 className="marca">Diário de Vida</h1>
         <div className="conta">
-          <span>{session.user.email}</span>
+          <span title={session.user.email}>{session.user.email}</span>
           <button type="button" className="secundario" onClick={() => void sair()}>Sair</button>
         </div>
       </header>

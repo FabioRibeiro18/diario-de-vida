@@ -5,14 +5,14 @@ import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 const ESTADO: Record<SyncStatus, string> = {
   synced: '☁ Tudo guardado na nuvem',
   syncing: '⟳ A guardar…',
-  offline: '📴 Sem ligação. Envio assim que voltar',
-  error: '⚠ Erro ao guardar. Vou tentar de novo',
+  offline: '📴 Sem ligação. Envio quando a ligação voltar',
+  error: '⚠ Erro ao guardar. Nova tentativa em breve',
 }
 
 export function DiaPage({ store }: { store: DayStore }) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
-  useSyncExternalStore(store.subscribe, () => `${store.status()}|${JSON.stringify(store.getDay(data))}`)
+  useSyncExternalStore(store.subscribe, store.version)
 
   useEffect(() => {
     void store.refresh(data, data)
@@ -44,7 +44,7 @@ export function DiaPage({ store }: { store: DayStore }) {
           <button type="button" className="secundario" aria-label="Dia anterior" onClick={() => setData(somarDias(data, -1))}>‹</button>
           <h2>{data === hoje ? 'Hoje' : formatarData(data)}</h2>
           <button type="button" className="secundario" aria-label="Dia seguinte" disabled={data >= hoje} onClick={() => setData(somarDias(data, 1))}>›</button>
-          {data !== hoje && <button type="button" className="secundario" onClick={() => setData(hoje)}>Hoje</button>}
+          {data !== hoje ? <button type="button" className="secundario" onClick={() => setData(hoje)}>Hoje</button> : null}
         </div>
         <span role="status" className={`estado estado-${store.status()}`}>{ESTADO[store.status()]}</span>
       </div>
@@ -69,7 +69,7 @@ export function DiaPage({ store }: { store: DayStore }) {
 
         <section className="cartao">
           <h3>Peso</h3>
-          <p className="valor">{dia.peso || '—'} {dia.peso && <small>kg</small>}</p>
+          <p className="valor">{dia.peso || '—'} {dia.peso ? <small>kg</small> : null}</p>
         </section>
 
         <section className="cartao">
@@ -85,16 +85,16 @@ export function DiaPage({ store }: { store: DayStore }) {
         <section className="cartao">
           <h3>Exercício</h3>
           {dia.exercicios.length === 0 ? <p className="vazio">Sem exercícios registados.</p> : (
-            <ul>{dia.exercicios.map((e, i) => <li key={i}><span>{e.nome}</span>{e.minutos && <small>{e.minutos} min</small>}</li>)}</ul>
+            <ul>{dia.exercicios.map((e, i) => <li key={i}><span>{e.nome}</span>{e.minutos ? <small>{e.minutos} min</small> : null}</li>)}</ul>
           )}
         </section>
 
-        {dia.diario && (
+        {dia.diario ? (
           <section className="cartao largo">
             <h3>Diário</h3>
             <p className="diario">{dia.diario}</p>
           </section>
-        )}
+        ) : null}
       </div>
     </>
   )
