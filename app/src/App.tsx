@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { LoginForm } from './auth/LoginForm'
 import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
 import { ComprasPage } from './compras/ComprasPage'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
 import { criarListaStore } from './compras/lista'
 import { remoteLista } from './compras/listaSupabase'
-import { abrirExterno, guardarFicheiro } from './lib/sistema'
+import { LembretesCard } from './lembretes/LembretesCard'
+import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
+import { abrirExterno, guardarFicheiro, notificar, pedirPermissaoNotificacoes } from './lib/sistema'
+import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { DiaPage } from './dados/DiaPage'
@@ -19,7 +22,7 @@ import { pedirIaSupabase } from './ia/iaSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano } from './passadeira/planoSupabase'
 
-type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'compras' | 'calendario' | 'chat' | 'conta'
+type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
 const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'dia', nome: 'Dia' },
@@ -28,8 +31,17 @@ const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'compras', nome: 'Compras' },
   { id: 'calendario', nome: 'Calendário' },
   { id: 'chat', nome: 'Chat IA' },
+  { id: 'ranking', nome: 'Ranking' },
   { id: 'conta', nome: 'Conta' },
 ]
+
+async function pedirRanking(metrica: string, periodo: string): Promise<LinhaRanking[]> {
+  const { data, error } = await supabase.rpc('ranking', { p_metrica: metrica, p_periodo: periodo })
+  if (error) throw new Error(error.message)
+  return ((data ?? []) as LinhaRanking[]).map((l) => ({ ...l, valor: Number(l.valor) || 0 }))
+}
+
+const VERIFICAR_LEMBRETES_MS = 30_000
 
 function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
@@ -73,6 +85,46 @@ export default function App() {
     },
     guardarFicheiro,
   }), [uid])
+  const [config, setConfig] = useState<unknown>(null)
+  const [podeVerRanking, setPodeVerRanking] = useState(false)
+  const prefs: Prefs = useMemo(() => lerPrefs(config), [config])
+
+  useEffect(() => {
+    if (!uid) return
+    let ativo = true
+    void contaApi.lerConfig().then((c) => {
+      if (ativo) setConfig(c)
+    }).catch(() => {
+      // sem rede: os lembretes ficam desligados até voltar a carregar
+    })
+    void Promise.all([
+      supabase.from('admins').select('user_id').eq('user_id', uid).maybeSingle(),
+      supabase.from('competicao_participantes').select('ativo').eq('user_id', uid).maybeSingle(),
+    ]).then(([adm, par]) => {
+      if (ativo) setPodeVerRanking(!!adm.data || !!par.data?.ativo)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [uid, contaApi])
+
+  useEffect(() => {
+    if (!uid || !store || !prefs.enabled) return
+    const verificar = () => {
+      const agora = new Date()
+      const dia = dataLocal(agora)
+      const plano = (config as { treadmillPlan?: { text?: unknown } } | null)?.treadmillPlan?.text
+      const enviados = lerEnviados(window.localStorage, uid, dia)
+      const devidos = lembretesDevidos(prefs, agora, dia, store.getDay(dia), typeof plano === 'string' ? plano : null, enviados)
+      if (!devidos.length) return
+      devidos.forEach((l) => notificar(l.titulo, l.corpo))
+      guardarEnviados(window.localStorage, uid, dia, [...enviados, ...devidos.map((l) => l.id)])
+    }
+    verificar()
+    const t = setInterval(verificar, VERIFICAR_LEMBRETES_MS)
+    return () => clearInterval(t)
+  }, [uid, store, prefs, config])
+
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
 
   if (session === undefined) return <main className="centro" aria-busy="true" />
@@ -90,7 +142,7 @@ export default function App() {
         <div className="topo-esquerda">
           <h1 className="marca">Diário de Vida</h1>
           <nav className="navegacao" aria-label="Secções">
-            {SEPARADORES.map((s) => (
+            {SEPARADORES.filter((s) => s.id !== 'ranking' || podeVerRanking).map((s) => (
               <button
                 type="button"
                 key={s.id}
@@ -119,7 +171,27 @@ export default function App() {
         ) : pagina === 'compras' && lista ? (
           <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} />
         ) : pagina === 'conta' ? (
-          <ContaPage store={store} hoje={hoje} email={session.user.email ?? ''} horaAgora={horaAgora} api={contaApi} />
+          <ContaPage
+            store={store}
+            hoje={hoje}
+            email={session.user.email ?? ''}
+            horaAgora={horaAgora}
+            api={contaApi}
+            extra={(
+              <LembretesCard
+                key={config === null ? 'a-carregar' : 'pronto'}
+                inicial={prefs}
+                pedirPermissao={pedirPermissaoNotificacoes}
+                onGuardar={async (p) => {
+                  const { error } = await supabase.rpc('merge_config', { p_patch: { reminders: p } })
+                  if (error) throw new Error(error.message)
+                  setConfig({ ...(config as object | null), reminders: p })
+                }}
+              />
+            )}
+          />
+        ) : pagina === 'ranking' ? (
+          <RankingPage pedir={pedirRanking} />
         ) : pagina === 'calendario' ? (
           <CalendarioPage hoje={hoje} carregar={configCalendario} abrirExterno={abrirExterno} guardarFicheiro={guardarFicheiro} />
         ) : (

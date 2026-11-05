@@ -160,3 +160,8 @@ label.opcao input { width: 16px; height: 16px; padding: 0; accent-color: var(--s
 .login button.ligacao { align-self: center; font-size: 13px; color: var(--suave); }
 .barra { height: 8px; margin-top: 12px; overflow: hidden; background: var(--borda); border-radius: 999px; }
 .barra i { display: block; height: 100%; background: var(--serie); border-radius: 999px; }
+.seletor { width: auto; padding: 6px 10px; }
+.tabela-ranking { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.tabela-ranking th, .tabela-ranking td { padding: 8px; text-align: left; border-bottom: 1px solid var(--borda); }
+.tabela-ranking th { font-size: 12px; font-weight: 500; color: var(--suave); }
+.linha-eu td { font-weight: 600; background: var(--borda); }

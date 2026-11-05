@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { mensagemDeErro } from '../auth/authErrors'
 import type { DayStore } from '../dados/dayStore'
 import { calcularImc, faltaParaObjetivo, formatarNumero, paraNumero } from '../dados/pesoSono'
@@ -12,7 +12,7 @@ export type ContaApi = {
   guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
 }
 
-type Props = { store: DayStore; hoje: string; email: string; horaAgora: () => string; api: ContaApi }
+type Props = { store: DayStore; hoje: string; email: string; horaAgora: () => string; api: ContaApi; extra?: ReactNode }
 
 const INICIO = '2000-01-01'
 
@@ -97,7 +97,7 @@ function FormPalavraPasse({ onAlterar }: { onAlterar: (nova: string) => Promise<
   )
 }
 
-export function ContaPage({ store, hoje, email, horaAgora, api }: Props) {
+export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) {
   useSyncExternalStore(store.subscribe, store.version)
   const [config, setConfig] = useState<unknown>(undefined)
   const [erroConfig, setErroConfig] = useState('')
@@ -184,6 +184,8 @@ export function ContaPage({ store, hoje, email, horaAgora, api }: Props) {
           <h3>Palavra-passe</h3>
           <FormPalavraPasse onAlterar={api.alterarPalavraPasse} />
         </section>
+
+        {extra}
 
         <section className="cartao">
           <h3>Os teus dados</h3>
