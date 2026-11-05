@@ -7,6 +7,7 @@ type Props = {
   storage: KeyValue
   pedir: PedirIa
   contexto: () => string
+  aviso: string
 }
 
 // Mostra **negrito** sem interpretar HTML vindo da IA.
@@ -16,7 +17,7 @@ function comNegrito(texto: string): ReactNode[] {
   )
 }
 
-export function ChatPage({ uid, storage, pedir, contexto }: Props) {
+export function ChatPage({ uid, storage, pedir, contexto, aviso }: Props) {
   const [mensagens, setMensagens] = useState(() => carregarChat(storage, uid))
   const [texto, setTexto] = useState('')
   const [aPensar, setAPensar] = useState(false)
@@ -81,7 +82,7 @@ export function ChatPage({ uid, storage, pedir, contexto }: Props) {
           <button type="button" className="secundario" onClick={limpar}>{confirmarLimpar ? 'Confirmar limpeza' : 'Limpar conversa'}</button>
         ) : null}
       </div>
-      <p className="detalhe">As mensagens e os totais de hoje (água, peso, sono e calorias) são enviados a um serviço de IA externo. Notas e diário não são enviados.</p>
+      <p className="detalhe">{aviso}</p>
 
       <div className="chat-log">
         {mensagens.length === 0 ? <p className="vazio">Pergunta o que quiseres sobre a tua rotina.</p> : null}

@@ -7,7 +7,7 @@ import { criarListaStore } from './compras/lista'
 import { remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
-import { abrirExterno, guardarFicheiro, notificar, pedirPermissaoNotificacoes } from './lib/sistema'
+import { abrirExterno, guardarFicheiro, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
@@ -18,6 +18,8 @@ import { dataLocal } from './dados/resumoDia'
 import { EstatisticasPage } from './estatisticas/EstatisticasPage'
 import { ChatPage } from './ia/ChatPage'
 import { calcularCalorias, contextoDoDia } from './ia/ia'
+import { IaCard } from './ia/IaCard'
+import { criarIaLocal, criarPedirIa, lerModo } from './ia/iaLocal'
 import { pedirIaSupabase } from './ia/iaSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano } from './passadeira/planoSupabase'
@@ -42,6 +44,9 @@ async function pedirRanking(metrica: string, periodo: string): Promise<LinhaRank
 }
 
 const VERIFICAR_LEMBRETES_MS = 30_000
+
+// A escolha fica em cada computador, porque cada um tem o seu Ollama.
+const pedirIa = criarPedirIa(criarIaLocal(transporteOllama, window.localStorage), pedirIaSupabase, () => lerModo(window.localStorage))
 
 function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
@@ -86,6 +91,7 @@ export default function App() {
     guardarFicheiro,
   }), [uid])
   const [config, setConfig] = useState<unknown>(null)
+  const [modoIa, setModoIa] = useState(() => lerModo(window.localStorage))
   const [podeVerRanking, setPodeVerRanking] = useState(false)
   const prefs: Prefs = useMemo(() => lerPrefs(config), [config])
 
@@ -155,7 +161,7 @@ export default function App() {
       </nav>
       <main className="conteudo">
         {pagina === 'dia' ? (
-          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIaSupabase, window.localStorage)} />
+          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
         ) : pagina === 'estatisticas' ? (
@@ -170,6 +176,8 @@ export default function App() {
             horaAgora={horaAgora}
             api={contaApi}
             extra={(
+              <>
+              <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard
                 key={config === null ? 'a-carregar' : 'pronto'}
                 inicial={prefs}
@@ -180,6 +188,7 @@ export default function App() {
                   setConfig({ ...(config as object | null), reminders: p })
                 }}
               />
+              </>
             )}
           />
         ) : pagina === 'ranking' ? (
@@ -190,7 +199,10 @@ export default function App() {
           <ChatPage
             uid={session.user.id}
             storage={window.localStorage}
-            pedir={pedirIaSupabase}
+            pedir={pedirIa}
+            aviso={modoIa === 'local'
+              ? 'A conversa fica neste computador: o modelo corre aqui e nada segue para serviços de IA externos.'
+              : 'A conversa usa o modelo deste computador. Se falhar, as mensagens e os totais de hoje seguem para um serviço de IA externo.'}
             contexto={() => contextoDoDia(store.getDay(dataLocal(new Date())))}
           />
         )}

@@ -84,7 +84,7 @@ describe('prompt do chat', () => {
 
 describe('ChatPage', () => {
   const montar = (pedir: PedirIa, storage = memoria()) => {
-    render(<ChatPage uid="u" storage={storage} pedir={pedir} contexto={() => 'ctx'} />)
+    render(<ChatPage uid="u" storage={storage} pedir={pedir} contexto={() => 'ctx'} aviso="Fica aqui" />)
     return { user: userEvent.setup(), campo: screen.getByRole('textbox', { name: 'Mensagem' }), storage }
   }
 

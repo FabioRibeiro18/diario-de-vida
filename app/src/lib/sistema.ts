@@ -1,5 +1,7 @@
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import type { TransporteOllama } from '../ia/iaLocal'
 
 // Na janela do programa, os links abrem no browser do computador.
 export async function abrirExterno(url: string): Promise<void> {
@@ -26,4 +28,9 @@ export async function pedirPermissaoNotificacoes(): Promise<boolean> {
 
 export function notificar(titulo: string, corpo: string): void {
   if ('__TAURI_INTERNALS__' in window) sendNotification({ title: titulo, body: corpo })
+}
+
+export const transporteOllama: TransporteOllama = {
+  modelos: () => invoke<string>('ollama_modelos'),
+  chat: (corpo) => invoke<string>('ollama_chat', { corpo }),
 }
