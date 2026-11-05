@@ -8,7 +8,7 @@ import { dataLocal } from './resumoDia'
 function montar(dados: DayData, versao = 1) {
   const m = new Map<string, string>()
   const remote: RemoteDays = {
-    fetchRange: vi.fn(async (from: string) => [{ date: from, dados, versao }]),
+    fetchRange: vi.fn(async (_from: string, to: string) => [{ date: to, dados, versao }]),
     mergeDay: vi.fn(async (_d: string, patch: DayData) => ({ versao: versao + 1, dados: { ...dados, ...patch } })),
   }
   const store = createDayStore({

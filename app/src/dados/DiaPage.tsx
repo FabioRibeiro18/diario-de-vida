@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { RefeicoesCard } from './RefeicoesCard'
 import type { DayStore, SyncStatus } from './dayStore'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 
@@ -9,13 +10,17 @@ const ESTADO: Record<SyncStatus, string> = {
   error: '⚠ Erro ao guardar. Nova tentativa em breve',
 }
 
+// dias anteriores usados nas sugestões de refeições
+const DIAS_HISTORICO = Array.from({ length: 30 }, (_, i) => i + 1)
+
 export function DiaPage({ store }: { store: DayStore }) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   useSyncExternalStore(store.subscribe, store.version)
 
   useEffect(() => {
-    void store.refresh(data, data)
+    const carregar = () => store.refresh(somarDias(data, -DIAS_HISTORICO.length), data)
+    void carregar()
     const voltou = () => {
       // a app pode ficar aberta de um dia para o outro
       const agora = dataLocal(new Date())
@@ -24,7 +29,7 @@ export function DiaPage({ store }: { store: DayStore }) {
         if (data === hoje) setData(agora)
       }
       void store.retry()
-      void store.refresh(data, data)
+      void carregar()
     }
     window.addEventListener('online', voltou)
     window.addEventListener('focus', voltou)
@@ -60,14 +65,6 @@ export function DiaPage({ store }: { store: DayStore }) {
         </section>
 
         <section className="cartao">
-          <h3>Refeições</h3>
-          <p className="valor">{dia.kcal} <small>kcal</small></p>
-          {dia.refeicoes.length === 0 ? <p className="vazio">Sem refeições registadas.</p> : (
-            <ul>{dia.refeicoes.map((m, i) => <li key={i}><span>{m.nome}</span><small>{m.momento} · {m.kcal} kcal</small></li>)}</ul>
-          )}
-        </section>
-
-        <section className="cartao">
           <h3>Peso</h3>
           <p className="valor">{dia.peso || '—'} {dia.peso ? <small>kg</small> : null}</p>
         </section>
@@ -88,6 +85,14 @@ export function DiaPage({ store }: { store: DayStore }) {
             <ul>{dia.exercicios.map((e, i) => <li key={i}><span>{e.nome}</span>{e.minutos ? <small>{e.minutos} min</small> : null}</li>)}</ul>
           )}
         </section>
+
+        <RefeicoesCard
+          key={data}
+          dia={store.getDay(data)}
+          diaAnterior={store.getDay(somarDias(data, -1))}
+          historico={DIAS_HISTORICO.map((n) => store.getDay(somarDias(data, -n)))}
+          onGuardar={(meals) => store.update(data, { meals })}
+        />
 
         {dia.diario ? (
           <section className="cartao largo">

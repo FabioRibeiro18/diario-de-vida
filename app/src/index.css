@@ -53,3 +53,21 @@ button.secundario:disabled { opacity: .35; }
 .cartao ul { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .cartao li { display: flex; flex-direction: column; font-size: 14px; overflow-wrap: anywhere; }
 .cartao li small { color: var(--suave); }
+.refeicoes-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.refeicoes-topo h3 { margin: 0; }
+.refeicoes-aviso { display: flex; align-items: center; gap: 10px; min-height: 8px; margin: 8px 0; font-size: 13px; color: var(--suave); }
+.momentos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px 28px; }
+.momento { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.momento-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--suave); }
+.momento h4 { margin: 0; font-size: 15px; font-weight: 600; color: var(--texto); }
+.cartao ul.itens { margin: 0; gap: 4px; }
+.cartao .itens li { flex-direction: row; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--borda); }
+.item-nome { flex: 1; min-width: 0; }
+.cartao .itens small { white-space: nowrap; font-variant-numeric: tabular-nums; }
+button.remover { padding: 2px 8px; font-size: 16px; line-height: 1; color: var(--suave); background: transparent; }
+button.remover:hover:not(:disabled) { color: var(--erro); filter: none; }
+.form-refeicao { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; gap: 8px; }
+.form-refeicao input { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
+button.sugestao { max-width: 100%; padding: 4px 10px; font-size: 12px; font-weight: 400; color: var(--suave); background: transparent; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.sugestao:hover:not(:disabled) { color: var(--texto); border-color: var(--suave); filter: none; }

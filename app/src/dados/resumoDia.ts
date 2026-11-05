@@ -1,11 +1,5 @@
 import type { DayData } from './dayStore'
-
-const REFEICOES: Record<string, string> = {
-  breakfast: 'Pequeno-almoço',
-  lunch: 'Almoço',
-  dinner: 'Jantar',
-  snacks: 'Lanches',
-}
+import { MOMENTOS } from './refeicoes'
 
 export type Refeicao = { momento: string; nome: string; kcal: number }
 export type Exercicio = { nome: string; minutos: number | null }
@@ -40,8 +34,8 @@ function lista(v: unknown): Record<string, unknown>[] {
 // Os registos antigos e os backups importados podem ter valores em falta ou inválidos.
 export function resumirDia(d: DayData): ResumoDia {
   const meals = d.meals && typeof d.meals === 'object' ? (d.meals as Record<string, unknown>) : {}
-  const refeicoes = Object.entries(REFEICOES).flatMap(([chave, momento]) =>
-    lista(meals[chave]).map((m) => ({ momento, nome: texto(m.name), kcal: numero(m.cal) })),
+  const refeicoes = MOMENTOS.flatMap(({ id, nome: momento }) =>
+    lista(meals[id]).map((m) => ({ momento, nome: texto(m.name), kcal: numero(m.cal) })),
   )
   return {
     copos: Math.max(0, numero(d.waterCount)),
