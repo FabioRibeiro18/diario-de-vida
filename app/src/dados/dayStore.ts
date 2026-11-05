@@ -22,6 +22,7 @@ export type SyncStatus = 'synced' | 'syncing' | 'offline' | 'error'
 
 export type DayStore = {
   getDay(date: string): DayData
+  daysBetween(from: string, to: string): { data: string; dados: DayData }[]
   update(date: string, patch: DayData): void
   refresh(from: string, to: string): Promise<void>
   retry(): Promise<void>
@@ -148,6 +149,13 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
   return {
     getDay(date) {
       return estado.days[date]?.dados ?? {}
+    },
+
+    daysBetween(from, to) {
+      return Object.keys(estado.days)
+        .filter((d) => d >= from && d <= to)
+        .sort()
+        .map((d) => ({ data: d, dados: estado.days[d].dados }))
     },
 
     update(date, patch) {

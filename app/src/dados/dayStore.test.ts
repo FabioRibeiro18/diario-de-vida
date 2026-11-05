@@ -136,6 +136,15 @@ describe('createDayStore', () => {
     expect(store.pendingCount()).toBe(1)
   })
 
+  it('lista os dias de um intervalo por ordem', async () => {
+    const { remote } = servidor()
+    const store = criar({ ...remote, mergeDay: () => new Promise(() => {}) })
+    store.update('2026-03-02', { a: 1 })
+    store.update('2026-03-01', { a: 2 })
+    store.update('2026-02-01', { a: 3 })
+    expect(store.daysBetween('2026-03-01', '2026-03-31').map((d) => d.data)).toEqual(['2026-03-01', '2026-03-02'])
+  })
+
   it('mantém os dados de cada conta separados', () => {
     const { remote } = servidor()
     const storage = memoria()

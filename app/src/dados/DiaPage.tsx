@@ -1,8 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { DiarioCard, ExercicioCard } from './ExercicioDiarioCards'
 import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
+import { TrabalhoCard } from './TrabalhoCard'
 import type { DayStore, SyncStatus } from './dayStore'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
+import { BANCO_INICIO } from './trabalho'
 
 const ESTADO: Record<SyncStatus, string> = {
   synced: '☁ Tudo guardado na nuvem',
@@ -24,7 +27,7 @@ export function DiaPage({ store }: { store: DayStore }) {
   useSyncExternalStore(store.subscribe, store.version)
 
   useEffect(() => {
-    const carregar = () => store.refresh(somarDias(data, -DIAS_HISTORICO.length), data)
+    const carregar = () => store.refresh(BANCO_INICIO < somarDias(data, -DIAS_HISTORICO.length) ? BANCO_INICIO : somarDias(data, -DIAS_HISTORICO.length), hoje)
     void carregar()
     const voltou = () => {
       // a app pode ficar aberta de um dia para o outro
@@ -84,17 +87,14 @@ export function DiaPage({ store }: { store: DayStore }) {
 
         <SonoCard key={`sono-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
 
-        <section className="cartao">
-          <h3>Trabalho</h3>
-          <p className="valor">{dia.entrada || '—'} <small>até</small> {dia.saida || '—'}</p>
-        </section>
+        <ExercicioCard key={`exercicio-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
 
-        <section className="cartao">
-          <h3>Exercício</h3>
-          {dia.exercicios.length === 0 ? <p className="vazio">Sem exercícios registados.</p> : (
-            <ul>{dia.exercicios.map((e, i) => <li key={i}><span>{e.nome}</span>{e.minutos ? <small>{e.minutos} min</small> : null}</li>)}</ul>
-          )}
-        </section>
+        <TrabalhoCard
+          dia={store.getDay(data)}
+          todosOsDias={store.daysBetween(BANCO_INICIO, hoje)}
+          horaAgora={horaAgora}
+          onGuardar={(patch) => store.update(data, patch)}
+        />
 
         <RefeicoesCard
           key={data}
@@ -104,12 +104,7 @@ export function DiaPage({ store }: { store: DayStore }) {
           onGuardar={(meals) => store.update(data, { meals })}
         />
 
-        {dia.diario ? (
-          <section className="cartao largo">
-            <h3>Diário</h3>
-            <p className="diario">{dia.diario}</p>
-          </section>
-        ) : null}
+        <DiarioCard key={`diario-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
       </div>
     </>
   )

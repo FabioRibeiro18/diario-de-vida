@@ -39,8 +39,8 @@ describe('DiaPage', () => {
   it('o botão de água grava só esse campo', async () => {
     const { remote } = montar({ waterCount: 3, campoDaAppAntiga: 'manter' })
     const user = userEvent.setup()
-    await screen.findByText(/de 8 copos/)
-    await waitFor(() => expect(screen.getByText('3', { exact: false })).toBeInTheDocument())
+    const copos = await screen.findByText(/de 8 copos/)
+    await waitFor(() => expect(copos.parentElement).toHaveTextContent('3 de 8 copos'))
     await user.click(screen.getByRole('button', { name: 'Mais um copo' }))
     await waitFor(() => expect(remote.mergeDay).toHaveBeenCalled())
     const [data, patch] = vi.mocked(remote.mergeDay).mock.calls[0]
