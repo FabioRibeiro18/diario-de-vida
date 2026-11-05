@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
 import type { DayStore, SyncStatus } from './dayStore'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
@@ -12,6 +13,10 @@ const ESTADO: Record<SyncStatus, string> = {
 
 // dias anteriores usados nas sugestões de refeições
 const DIAS_HISTORICO = Array.from({ length: 30 }, (_, i) => i + 1)
+
+function horaAgora() {
+  return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+}
 
 export function DiaPage({ store }: { store: DayStore }) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
@@ -40,6 +45,11 @@ export function DiaPage({ store }: { store: DayStore }) {
   }, [store, data, hoje])
 
   const dia = resumirDia(store.getDay(data))
+  // do mais recente para o mais antigo
+  const historico = DIAS_HISTORICO.map((n) => {
+    const d = somarDias(data, -n)
+    return { data: d, dados: store.getDay(d) }
+  })
   const mudarCopos = (delta: number) => store.update(data, { waterCount: Math.max(0, dia.copos + delta) })
 
   return (
@@ -64,15 +74,15 @@ export function DiaPage({ store }: { store: DayStore }) {
           </div>
         </section>
 
-        <section className="cartao">
-          <h3>Peso</h3>
-          <p className="valor">{dia.peso || '—'} {dia.peso ? <small>kg</small> : null}</p>
-        </section>
+        <PesoCard
+          key={`peso-${data}`}
+          dia={store.getDay(data)}
+          historico={historico}
+          horaAgora={horaAgora}
+          onGuardar={(patch) => store.update(data, patch)}
+        />
 
-        <section className="cartao">
-          <h3>Sono</h3>
-          <p className="valor">{dia.deitar || '—'} <small>até</small> {dia.acordar || '—'}</p>
-        </section>
+        <SonoCard key={`sono-${data}`} dia={store.getDay(data)} onGuardar={(patch) => store.update(data, patch)} />
 
         <section className="cartao">
           <h3>Trabalho</h3>
@@ -90,7 +100,7 @@ export function DiaPage({ store }: { store: DayStore }) {
           key={data}
           dia={store.getDay(data)}
           diaAnterior={store.getDay(somarDias(data, -1))}
-          historico={DIAS_HISTORICO.map((n) => store.getDay(somarDias(data, -n)))}
+          historico={historico.map((h) => h.dados).reverse()}
           onGuardar={(meals) => store.update(data, { meals })}
         />
 

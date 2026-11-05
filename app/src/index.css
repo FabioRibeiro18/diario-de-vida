@@ -71,3 +71,8 @@ button.remover:hover:not(:disabled) { color: var(--erro); filter: none; }
 .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
 button.sugestao { max-width: 100%; padding: 4px 10px; font-size: 12px; font-weight: 400; color: var(--suave); background: transparent; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.sugestao:hover:not(:disabled) { color: var(--texto); border-color: var(--suave); filter: none; }
+.detalhe { margin: 4px 0 0; font-size: 13px; color: var(--suave); }
+.form-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.form-campos input { min-width: 0; width: 100%; padding: 8px 10px; font-size: 14px; }
+.campo-inteiro { grid-column: 1 / -1; }
+.cartao li.linha { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; }
