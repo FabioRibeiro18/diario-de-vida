@@ -89,6 +89,24 @@ describe('lógica do Budget', () => {
     expect(investidoPorMes(orc)).toEqual([{ mes: '2026-01', valor: 500 }, { mes: '2026-02', valor: 1200 }])
   })
 
+  it('investimentos: ganho e perda a partir do preço médio', () => {
+    const base = { ticker: 'T', pctObjetivo: 0, precoData: '' }
+    const orc = { ...ORCAMENTO_VAZIO, investimentos: [
+      { ...base, id: 'a', nome: 'A', qtd: 2, preco: 1500, precoMedio: 1000 },
+      { ...base, id: 'b', nome: 'B', qtd: 1, preco: 500, precoMedio: 1000 },
+      { ...base, id: 'c', nome: 'C', qtd: 1, preco: 500 },
+      { ...base, id: 'd', nome: 'D', qtd: 0, preco: 500, precoMedio: 1000 },
+    ] }
+    const r = estadoInvestimentos(orc)
+    expect(r.linhas[0]).toMatchObject({ ganho: 1000, ganhoPct: 50 })
+    expect(r.linhas[1]).toMatchObject({ ganho: -500, ganhoPct: -50 })
+    expect(r.linhas[2].ganho).toBeUndefined()
+    expect(r.linhas[3].ganho).toBeUndefined()
+    expect(r.ganho).toBe(500)
+    expect(r.ganhoPct).toBeCloseTo(16.67, 2)
+    expect(r.comMedia).toBe(2)
+  })
+
   it('investimentos: total, percentagem atual e desvio do objetivo', () => {
     const r = estadoInvestimentos({ ...ORCAMENTO_VAZIO, investimentos: [
       { id: 'a', nome: 'A', ticker: '', pctObjetivo: 50, qtd: 2, preco: 1000, precoData: '' },
@@ -198,6 +216,27 @@ describe('páginas do menu lateral', () => {
     ver('investimentos')
     expect(screen.getByRole('textbox', { name: 'Preço de X' })).toBeInTheDocument()
     expect(screen.queryByRole('textbox', { name: 'Objetivo de Férias' })).toBeNull()
+  })
+
+  it('guarda o preço médio em cêntimos e mostra-o na tabela', async () => {
+    const base = { id: 'i', nome: 'X', ticker: 'XPTO', pctObjetivo: 100, qtd: 1, preco: 1000, precoData: '2026-01-01', cotacaoEm: '2026-11-06' }
+    const onMudar = vi.fn()
+    const { unmount } = render(<OrcamentoView parte="investimentos" estado={ESTADO} orc={{ ...ORCAMENTO_VAZIO, investimentos: [base] }} hoje="2026-11-06" onMudar={onMudar} />)
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Preço médio de X' }))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Preço médio de X' }), '12,50')
+    await userEvent.tab()
+    expect(onMudar.mock.lastCall?.[0].investimentos[0].precoMedio).toBe(1250)
+    unmount()
+
+    render(<OrcamentoView parte="tudo" estado={ESTADO} orc={{ ...ORCAMENTO_VAZIO, investimentos: [{ ...base, precoMedio: 1250 }] }} hoje="2026-11-06" onMudar={vi.fn()} />)
+    expect(screen.getByRole('columnheader', { name: 'Preço médio' })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: /12,50/ })).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: /−2,50.*[(]−20/ })).toBeInTheDocument()
+  })
+
+  it('o preço médio sobrevive a guardar e voltar a ler', () => {
+    const estado = normalizarEstado(JSON.stringify({ movimentos: [], orcamento: { investimentos: [{ id: 'i', nome: 'X', ticker: 'XPTO', precoMedio: 1250 }] } }))
+    expect(estado.orcamento?.investimentos[0].precoMedio).toBe(1250)
   })
 
   it('o separador Orçamento mantém todas as secções', () => {

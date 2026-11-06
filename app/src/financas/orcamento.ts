@@ -10,7 +10,7 @@ export type Compra = { mes: string; qtd: number; valor: number }
 export type MesFolha = { mes: string; entradas: number; despesas: number; poupanca: number }
 // O preço guarda-se em euros; isto guarda a cotação de onde veio
 export type PrecoOrigem = { valor: number; moeda: 'EUR' | 'USD'; cambio?: number }
-export type Investimento = { id: string; nome: string; ticker: string; pctObjetivo: number; qtd: number; preco: number; precoData: string; compras?: Compra[]; foraDaCarteira?: boolean; simbolo?: string; cotacaoEm?: string; precoOrigem?: PrecoOrigem }
+export type Investimento = { id: string; nome: string; ticker: string; pctObjetivo: number; qtd: number; preco: number; precoData: string; compras?: Compra[]; foraDaCarteira?: boolean; simbolo?: string; cotacaoEm?: string; precoOrigem?: PrecoOrigem; precoMedio?: number }
 export type Pagamento = { valor: number; data: string }
 export type Cobranca = { id: string; nome: string; valor: number; pagamentos: Pagamento[] }
 export type Desejo = { id: string; quem: string; oque: string; site: string; qtd: number; valor: number; prioridade: string }
@@ -46,7 +46,7 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
     pctPoupanca: o.pctPoupanca === undefined ? 80 : numero(o.pctPoupanca),
     historico: lista(o.historico, (x) => ({ mes: texto(x.mes), entradas: numero(x.entradas), despesas: numero(x.despesas), poupanca: numero(x.poupanca) })),
     objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),
-    investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
+    investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(numero(x.precoMedio) > 0 ? { precoMedio: numero(x.precoMedio) } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
     cobrancas: lista(o.cobrancas, (x) => ({ id: texto(x.id), nome: texto(x.nome), valor: numero(x.valor), pagamentos: lista(x.pagamentos, (p) => ({ valor: numero(p.valor), data: texto(p.data) })) })),
     desejos: lista(o.desejos, (x) => ({ id: texto(x.id), quem: texto(x.quem), oque: texto(x.oque), site: texto(x.site), qtd: numero(x.qtd), valor: numero(x.valor), prioridade: texto(x.prioridade) })),
   }
@@ -107,21 +107,34 @@ export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoOb
   })
 }
 
-export type EstadoInvestimento = Investimento & { total: number; pctAtual: number; desvio: number }
+export type EstadoInvestimento = Investimento & { total: number; pctAtual: number; desvio: number; ganho?: number; ganhoPct?: number }
 
 // Como na folha: as percentagens contam só a carteira, e os Certificados de Aforro somam apenas ao total.
 // O desvio é o que falta (ou sobra) para chegar à percentagem pretendida com o total da carteira.
-export function estadoInvestimentos(orc: Orcamento): { linhas: EstadoInvestimento[]; total: number; carteira: number } {
+export function estadoInvestimentos(orc: Orcamento): { linhas: EstadoInvestimento[]; total: number; carteira: number; ganho: number; ganhoPct: number; comMedia: number } {
   const totais = orc.investimentos.map((i) => Math.round(i.qtd * i.preco))
   const total = totais.reduce((s, v) => s + v, 0)
   const carteira = totais.reduce((s, v, n) => (orc.investimentos[n].foraDaCarteira ? s : s + v), 0)
-  const linhas = orc.investimentos.map((i, n) => ({
-    ...i,
-    total: totais[n],
-    pctAtual: !i.foraDaCarteira && carteira > 0 ? (totais[n] / carteira) * 100 : 0,
-    desvio: i.foraDaCarteira ? 0 : Math.round((carteira * i.pctObjetivo) / 100) - totais[n],
-  }))
-  return { linhas, total, carteira }
+  let ganho = 0
+  let custoTotal = 0
+  let comMedia = 0
+  const linhas = orc.investimentos.map((i, n) => {
+    // sem preço médio ou sem quantidade não há ganho a calcular
+    const custo = i.precoMedio && i.qtd > 0 ? Math.round(i.qtd * i.precoMedio) : 0
+    if (custo) {
+      ganho += totais[n] - custo
+      custoTotal += custo
+      comMedia += 1
+    }
+    return {
+      ...i,
+      total: totais[n],
+      pctAtual: !i.foraDaCarteira && carteira > 0 ? (totais[n] / carteira) * 100 : 0,
+      desvio: i.foraDaCarteira ? 0 : Math.round((carteira * i.pctObjetivo) / 100) - totais[n],
+      ...(custo ? { ganho: totais[n] - custo, ganhoPct: ((totais[n] - custo) / custo) * 100 } : {}),
+    }
+  })
+  return { linhas, total, carteira, ganho, ganhoPct: custoTotal ? (ganho / custoTotal) * 100 : 0, comMedia }
 }
 
 export function investidoPorMes(orc: Orcamento): { mes: string; valor: number }[] {

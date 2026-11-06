@@ -104,6 +104,9 @@ type Props = {
   parte?: 'tudo' | 'objetivos' | 'investimentos'
 }
 
+const comSinal = (c: number) => `${c >= 0 ? '+' : '−'}${euros(Math.abs(c))}`
+const ganhoTexto = (c: number, p: number) => `${comSinal(c)} (${p >= 0 ? '+' : '−'}${pct(Math.abs(p))})`
+
 function origemDoPreco(i: Investimento): string {
   const o = i.precoOrigem
   if (!o) return `Preço de ${dataCurta(i.precoData)}`
@@ -410,6 +413,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
         <dl className="resumo-bloco">
           <div><dt>Valor total</dt><dd>{euros(inv.total)}</dd></div>
           <div><dt>Carteira</dt><dd>{euros(inv.carteira)}</dd></div>
+          {inv.comMedia ? <div><dt>Ganho ou perda{inv.comMedia < orc.investimentos.filter((i) => i.ticker.trim()).length ? ` (${inv.comMedia} com preço médio)` : ''}</dt><dd>{ganhoTexto(inv.ganho, inv.ganhoPct)}</dd></div> : null}
           <div><dt>Posições</dt><dd>{naCarteira.length}</dd></div>
           <div><dt>Maior posição</dt><dd>{porOrdem[0] ? `${porOrdem[0].ticker || porOrdem[0].nome} · ${pct(porOrdem[0].pctAtual)}` : '—'}</dd></div>
           <div><dt>Mais longe do objetivo</dt><dd>{maiorDesvio ? `${maiorDesvio.ticker || maiorDesvio.nome} · ${maiorDesvio.desvio >= 0 ? 'faltam' : 'acima'} ${euros(Math.abs(maiorDesvio.desvio))}` : '—'}</dd></div>
@@ -426,6 +430,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                     <label>Símbolo na bolsa<input autoComplete="off" aria-label={`Símbolo de ${i.nome}`} value={i.ticker} onChange={(e) => mudarInvestimento(i.id, { ticker: e.target.value.toUpperCase(), simbolo: undefined, cotacaoEm: undefined, precoOrigem: undefined })} /></label>
                     <label>Quantidade<CampoNumero rotulo={`Quantidade de ${i.nome}`} valor={i.qtd} onMudar={(n) => mudarInvestimento(i.id, { qtd: n })} /></label>
                     <label>Preço (€, {dataCurta(i.precoData)})<CampoNumero rotulo={`Preço de ${i.nome}`} valor={i.preco / 100} onMudar={(n) => mudarInvestimento(i.id, { preco: Math.round(n * 100), precoData: hoje, precoOrigem: undefined })} /></label>
+                    {i.ticker.trim() ? <label>Preço médio (€)<CampoNumero rotulo={`Preço médio de ${i.nome}`} valor={(i.precoMedio ?? 0) / 100} onMudar={(n) => mudarInvestimento(i.id, { precoMedio: n > 0 ? Math.round(n * 100) : undefined })} /></label> : null}
                     {i.foraDaCarteira ? null : <label>% objetivo<CampoNumero rotulo={`Percentagem objetivo de ${i.nome}`} valor={i.pctObjetivo} onMudar={(n) => mudarInvestimento(i.id, { pctObjetivo: n })} /></label>}
                     <label>Comprei este mês
                       <span className="form-lista-curta">
@@ -464,34 +469,37 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
 
             <div className="tabela-rolar">
               <table className="tabela-orcamento">
-                <thead><tr><th scope="col">Investimento</th><th scope="col">Quantidade</th><th scope="col">Preço</th><th scope="col">Valor</th><th scope="col">% atual</th><th scope="col">% objetivo</th><th scope="col">Até ao objetivo</th></tr></thead>
+                <thead><tr><th scope="col">Investimento</th><th scope="col">Quantidade</th><th scope="col">Preço</th><th scope="col">Preço médio</th><th scope="col">Valor</th><th scope="col">Ganho ou perda</th><th scope="col">% atual</th><th scope="col">% objetivo</th><th scope="col">Até ao objetivo</th></tr></thead>
                 <tbody>
                   {porOrdem.map((i) => (
                     <tr key={i.id}>
                       <th scope="row">{i.nome}{i.ticker ? <small> {i.ticker}</small> : null}</th>
                       <td>{QTD.format(i.qtd)}</td>
                       <td title={origemDoPreco(i)}>{euros(i.preco)}</td>
+                      <td>{i.precoMedio ? euros(i.precoMedio) : '—'}</td>
                       <td>{euros(i.total)}</td>
+                      <td>{i.ganho === undefined ? '—' : ganhoTexto(i.ganho, i.ganhoPct ?? 0)}</td>
                       <td>{pct(i.pctAtual)}</td>
                       <td>{pct(i.pctObjetivo)}</td>
                       <td>{i.desvio >= 0 ? `+${euros(i.desvio)}` : `−${euros(-i.desvio)}`}</td>
                     </tr>
                   ))}
-                  <tr className="linha-total"><th scope="row">Carteira</th><td /><td /><td>{euros(inv.carteira)}</td><td /><td>{pct(somaInv)}</td><td /></tr>
+                  <tr className="linha-total"><th scope="row">Carteira</th><td /><td /><td /><td>{euros(inv.carteira)}</td><td /><td /><td>{pct(somaInv)}</td><td /></tr>
                   {foraCarteira.map((i) => (
                     <tr key={i.id}>
                       <th scope="row">{i.nome}</th>
                       <td>{QTD.format(i.qtd)}</td>
                       <td title={`Preço de ${dataCurta(i.precoData)}`}>{euros(i.preco)}</td>
+                      <td>—</td>
                       <td>{euros(i.total)}</td>
-                      <td>—</td><td>—</td><td>—</td>
+                      <td>—</td><td>—</td><td>—</td><td>—</td>
                     </tr>
                   ))}
-                  {foraCarteira.length ? <tr className="linha-total"><th scope="row">Total</th><td /><td /><td>{euros(inv.total)}</td><td /><td /><td /></tr> : null}
+                  {foraCarteira.length ? <tr className="linha-total"><th scope="row">Total</th><td /><td /><td /><td>{euros(inv.total)}</td><td /><td /><td /><td /></tr> : null}
                 </tbody>
               </table>
             </div>
-            <p className="detalhe">Com símbolo, o preço vem do Google Finance uma vez por dia, com atraso possível, e os dólares passam a euros ao câmbio do BCE. Sem símbolo, fica o preço que escreveres. Passa o rato sobre o preço para ver a origem.</p>
+            <p className="detalhe">Com símbolo, o preço vem do Google Finance uma vez por dia, com atraso possível, e os dólares passam a euros ao câmbio do BCE. Sem símbolo, fica o preço que escreveres. Passa o rato sobre o preço para ver a origem. O ganho ou perda compara o preço de hoje com o preço médio que indicaste, sem contar dividendos nem comissões.</p>
           </>
         ) : null}
 
