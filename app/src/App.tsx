@@ -3,7 +3,9 @@ import { LoginForm } from './auth/LoginForm'
 import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
 import { validarPessoais } from './calendario/calendario'
 import { ComprasPage } from './compras/ComprasPage'
+import { AparenciaCard } from './conta/AparenciaCard'
 import { ArranqueCard } from './conta/ArranqueCard'
+import { guardarUltimaPagina, lerUltimaPagina } from './conta/aparencia'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
@@ -72,7 +74,7 @@ function copiarTexto(texto: string): Promise<void> {
 
 export default function App() {
   const session = useSession()
-  const [pagina, setPagina] = useState<Pagina>('dia')
+  const [pagina, setPagina] = useState<Pagina>(() => lerUltimaPagina(window.localStorage, SEPARADORES.map((s) => s.id), 'dia'))
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
@@ -238,6 +240,7 @@ export default function App() {
   function abrir(p: Pagina) {
     setHoje(dataLocal(new Date()))
     setPagina(p)
+    guardarUltimaPagina(window.localStorage, p)
     setParteFinancas('geral')
     window.scrollTo(0, 0)
   }
@@ -298,6 +301,7 @@ export default function App() {
             api={contaApi}
             extra={(
               <>
+              <AparenciaCard storage={window.localStorage} />
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard

@@ -7,6 +7,9 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import './index.css'
 import App from './App.tsx'
+import { aplicarTamanho, lerTamanho } from './conta/aparencia'
+
+aplicarTamanho(lerTamanho(window.localStorage), document.documentElement)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

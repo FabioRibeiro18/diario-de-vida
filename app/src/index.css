@@ -40,6 +40,7 @@ button.secundario:disabled { opacity: .35; }
 .dia-nav { display: flex; align-items: center; gap: 10px; }
 .dia-nav h2 { margin: 0; font-size: 22px; font-weight: 600; min-width: 80px; text-align: center; }
 .dia-nav h2::first-letter { text-transform: uppercase; }
+.dia-data { padding: 5px 8px; font-size: 13px; color-scheme: dark; }
 .estado { font-size: 13px; color: var(--suave); }
 .estado-offline { color: #d9a441; }
 .estado-error { color: var(--erro); }

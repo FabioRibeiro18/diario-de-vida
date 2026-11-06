@@ -114,6 +114,7 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano 
         <div className="dia-nav">
           <span role="status" className={`estado estado-${store.status()}`}>{ESTADO[store.status()]}</span>
           {data !== hoje ? <button type="button" className="secundario" onClick={() => setData(hoje)}>Hoje</button> : null}
+          <input type="date" className="dia-data" aria-label="Escolher dia" max={hoje} value={data} onChange={(e) => { if (e.target.value && e.target.value <= hoje) setData(e.target.value) }} />
           <button type="button" className="secundario quadrado" aria-label="Dia anterior" onClick={() => setData(somarDias(data, -1))}>‹</button>
           <button type="button" className="secundario quadrado" aria-label="Dia seguinte" disabled={data >= hoje} onClick={() => setData(somarDias(data, 1))}>›</button>
         </div>
