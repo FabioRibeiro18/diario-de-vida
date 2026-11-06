@@ -1,6 +1,8 @@
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
+import { CopiaFinancas } from './CopiaFinancas'
 import { OrcamentoView } from './OrcamentoView'
+import { VistaSimples } from './VistaSimples'
 import { ORCAMENTO_VAZIO } from './orcamento'
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { formatarEuros } from '../compras/lista'
@@ -148,6 +150,9 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
   const campoAssociacoes = useRef<HTMLInputElement>(null)
   const fila = useRef<Promise<void>>(Promise.resolve())
   const maisRecente = useRef<EstadoFinancas | null>(null)
+  const [simples, setSimples] = useState(() => {
+    try { return window.localStorage.getItem(`dv2:${uid}:financas-simples`) === '1' } catch { return false }
+  })
   useEffect(() => {
     maisRecente.current = estado
   }, [estado])
@@ -309,6 +314,28 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     <button type="button" key={id} className="separador" aria-pressed={vista === id} onClick={() => setVista(id)}>{nome}</button>
   )
 
+  const copia = <CopiaFinancas estado={atual} hoje={hoje} guardarFicheiro={guardarFicheiro} onRepor={(e) => atualizar(e)} />
+  const botaoSimples = (
+    <button type="button" className="secundario" aria-pressed={simples} onClick={() => {
+      setSimples(!simples)
+      try { window.localStorage.setItem(`dv2:${uid}:financas-simples`, simples ? '0' : '1') } catch { /* fica só nesta sessão */ }
+    }}>{simples ? 'Ver tudo' : 'Vista simples'}</button>
+  )
+
+  if (parte === 'geral' && simples) {
+    return (
+      <div className="pagina">
+        <div className="momento-topo">
+          <h2 className="titulo-pagina">Finanças</h2>
+          {botaoSimples}
+        </div>
+        {erro ? <p role="alert" className="erro">{erro}</p> : null}
+        <VistaSimples estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} />
+        {copia}
+      </div>
+    )
+  }
+
   if (parte !== 'geral') {
     return (
       <div className="pagina">
@@ -355,6 +382,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       ) : null}
 
       <div className="navegacao" role="group" aria-label="Vista">
+        {botaoSimples}
         {resumo ? separador('despesas', 'Despesas') : null}
         {resumo ? separador('entradas', 'Entradas') : null}
         {resumo || associacoes.length ? separador('associacoes', `Associações (${associacoes.length})`) : null}
@@ -365,6 +393,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       {vista === 'orcamento' ? (
         <OrcamentoView estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
       ) : null}
+      {vista === 'orcamento' ? copia : null}
 
       {vista === 'despesas' && resumo ? (
         <>

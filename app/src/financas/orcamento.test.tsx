@@ -4,10 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { strToU8, zipSync } from 'fflate'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { CopiaFinancas } from './CopiaFinancas'
+import { cifrarCopia, decifrarCopia } from './cifraCopia'
 import { OrcamentoView } from './OrcamentoView'
+import { VistaSimples } from './VistaSimples'
 import { normalizarEstado, type EstadoFinancas, type Movimento } from './movimentos'
 import {
   ORCAMENTO_VAZIO,
+  normalizarOrcamento,
+  registarCarteira,
+  ritmoDoObjetivo,
   estadoInvestimentos,
   estadoObjetivos,
   evolucao,
@@ -333,5 +339,95 @@ describe('OrcamentoView', () => {
     await user.type(screen.getByRole('textbox', { name: 'Novo desejo' }), 'RAM')
     await user.type(screen.getByRole('textbox', { name: 'Valor do desejo' }), '30{Enter}')
     expect(screen.getByText(/Total 30,00/)).toBeInTheDocument()
+  })
+})
+
+describe('prazos dos objetivos', () => {
+  const estadoDe = (p: Partial<ReturnType<typeof estadoObjetivos>[number]>) => ({ ...estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('F', 120000, 100)] }, [])[0], ...p })
+  it('diz quanto falta por mês, contando o mês em curso', () => {
+    expect(ritmoDoObjetivo(estadoDe({ prazo: '2026-12', falta: 1000, porMes: 600 }), '2026-11-06')).toEqual({ porMes: 500, meses: 2, atrasado: false })
+    expect(ritmoDoObjetivo(estadoDe({ prazo: '2026-12', falta: 1000, porMes: 400 }), '2026-11-06')?.atrasado).toBe(true)
+  })
+  it('prazo passado está atrasado; sem prazo ou cumprido não diz nada', () => {
+    expect(ritmoDoObjetivo(estadoDe({ prazo: '2026-10', falta: 1000 }), '2026-11-06')).toEqual({ porMes: 1000, meses: 0, atrasado: true })
+    expect(ritmoDoObjetivo(estadoDe({}), '2026-11-06')).toBeNull()
+    expect(ritmoDoObjetivo(estadoDe({ prazo: '2026-12', falta: 0 }), '2026-11-06')).toBeNull()
+  })
+  it('o prazo sobrevive a guardar e recusa valores estranhos', () => {
+    const lido = normalizarOrcamento({ objetivos: [{ id: 'a', prazo: '2027-01' }, { id: 'b', prazo: 'amanhã' }] })
+    expect(lido?.objetivos[0].prazo).toBe('2027-01')
+    expect(lido?.objetivos[1].prazo).toBeUndefined()
+  })
+})
+
+describe('evolução da carteira', () => {
+  const inv = { id: 'i', nome: 'X', ticker: 'X', pctObjetivo: 100, qtd: 2, preco: 1000, precoData: '' }
+  it('guarda um ponto por dia, ordenado', () => {
+    const a = registarCarteira({ ...ORCAMENTO_VAZIO, investimentos: [inv] }, '2026-11-06')
+    const b = registarCarteira({ ...a, investimentos: [{ ...inv, preco: 1500 }] }, '2026-11-06')
+    expect(b.historicoCarteira).toEqual([{ data: '2026-11-06', total: 3000, carteira: 3000 }])
+    expect(registarCarteira(b, '2026-11-05').historicoCarteira?.map((p) => p.data)).toEqual(['2026-11-05', '2026-11-06'])
+    expect(normalizarOrcamento(JSON.parse(JSON.stringify(b)))?.historicoCarteira).toHaveLength(1)
+  })
+  it('mostra o gráfico só com dois pontos ou mais', () => {
+    const ver = (n: number) => render(<OrcamentoView parte="investimentos" estado={ESTADO} hoje="2026-11-06" onMudar={vi.fn()} orc={{ ...ORCAMENTO_VAZIO, investimentos: [{ ...inv, ticker: '' }], historicoCarteira: Array.from({ length: n }, (_, i) => ({ data: `2026-11-0${i + 1}`, total: 1000 + i * 100, carteira: 1000 + i * 100 })) }} />)
+    const { unmount } = ver(1)
+    expect(screen.getByText(/a partir do segundo dia/)).toBeInTheDocument()
+    unmount()
+    ver(2)
+    expect(screen.getByRole('img', { name: /Evolução da carteira/ })).toBeInTheDocument()
+  })
+})
+
+describe('cópia das Finanças', () => {
+  const estado: EstadoFinancas = { ...ESTADO, orcamento: { ...ORCAMENTO_VAZIO, pctPoupanca: 70 } }
+  const PASSE = 'uma palavra-passe longa'
+
+  it('abre com a palavra-passe certa e não traz os dados em claro', async () => {
+    const texto = await cifrarCopia(estado, PASSE, 1000)
+    expect(texto).not.toContain('Rendimento')
+    const lido = await decifrarCopia(texto, PASSE)
+    expect(lido.movimentos).toHaveLength(estado.movimentos.length)
+    expect(lido.orcamento?.pctPoupanca).toBe(70)
+  })
+
+  it('recusa palavra errada, ficheiro alterado, outro ficheiro e passe curta', async () => {
+    const texto = await cifrarCopia(estado, PASSE, 1000)
+    await expect(decifrarCopia(texto, 'outra palavra-passe')).rejects.toThrow(/errada/)
+    const f = JSON.parse(texto) as { dados: string }
+    const alterado = JSON.stringify({ ...f, dados: `${f.dados[0] === 'A' ? 'B' : 'A'}${f.dados.slice(1)}` })
+    await expect(decifrarCopia(alterado, PASSE)).rejects.toThrow(/alterado/)
+    await expect(decifrarCopia('{}', PASSE)).rejects.toThrow(/não é uma cópia/)
+    await expect(decifrarCopia('coisa', PASSE)).rejects.toThrow(/não é uma cópia/)
+    await expect(decifrarCopia(JSON.stringify({ ...f, iteracoes: 99999999999 }), PASSE)).rejects.toThrow(/não é uma cópia/)
+    await expect(cifrarCopia(estado, 'curta')).rejects.toThrow(/12/)
+  })
+
+  it('no ecrã, pede palavras iguais e não mostra a palavra-passe', async () => {
+    const guardar = vi.fn()
+    render(<CopiaFinancas estado={estado} hoje="2026-11-06" onRepor={vi.fn()} guardarFicheiro={guardar} />)
+    const user = userEvent.setup()
+    const campos = document.querySelectorAll<HTMLInputElement>('input[type="password"]')
+    expect(campos).toHaveLength(3)
+    await user.type(campos[0], PASSE)
+    await user.type(campos[1], 'diferente diferente')
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/não são iguais/)
+    expect(guardar).not.toHaveBeenCalled()
+  })
+})
+
+describe('vista simples', () => {
+  it('mostra o estado, sem campos para preencher', () => {
+    const orc = { ...ORCAMENTO_VAZIO, objetivos: [{ ...obj('Férias', 100000, 100), inicial: 25000, prazo: '2026-11' }], investimentos: [{ id: 'i', nome: 'X', ticker: 'X', pctObjetivo: 100, qtd: 1, preco: 5000, precoData: '' }] }
+    const { container } = render(<VistaSimples estado={{ movimentos: [], regras: {}, extra: [] }} orc={orc} hoje="2026-11-06" />)
+    expect(screen.getByText('Férias')).toBeInTheDocument()
+    expect(screen.getByText('25%')).toBeInTheDocument()
+    expect(screen.getByText(/Atrasado/)).toBeInTheDocument()
+    expect(container.querySelectorAll('input, select, textarea')).toHaveLength(0)
+  })
+  it('sem dados, explica como os trazer', () => {
+    render(<VistaSimples estado={{ movimentos: [], regras: {}, extra: [] }} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
+    expect(screen.getByText(/Repõe aqui uma cópia/)).toBeInTheDocument()
   })
 })

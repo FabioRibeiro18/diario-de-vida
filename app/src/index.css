@@ -364,3 +364,12 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .lista-lojas li { gap: 10px; }
 .lista-lojas input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 14px; }
 .codigo-convite { font-size: 20px; letter-spacing: 2px; }
+.evolucao-carteira { margin: 12px 0; }
+.evolucao-carteira figcaption { margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+.evolucao-carteira svg { display: block; width: 100%; height: auto; max-height: 180px; }
+.linha-carteira { fill: none; stroke: var(--serie); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.ponto-carteira { fill: transparent; }
+.ponto-carteira:hover { fill: var(--serie); }
+.evolucao-limites { display: flex; justify-content: space-between; color: var(--suave); }
+.objetivos-simples li { flex-wrap: wrap; gap: 10px; }
+.objetivos-simples progress { flex: 1 1 120px; accent-color: var(--serie); }

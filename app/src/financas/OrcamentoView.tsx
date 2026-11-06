@@ -3,6 +3,8 @@ import { abrirExterno, lerCambio, lerCotacao } from '../lib/sistema'
 import { buscarCotacoes, precisamCotacao } from './cotacoes'
 import {
   estadoInvestimentos,
+  registarCarteira,
+  ritmoDoObjetivo,
   estadoObjetivos,
   evolucao,
   faltaCobrar,
@@ -14,6 +16,7 @@ import {
   type Cobranca,
   type Desejo,
   type Investimento,
+  type PontoCarteira,
   type MesOrcamento,
   type Objetivo,
   type Orcamento,
@@ -80,6 +83,31 @@ function RendimentosDespesas({ meses }: { meses: MesOrcamento[] }) {
   )
 }
 
+function EvolucaoCarteira({ pontos }: { pontos: PontoCarteira[] }) {
+  if (pontos.length < 2) return <p className="detalhe">O gráfico da evolução aparece a partir do segundo dia com cotações.</p>
+  const L = 640
+  const A = 140
+  const M = 6
+  const valores = pontos.map((p) => p.carteira)
+  const min = Math.min(...valores)
+  const max = Math.max(...valores)
+  const x = (i: number) => M + (i / (pontos.length - 1)) * (L - 2 * M)
+  const y = (v: number) => (max === min ? A / 2 : M + (1 - (v - min) / (max - min)) * (A - 2 * M))
+  const primeiro = pontos[0]
+  const ultimo = pontos[pontos.length - 1]
+  const dif = ultimo.carteira - primeiro.carteira
+  return (
+    <figure className="evolucao-carteira">
+      <figcaption>Carteira desde {dataCurta(primeiro.data)}: {euros(ultimo.carteira)} ({dif >= 0 ? '+' : '−'}{euros(Math.abs(dif))})</figcaption>
+      <svg viewBox={`0 0 ${L} ${A}`} role="img" aria-label={`Evolução da carteira, de ${euros(primeiro.carteira)} a ${euros(ultimo.carteira)}`}>
+        <polyline className="linha-carteira" points={pontos.map((p, i) => `${x(i)},${y(p.carteira)}`).join(' ')} />
+        {pontos.map((p, i) => <circle key={p.data} className="ponto-carteira" cx={x(i)} cy={y(p.carteira)} r={pontos.length > 60 ? 4 : 8}><title>{`${dataCurta(p.data)}: ${euros(p.carteira)}`}</title></circle>)}
+      </svg>
+      <div className="evolucao-limites"><small>Mínimo {euros(min)}</small><small>Máximo {euros(max)}</small></div>
+    </figure>
+  )
+}
+
 type VistaGrelha = 'noMes' | 'acumulado' | 'falta' | 'pct'
 const VISTAS: { id: VistaGrelha; nome: string }[] = [
   { id: 'noMes', nome: 'Guardado no mês' },
@@ -109,6 +137,8 @@ const ganhoTexto = (c: number, p: number) => `${comSinal(c)} (${p >= 0 ? '+' : '
 
 const cotacaoTexto = (v: number) => v.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const cambioTexto = (c: number) => c.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+
+const dataCurtaMes = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`
 
 function origemDoPreco(i: Investimento): string {
   const o = i.precoOrigem
@@ -155,7 +185,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
     const { novos, falhas } = await buscarCotacoes(lista, hoje, { cotacao: lerCotacao, cambio: lerCambio })
     if (!montado.current) return
     if (Object.keys(novos).length) {
-      onMudar({ ...orcAtual.current, investimentos: orcAtual.current.investimentos.map((i) => (novos[i.id] ? { ...i, ...novos[i.id] } : i)) })
+      onMudar(registarCarteira({ ...orcAtual.current, investimentos: orcAtual.current.investimentos.map((i) => (novos[i.id] ? { ...i, ...novos[i.id] } : i)) }, hoje))
     }
     setALerCotacoes(false)
     setCotacoes(falhas.length ? `Sem cotação, ficou o preço anterior: ${falhas.join(', ')}.` : 'Cotações atualizadas.')
@@ -351,12 +381,17 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                 <div><dt>Em falta</dt><dd>{o.alvo === 0 ? '—' : o.falta > 0 ? euros(o.falta) : 'Atingido'}</dd></div>
                 <div><dt>No último mês</dt><dd>{euros(o.porMes)}</dd></div>
                 <div><dt>Da poupança</dt><dd>{pct(o.pct)}</dd></div>
+                {(() => {
+                  const ritmo = ritmoDoObjetivo(o, hoje)
+                  return ritmo ? <div><dt>{ritmo.meses === 0 ? 'Prazo passou' : `Até ${dataCurtaMes(o.prazo!)}`}</dt><dd>{ritmo.atrasado ? `Atrasado: ${euros(ritmo.porMes)}/mês` : `Em dia: ${euros(ritmo.porMes)}/mês`}</dd></div> : null
+                })()}
                 <div><dt>Previsão</dt><dd>{o.alvo === 0 ? '—' : o.falta === 0 ? 'Cumprido' : o.previsao ? FORMATO_LONGO.format(dataMes(o.previsao)) : 'Sem ritmo'}</dd></div>
               </dl>
               {editarObjetivos ? (
                 <div className="campos-orcamento">
                   <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
+                  <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
                   <label>Já guardado antes (€)<CampoNumero rotulo={`Já guardado em ${o.nome}`} valor={o.inicial / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: Math.round(n * 100) })} /></label>
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>
                 </div>
@@ -413,6 +448,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
           </div>
         </div>
         {cotacoes ? <p className="detalhe" role="status">{cotacoes}</p> : null}
+        {orc.investimentos.length ? <EvolucaoCarteira pontos={orc.historicoCarteira ?? []} /> : null}
         {parte === 'investimentos' && !orc.investimentos.length ? <p className="vazio">Ainda não há investimentos. Adiciona um aqui, ou importa o Budget em Finanças, no separador Orçamento.</p> : null}
         <dl className="resumo-bloco">
           <div><dt>Valor total</dt><dd>{euros(inv.total)}</dd></div>

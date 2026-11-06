@@ -5,12 +5,13 @@ import { mesesComDados, resumirMes, type EstadoFinancas } from './movimentos'
 // e a poupança reparte-se pelos objetivos em percentagem. Valores em cêntimos.
 
 // `meses` e `compras` guardam o que veio da folha, mês a mês
-export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number> }
+export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number>; prazo?: string }
 export type Compra = { mes: string; qtd: number; valor: number }
 export type MesFolha = { mes: string; entradas: number; despesas: number; poupanca: number }
 // O preço guarda-se em euros; isto guarda a cotação de onde veio
 export type PrecoOrigem = { valor: number; moeda: 'EUR' | 'USD'; cambio?: number }
 export type Investimento = { id: string; nome: string; ticker: string; pctObjetivo: number; qtd: number; preco: number; precoData: string; compras?: Compra[]; foraDaCarteira?: boolean; simbolo?: string; cotacaoEm?: string; precoOrigem?: PrecoOrigem; precoMedio?: number }
+export type PontoCarteira = { data: string; total: number; carteira: number }
 export type Pagamento = { valor: number; data: string }
 export type Cobranca = { id: string; nome: string; valor: number; pagamentos: Pagamento[] }
 export type Desejo = { id: string; quem: string; oque: string; site: string; qtd: number; valor: number; prioridade: string }
@@ -20,6 +21,7 @@ export type Orcamento = {
   historico: MesFolha[]
   objetivos: Objetivo[]
   investimentos: Investimento[]
+  historicoCarteira?: PontoCarteira[]
   cobrancas: Cobranca[]
   desejos: Desejo[]
 }
@@ -45,7 +47,8 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
   return {
     pctPoupanca: o.pctPoupanca === undefined ? 80 : numero(o.pctPoupanca),
     historico: lista(o.historico, (x) => ({ mes: texto(x.mes), entradas: numero(x.entradas), despesas: numero(x.despesas), poupanca: numero(x.poupanca) })),
-    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),
+    ...(Array.isArray(o.historicoCarteira) ? { historicoCarteira: lista(o.historicoCarteira, (x) => ({ data: texto(x.data), total: numero(x.total), carteira: numero(x.carteira) })) } : {}),
+    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),
     investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(numero(x.precoMedio) > 0 ? { precoMedio: numero(x.precoMedio) } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
     cobrancas: lista(o.cobrancas, (x) => ({ id: texto(x.id), nome: texto(x.nome), valor: numero(x.valor), pagamentos: lista(x.pagamentos, (p) => ({ valor: numero(p.valor), data: texto(p.data) })) })),
     desejos: lista(o.desejos, (x) => ({ id: texto(x.id), quem: texto(x.quem), oque: texto(x.oque), site: texto(x.site), qtd: numero(x.qtd), valor: numero(x.valor), prioridade: texto(x.prioridade) })),
@@ -105,6 +108,22 @@ export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoOb
       linhas,
     }
   })
+}
+
+// Quanto é preciso guardar por mês até ao prazo, a contar com o mês em curso
+export function ritmoDoObjetivo(o: EstadoObjetivo, hoje: string): { porMes: number; meses: number; atrasado: boolean } | null {
+  if (!o.prazo || o.falta === 0) return null
+  const meses = (Number(o.prazo.slice(0, 4)) - Number(hoje.slice(0, 4))) * 12 + Number(o.prazo.slice(5, 7)) - Number(hoje.slice(5, 7)) + 1
+  if (meses <= 0) return { porMes: o.falta, meses: 0, atrasado: true }
+  const porMes = Math.ceil(o.falta / meses)
+  return { porMes, meses, atrasado: o.porMes < porMes }
+}
+
+// Um ponto por dia: guarda o valor da carteira depois de ler as cotações
+export function registarCarteira(orc: Orcamento, hoje: string): Orcamento {
+  const { total, carteira } = estadoInvestimentos(orc)
+  const anteriores = (orc.historicoCarteira ?? []).filter((p) => p.data !== hoje)
+  return { ...orc, historicoCarteira: [...anteriores, { data: hoje, total, carteira }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1500) }
 }
 
 export type EstadoInvestimento = Investimento & { total: number; pctAtual: number; desvio: number; ganho?: number; ganhoPct?: number }
