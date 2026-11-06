@@ -36,12 +36,15 @@ const PCT = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 1 })
 const pct = (n: number) => `${PCT.format(n)}%`
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d)
 
+// Aceita 1500 · 1500,50 · 1.500,50 · 1 500 € · 1500.50
 function lerNumero(s: string): number | null {
-  const n = Number(s.replace(/\s|€/g, '').replace(',', '.'))
+  const limpo = s.replace(/\s|€/g, '')
+  const semMilhares = limpo.includes(',') ? limpo.replace(/\./g, '') : /^\d{1,3}(\.\d{3})+$/.test(limpo) ? limpo.replace(/\./g, '') : limpo
+  const n = Number(semMilhares.replace(',', '.'))
   return s.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null
 }
 
-// Só grava ao sair do campo e se o valor for válido; um valor inválido volta ao anterior.
+// Grava ao sair do campo ou com Enter, se o valor for válido; um valor inválido volta ao anterior.
 function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {
   const [texto, setTexto] = useState<string | null>(null)
   return (
@@ -51,6 +54,7 @@ function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number
       aria-label={rotulo}
       value={texto ?? String(valor).replace('.', ',')}
       onChange={(e) => setTexto(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
       onBlur={() => {
         const n = texto === null ? null : lerNumero(texto)
         if (n !== null && n !== valor) onMudar(n)
@@ -60,7 +64,7 @@ function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number
   )
 }
 
-function RendimentosDespesas({ meses }: { meses: MesOrcamento[] }) {
+export function RendimentosDespesas({ meses }: { meses: MesOrcamento[] }) {
   const maior = Math.max(1, ...meses.flatMap((m) => [m.entradas, m.despesas]))
   return (
     <figure className="barras-mes">
@@ -83,7 +87,7 @@ function RendimentosDespesas({ meses }: { meses: MesOrcamento[] }) {
   )
 }
 
-function EvolucaoCarteira({ pontos }: { pontos: PontoCarteira[] }) {
+export function EvolucaoCarteira({ pontos }: { pontos: PontoCarteira[] }) {
   if (pontos.length < 2) return <p className="detalhe">O gráfico da evolução aparece a partir do segundo dia com cotações.</p>
   const L = 640
   const A = 140
@@ -392,7 +396,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                   <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
                   <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
-                  <label>Já guardado antes (€)<CampoNumero rotulo={`Já guardado em ${o.nome}`} valor={o.inicial / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: Math.round(n * 100) })} /></label>
+                  <label>Guardado até agora (€)<CampoNumero rotulo={`Guardado em ${o.nome}`} valor={o.guardado / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: o.inicial + Math.round(n * 100) - o.guardado })} /></label>
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>
                 </div>
               ) : null}
@@ -415,6 +419,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                 {VISTAS.map((v) => <button type="button" key={v.id} className="separador" aria-pressed={vistaGrelha === v.id} onClick={() => setVistaGrelha(v.id)}>{v.nome}</button>)}
               </div>
             </div>
+            {editarObjetivos ? <p className="detalhe">Para corrigir um mês, escolhe «Guardado no mês» e escreve o valor na tabela. Grava ao sair do campo ou com Enter. O total guardado acompanha.</p> : null}
             <div className="tabela-rolar">
               <table className="tabela-orcamento tabela-grelha">
                 <thead><tr><th scope="col">Objetivo</th>{meses.map((m) => <th scope="col" key={m.mes}>{nomeMes(m.mes)}</th>)}</tr></thead>
@@ -422,7 +427,13 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                   {objetivos.map((o) => (
                     <tr key={o.id}>
                       <th scope="row">{o.nome}</th>
-                      {o.linhas.map((l) => <td key={l.mes}>{vistaGrelha === 'pct' ? pct(l.pct) : eurosCurto(l[vistaGrelha])}</td>)}
+                      {o.linhas.map((l) => (
+                        <td key={l.mes}>
+                          {editarObjetivos && vistaGrelha === 'noMes'
+                            ? <CampoNumero rotulo={`${o.nome} em ${nomeMes(l.mes)}`} valor={l.noMes / 100} onMudar={(n) => mudarObjetivo(o.id, { meses: { ...o.meses, [l.mes]: Math.round(n * 100) } })} />
+                            : vistaGrelha === 'pct' ? pct(l.pct) : eurosCurto(l[vistaGrelha])}
+                        </td>
+                      ))}
                     </tr>
                   ))}
                   <tr className="linha-total">

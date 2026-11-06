@@ -378,3 +378,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .linha-compras { font-size: 16px; }
 .linha-compras input { width: 20px; height: 20px; }
 .codigo-financas { font-size: 15px; letter-spacing: 1px; word-break: break-all; }
+.barras-botoes button { display: block; width: 100%; padding: 6px 8px; font: inherit; color: inherit; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.barras-botoes button:hover, .barras-botoes button[aria-pressed="true"] { background: var(--fundo); border-color: var(--borda); }
+.barras-botoes .barra { display: block; }
+.barras-botoes .barras-rotulo { color: var(--texto); }
+.tabela-grelha td input { width: 72px; padding: 4px 6px; font-size: 13px; text-align: right; }

@@ -1,8 +1,9 @@
-export type ParteFinancas = 'geral' | 'objetivos' | 'investimentos'
+export type ParteFinancas = 'geral' | 'objetivos' | 'investimentos' | 'estatisticas'
 
 const OPCOES: { id: Exclude<ParteFinancas, 'geral'>; nome: string }[] = [
   { id: 'objetivos', nome: 'Objetivos' },
   { id: 'investimentos', nome: 'Investimentos' },
+  { id: 'estatisticas', nome: 'Gráficos e estatísticas' },
 ]
 
 export function SubmenuFinancas({ parte, onEscolher }: { parte: ParteFinancas; onEscolher: (p: ParteFinancas) => void }) {

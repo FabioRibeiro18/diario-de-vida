@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { CopiaFinancas } from './CopiaFinancas'
 import { cifrarCopia, decifrarCopia } from './cifraCopia'
+import { EstatisticasFinancas } from './EstatisticasFinancas'
+import { categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, resumoPeriodo } from './estatisticas'
 import { OrcamentoView } from './OrcamentoView'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, cifrarFinancas, criarSincro, decifrarFinancas, gerarChave, juntarFinancas, limparChave, type RemoteFinancas } from './sincroFinancas'
@@ -566,5 +568,134 @@ describe('Finanças partilhadas', () => {
     await user.type(screen.getByRole('textbox', { name: 'Código das Finanças' }), codigo)
     await user.click(screen.getByRole('button', { name: 'Abrir' }))
     expect(await screen.findByText('Partilhadas neste computador.')).toBeInTheDocument()
+  })
+})
+
+describe('estatísticas', () => {
+  const d = (id: string, data: string, c: number, categoria: string | null, comerciante = id): Movimento => ({ id, data, descricao: '', comerciante, centimos: c, categoria, origem: categoria ? 'manual' : null })
+  const estado: EstadoFinancas = {
+    regras: {},
+    extra: [],
+    movimentos: [
+      d('a', '2026-08-02', -1000, 'Casa', 'Loja A'),
+      d('b', '2026-09-02', -3000, 'Casa', 'Loja A'),
+      d('c', '2026-09-03', -1000, 'Lazer', 'Loja B'),
+      d('e', '2026-10-03', -9000, 'Casa', 'Loja A'),
+      d('f', '2026-10-04', -500, null, 'Loja C'),
+      d('g', '2026-10-05', -7000, 'Transferência interna', 'Eu'),
+      d('r', '2026-10-06', 100000, 'Rendimento', 'Patrão'),
+      d('x', '2025-12-01', -4000, 'Casa', 'Loja A'),
+      d('h', '2026-11-02', -50000, 'Casa', 'Loja A'),
+    ],
+  }
+
+  it('resume médias, taxa, melhor e pior mês', () => {
+    const m = (mes: string, entradas: number, despesas: number) => ({ mes, entradas, despesas, diferenca: entradas - despesas, poupanca: 0 })
+    const r = resumoPeriodo([m('2026-01', 1000, 500), m('2026-02', 1000, 900)])
+    expect(r).toMatchObject({ meses: 2, mediaEntradas: 1000, mediaDespesas: 700, diferenca: 600, taxa: 30 })
+    expect(r.melhor?.mes).toBe('2026-01')
+    expect(r.pior?.mes).toBe('2026-02')
+    expect(resumoPeriodo([])).toMatchObject({ meses: 0, taxa: 0, melhor: null, pior: null })
+  })
+
+  it('soma categorias do ano, sem transferências internas nem entradas', () => {
+    const c = despesasPorCategoria(estado, '2026')
+    expect(c[0]).toMatchObject({ categoria: 'Casa', centimos: 63000 })
+    expect(c.map((x) => x.categoria)).not.toContain('Transferência interna')
+    expect(c.map((x) => x.categoria)).not.toContain('Rendimento')
+    expect(Math.round(c.reduce((s, x) => s + x.pct, 0))).toBe(100)
+    expect(despesasPorCategoria(estado, '2025')).toHaveLength(1)
+    expect(despesasPorCategoria(estado, null)[0].centimos).toBe(67000)
+  })
+
+  it('mostra a categoria mês a mês, com zero onde não houve', () => {
+    expect(categoriaPorMes(estado, 'Lazer', '2026').map((m) => m.centimos)).toEqual([0, 1000, 0, 0])
+  })
+
+  it('ordena comerciantes e ignora transferências', () => {
+    const c = maioresComerciantes(estado, '2026')
+    expect(c[0]).toEqual({ nome: 'Loja A', centimos: 63000, vezes: 4 })
+    expect(c.map((x) => x.nome)).not.toContain('Eu')
+    expect(maioresComerciantes(estado, '2026', 1)).toHaveLength(1)
+  })
+
+  it('compara o último mês completo, não o mês em curso', () => {
+    const r = categoriasQueSubiram(estado, '2026', '2026-11-06')
+    expect(r?.mes).toBe('2026-10')
+    expect(r?.linhas[0]).toEqual({ categoria: 'Casa', centimos: 9000, media: 2000, diferenca: 7000 })
+    expect(r?.linhas.map((l) => l.categoria)).not.toContain('Lazer')
+    expect(categoriasQueSubiram(estado, '2025', '2026-11-06')).toBeNull()
+  })
+
+  it('no ecrã: muda o ano e abre outra categoria', async () => {
+    render(<EstatisticasFinancas estado={estado} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
+    const user = userEvent.setup()
+    expect(screen.getByRole('button', { name: '2026' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('heading', { name: 'Casa, mês a mês' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Lazer/ }))
+    expect(screen.getByRole('heading', { name: 'Lazer, mês a mês' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '2025' }))
+    expect(screen.getByRole('heading', { name: 'Casa, mês a mês' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Lazer/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Tudo' }))
+    expect(screen.getByRole('button', { name: /^Lazer/ })).toBeInTheDocument()
+  })
+
+  it('sem dados, explica', () => {
+    render(<EstatisticasFinancas estado={{ movimentos: [], regras: {}, extra: [] }} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
+    expect(screen.getByText(/Ainda não há dados/)).toBeInTheDocument()
+  })
+})
+
+describe('alterar os valores dos objetivos', () => {
+  const montar = () => {
+    const base = { ...ORCAMENTO_VAZIO, historico: [{ mes: '2026-10', entradas: 500000, despesas: 100000, poupanca: 320000 }], objetivos: [{ ...obj('Férias', 1000000, 50), meses: { '2026-10': 111100 } }] }
+    function Com() {
+      const [orc, setOrc] = useState<Orcamento>(base)
+      return <OrcamentoView parte="objetivos" estado={{ movimentos: [], regras: {}, extra: [] }} orc={orc} hoje="2026-11-06" onMudar={setOrc} />
+    }
+    render(<Com />)
+    return userEvent.setup()
+  }
+  const escrever = async (user: ReturnType<typeof userEvent.setup>, nome: string, valor: string) => {
+    const c = screen.getByRole('textbox', { name: nome })
+    await user.clear(c)
+    await user.type(c, `${valor}{Enter}`)
+  }
+
+  it('o guardado muda ao escrever, mesmo com valores vindos da folha', async () => {
+    const user = montar()
+    expect(screen.getByRole('textbox', { name: 'Guardado em Férias' })).toHaveValue('1111')
+    await escrever(user, 'Guardado em Férias', '2000')
+    expect(screen.getByRole('textbox', { name: 'Guardado em Férias' })).toHaveValue('2000')
+    expect(screen.getByText(/de 10\s?000,00/).textContent).toMatch(/2000,00/)
+  })
+
+  it('o Enter grava, e aceita pontos de milhares', async () => {
+    const user = montar()
+    await escrever(user, 'Objetivo de Férias', '12.500,50')
+    expect(screen.getByRole('textbox', { name: 'Objetivo de Férias' })).toHaveValue('12500,5')
+    await escrever(user, 'Objetivo de Férias', '3.000')
+    expect(screen.getByRole('textbox', { name: 'Objetivo de Férias' })).toHaveValue('3000')
+  })
+
+  it('cada mês corrige-se na tabela e o total acompanha', async () => {
+    const user = montar()
+    await user.click(screen.getByRole('button', { name: 'Guardado no mês' }))
+    const nome = screen.getAllByRole('textbox').map((c) => c.getAttribute('aria-label')).find((n) => n?.startsWith('Férias em'))!
+    await escrever(user, nome, '500')
+    expect(screen.getByRole('textbox', { name: 'Guardado em Férias' })).toHaveValue('500')
+  })
+
+  it('um valor inválido volta ao anterior', async () => {
+    const user = montar()
+    await escrever(user, 'Objetivo de Férias', 'abc')
+    expect(screen.getByRole('textbox', { name: 'Objetivo de Férias' })).toHaveValue('10000')
+  })
+
+  it('num mês do extrato, o valor escrito à mão também conta', () => {
+    const meses = [{ mes: '2026-11', entradas: 100000, despesas: 0, diferenca: 100000, poupanca: 80000, origem: 'extrato' as const }]
+    const o = { ...obj('A', 1000000, 50), meses: { '2026-11': 12300 } }
+    expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [o] }, meses)[0].guardado).toBe(12300)
   })
 })

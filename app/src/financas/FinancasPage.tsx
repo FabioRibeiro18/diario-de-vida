@@ -1,6 +1,7 @@
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
 import { CopiaFinancas } from './CopiaFinancas'
+import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, criarSincro, juntarFinancas, type RemoteFinancas } from './sincroFinancas'
 import { OrcamentoView } from './OrcamentoView'
@@ -402,6 +403,16 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         {erro ? <p role="alert" className="erro">{erro}</p> : null}
         <VistaSimples estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} />
         {copia}
+      </div>
+    )
+  }
+
+  if (parte === 'estatisticas') {
+    return (
+      <div className="pagina">
+        <h2 className="titulo-pagina">Gráficos e estatísticas</h2>
+        {erroPartilha ? <p role="alert" className="erro">{erroPartilha}</p> : null}
+        <EstatisticasFinancas estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} />
       </div>
     )
   }

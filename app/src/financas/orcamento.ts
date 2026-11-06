@@ -89,7 +89,8 @@ export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoOb
   return orc.objetivos.map((o) => {
     let acumulado = o.inicial
     const linhas = meses.map((m) => {
-      const noMes = m.origem === 'folha' && o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100
+      // o valor do mês vem da folha ou foi escrito à mão; sem ele, usa a percentagem geral
+      const noMes = o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100
       acumulado += noMes
       return { mes: m.mes, noMes, acumulado, falta: Math.max(0, o.alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct }
     })
