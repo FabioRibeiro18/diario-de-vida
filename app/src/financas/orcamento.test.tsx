@@ -496,8 +496,13 @@ describe('Finanças partilhadas', () => {
     expect(jb.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b'])
     const ja = await a.sincronizar({ ...vazio, movimentos: [m('a'), m('novo')] })
     expect(ja.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b', 'novo'])
-    const apagado = await b.sincronizar({ ...ja, movimentos: ja.movimentos.filter((x) => x.id !== 'novo') })
+    // o que a outra conta acrescentou e esta ainda não viu fica
+    const visto = await b.sincronizar(jb)
+    expect(visto.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b', 'novo'])
+    // depois de visto, apagar é mesmo apagar, nos dois lados
+    const apagado = await b.sincronizar({ ...visto, movimentos: visto.movimentos.filter((x) => x.id !== 'novo') })
     expect(apagado.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b'])
+    expect((await a.sincronizar(ja)).movimentos.map((x) => x.id).sort()).toEqual(['a', 'b'])
   })
 
   it('com o código errado não grava por cima', async () => {
