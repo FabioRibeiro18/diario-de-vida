@@ -9,6 +9,7 @@ use tauri::{
     AppHandle, Manager, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 const ARRANQUE_OCULTO: &str = "--oculta";
 
@@ -31,6 +32,21 @@ fn mostrar(app: &AppHandle) {
     }
 }
 
+fn abrir_registo(app: &AppHandle) {
+    if let Some(janela) = app.get_webview_window("rapido") {
+        let _ = janela.center();
+        let _ = janela.show();
+        let _ = janela.set_focus();
+    }
+}
+
+#[tauri::command]
+fn rapido_fechar(app: AppHandle) {
+    if let Some(janela) = app.get_webview_window("rapido") {
+        let _ = janela.hide();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -40,7 +56,17 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![ARRANQUE_OCULTO]),
         ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _, evento| {
+                    if evento.state() == ShortcutState::Pressed {
+                        abrir_registo(app);
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![
+            rapido_fechar,
             arranque_ativo,
             arranque_definir,
             cofre::financas_ler,
@@ -61,11 +87,16 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         // fechar a janela deixa a app junto ao relógio, com os lembretes ativos
-        .on_window_event(|janela, evento| {
-            if let WindowEvent::CloseRequested { api, .. } = evento {
+        .on_window_event(|janela, evento| match evento {
+            WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
                 let _ = janela.hide();
             }
+            // a janela do atalho desaparece ao clicar noutro sítio
+            WindowEvent::Focused(false) if janela.label() == "rapido" => {
+                let _ = janela.hide();
+            }
+            _ => {}
         })
         .setup(|app| {
             if cfg!(debug_assertions) {
@@ -80,15 +111,22 @@ pub fn run() {
                     let _ = janela.hide();
                 }
             }
+            // Se outro programa já usar esta combinação, a app abre na mesma; fica o menu junto ao relógio.
+            let atalho = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyD);
+            if let Err(erro) = app.global_shortcut().register(atalho) {
+                eprintln!("Não foi possível registar o atalho: {erro}");
+            }
             let abrir = MenuItem::with_id(app, "abrir", "Abrir", true, None::<&str>)?;
+            let registo = MenuItem::with_id(app, "registo", "Registo rápido (Ctrl+Alt+D)", true, None::<&str>)?;
             let sair = MenuItem::with_id(app, "sair", "Sair", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&abrir, &sair])?;
+            let menu = Menu::with_items(app, &[&abrir, &registo, &sair])?;
             let mut icone = TrayIconBuilder::new()
                 .tooltip("Diário de Vida")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, evento| match evento.id.as_ref() {
                     "abrir" => mostrar(app),
+                    "registo" => abrir_registo(app),
                     "sair" => app.exit(0),
                     _ => {}
                 })

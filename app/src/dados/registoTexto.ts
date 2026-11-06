@@ -3,6 +3,16 @@ import { adicionar, lerRefeicoes, type Momento } from './refeicoes'
 
 export type Registo = { descricao: string; aplicar: (dia: DayData, hora?: string) => DayData }
 
+export const EXEMPLOS_REGISTO = '80,5 kg · 2 copos · 35 min 2 km · almoço arroz 500 · dormi 23:30 7:15 · entrada 9:00'
+
+// Devolve o que gravar e o que repor para anular. Sem IA: o que não percebe não grava.
+export function prepararRegisto(dia: DayData, texto: string, hora?: string): { descricao: string; patch: DayData; antes: DayData } | null {
+  const r = interpretar(texto)
+  if (!r) return null
+  const patch = r.aplicar(dia, hora)
+  return { descricao: r.descricao, patch, antes: Object.fromEntries(Object.keys(patch).map((k) => [k, dia[k] ?? ''])) }
+}
+
 const MOMENTOS_RAPIDOS: [RegExp, Momento, string][] = [
   [/^(pequeno[- ]almo[çc]o|pa)\b/i, 'breakfast', 'Pequeno-almoço'],
   [/^almo[çc]o\b/i, 'lunch', 'Almoço'],

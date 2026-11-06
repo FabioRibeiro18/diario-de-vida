@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
-import { interpretar } from './registoTexto'
+import { EXEMPLOS_REGISTO, prepararRegisto } from './registoTexto'
 
 type Props = {
   dia: DayData
@@ -16,16 +16,14 @@ export function RegistoRapido({ dia, horaAgora, onGuardar }: Props) {
 
   function submeter(e: FormEvent) {
     e.preventDefault()
-    const r = interpretar(texto)
+    const r = prepararRegisto(dia, texto, horaAgora?.())
     if (!r) {
       setFeito(null)
-      setErro('Não percebi. Experimenta: 80,5 kg · 2 copos · 35 min 2 km · almoço arroz 500 · dormi 23:30 7:15 · entrada 9:00')
+      setErro(`Não percebi. Experimenta: ${EXEMPLOS_REGISTO}`)
       return
     }
-    const patch = r.aplicar(dia, horaAgora?.())
-    const antes = Object.fromEntries(Object.keys(patch).map((k) => [k, dia[k] ?? '']))
-    onGuardar(patch)
-    setFeito({ descricao: r.descricao, antes })
+    onGuardar(r.patch)
+    setFeito({ descricao: r.descricao, antes: r.antes })
     setErro('')
     setTexto('')
   }

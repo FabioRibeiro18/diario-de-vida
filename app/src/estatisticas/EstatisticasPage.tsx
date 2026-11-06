@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { DayStore } from '../dados/dayStore'
 import { formatarNumero, type DiaDatado } from '../dados/pesoSono'
+import type { PedirIa } from '../ia/ia'
+import { BalancoCard } from './BalancoCard'
 import { Grafico } from './Grafico'
 import { METRICAS, formatarHorasMin, media, relatorioDoMes, resumoSerie, serie, tendencia } from './estatisticas'
 
@@ -60,7 +62,7 @@ function Relatorio({ dias, hoje }: { dias: DiaDatado[]; hoje: string }) {
   )
 }
 
-export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: string }) {
+export function EstatisticasPage({ store, hoje, metaKcal, pedirLocal, gastosEntre }: { store: DayStore; hoje: string; metaKcal?: number | null; pedirLocal?: PedirIa; gastosEntre?: (de: string, ate: string) => Promise<number | null> }) {
   useSyncExternalStore(store.subscribe, store.version)
   const [periodo, setPeriodo] = useState(30)
 
@@ -110,6 +112,7 @@ export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: strin
       ) : null}
 
       <div className="cartoes graficos">
+        <BalancoCard dias={dias} hoje={hoje} metaKcal={metaKcal} pedirLocal={pedirLocal} gastosEntre={gastosEntre} />
         <Grafico titulo="Peso" unidade="kg" tipo="linha" pontos={peso} resumo={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg no período`} />
         <Grafico titulo="Calorias" unidade="kcal" tipo="barras" pontos={de('kcal')} resumo={mediaDe('kcal', 'kcal')} />
         <Grafico titulo="Água" unidade="copos" tipo="barras" pontos={de('agua')} resumo={mediaDe('agua', 'copos')} />

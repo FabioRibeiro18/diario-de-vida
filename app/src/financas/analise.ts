@@ -81,6 +81,12 @@ export function analisarGastos(estado: EstadoFinancas, hoje: string): Analise | 
   }
 }
 
+export function gastoEntre(estado: EstadoFinancas, de: string, ate: string): number | null {
+  const lista = estado.movimentos.filter((m) => conta(m) && m.data >= de && m.data <= ate)
+  // sem movimentos pode ser só o extrato ainda por importar: não se mostra zero
+  return lista.length ? somar(lista) : null
+}
+
 function mediana(v: number[]): number {
   const o = [...v].sort((a, b) => a - b)
   return o[Math.floor(o.length / 2)]

@@ -24,20 +24,24 @@ import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './
 import { recolherEventos, type Evento } from './calendario/calendario'
 import { lerEventosGoogle } from './calendario/googleCalendar'
 import { remoteFinancas } from './financas/financasSupabase'
-import { analisarGastos } from './financas/analise'
+import { analisarGastos, gastoEntre } from './financas/analise'
+import { balancoDevido, contextoDaSemana } from './estatisticas/balanco'
+import { descricaoSessao, lerPlano } from './passadeira/passadeira'
 import { normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
 import { lerFavoritas } from './dados/refeicoes'
+import { EXEMPLOS_REGISTO, prepararRegisto } from './dados/registoTexto'
+import { ouvirRegistos } from './lib/canalRegisto'
 import { dataLocal, somarDias } from './dados/resumoDia'
 import { EstatisticasPage } from './estatisticas/EstatisticasPage'
 import { FinancasPage } from './financas/FinancasPage'
 import { SubmenuFinancas, type ParteFinancas } from './financas/SubmenuFinancas'
 import { lerTextoDoPdf } from './financas/pdfTexto'
 import { ChatPage } from './ia/ChatPage'
-import { calcularCalorias, contextoDoDia } from './ia/ia'
+import { calcularCalorias } from './ia/ia'
 import { IaCard } from './ia/IaCard'
 import { criarIaLocal, criarPedirIa, lerModo } from './ia/iaLocal'
 import { pedirIaSupabase } from './ia/iaSupabase'
@@ -162,6 +166,11 @@ export default function App() {
       const plano = (config as { treadmillPlan?: { text?: unknown } } | null)?.treadmillPlan?.text
       const enviados = lerEnviados(window.localStorage, uid, dia)
       const devidos = lembretesDevidos(prefs, agora, dia, store.getDay(dia), typeof plano === 'string' ? plano : null, enviados)
+      const chaveBalanco = `dv2:${uid}:balanco-avisado`
+      if (balancoDevido(agora, window.localStorage.getItem(chaveBalanco))) {
+        window.localStorage.setItem(chaveBalanco, dia)
+        notificar('Balanço da semana', 'Já está pronto, nas Estatísticas.')
+      }
       if (!devidos.length) return
       devidos.forEach((l) => notificar(l.titulo, l.corpo))
       guardarEnviados(window.localStorage, uid, dia, [...enviados, ...devidos.map((l) => l.id)])
@@ -209,6 +218,26 @@ export default function App() {
       window.removeEventListener('focus', buscar)
     }
   }, [uid, atualizarEventosAviso])
+
+  // O atalho do Windows pede aqui, porque esta janela é a dona da fila de envio.
+  useEffect(() => {
+    if (!store) return
+    let ultimo: { dia: string; antes: Record<string, unknown>; descricao: string } | null = null
+    return ouvirRegistos((texto) => {
+      const dia = dataLocal(new Date())
+      const r = prepararRegisto(store.getDay(dia), texto, horaAgora())
+      if (!r) return { ok: false, mensagem: `Não percebi. Experimenta: ${EXEMPLOS_REGISTO}` }
+      store.update(dia, r.patch)
+      ultimo = { dia, antes: r.antes, descricao: r.descricao }
+      return { ok: true, mensagem: `Registado: ${r.descricao}.` }
+    }, () => {
+      if (!ultimo) return { ok: false, mensagem: 'Não há nada para anular.' }
+      store.update(ultimo.dia, ultimo.antes)
+      const mensagem = `Anulado: ${ultimo.descricao}.`
+      ultimo = null
+      return { ok: false, mensagem }
+    })
+  }, [store])
 
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
   const [sincronizacao, setSincronizacao] = useState('')
@@ -380,7 +409,16 @@ export default function App() {
             }}
           />
         ) : pagina === 'estatisticas' ? (
-          <EstatisticasPage store={store} hoje={hoje} />
+          <EstatisticasPage
+            store={store}
+            hoje={hoje}
+            metaKcal={lerPerfil(config).metaKcal}
+            pedirLocal={pedirIaLocal}
+            gastosEntre={async (de, ate) => {
+              const c = await cofreFinancas.ler(session.user.id)
+              return c ? gastoEntre(normalizarEstado(c), de, ate) : null
+            }}
+          />
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
@@ -435,8 +473,14 @@ export default function App() {
             pedir={pedirIa}
             aviso={modoIa === 'local'
               ? 'A conversa fica neste computador: o modelo corre aqui e nada segue para serviços de IA externos.'
-              : 'A conversa usa o modelo deste computador. Se falhar, as mensagens e os totais de hoje seguem para um serviço de IA externo.'}
-            contexto={() => contextoDoDia(store.getDay(dataLocal(new Date())))}
+              : 'A conversa usa o modelo deste computador. Se falhar, as mensagens e os totais de saúde da semana seguem para um serviço de IA externo. Os dados do banco nunca seguem.'}
+            contexto={() => {
+              const agora = dataLocal(new Date())
+              const perfil = lerPerfil(config)
+              const textoPlano = (config as { treadmillPlan?: { text?: unknown } } | null)?.treadmillPlan?.text
+              const sessao = typeof textoPlano === 'string' ? lerPlano(textoPlano, agora).find((s) => s.data >= agora && !s.descanso) : undefined
+              return contextoDaSemana(store.daysBetween(somarDias(agora, -13), agora), agora, store.getDay(agora), { metaKcal: perfil.metaKcal, pesoObjetivo: perfil.pesoObjetivo, proximaSessao: sessao ? descricaoSessao(sessao) : null })
+            }}
             registarGasto={lista ? async (texto) => {
               await lista.carregar()
               const antes = lista.obter()

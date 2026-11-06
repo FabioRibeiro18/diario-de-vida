@@ -38,7 +38,7 @@ export function ArranqueCard({ ler, definir }: Props) {
         <input type="checkbox" disabled={ativo === null} checked={ativo === true} onChange={(e) => void mudar(e.target.checked)} />
         Abrir com o Windows, junto ao relógio
       </label>
-      <p className="detalhe">Assim os lembretes funcionam mesmo sem abrires a app.</p>
+      <p className="detalhe">Assim os lembretes funcionam mesmo sem abrires a app, e Ctrl+Alt+D abre o registo rápido em qualquer programa.</p>
       {erro ? <p role="alert" className="erro">{erro}</p> : null}
     </section>
   )

@@ -34,7 +34,7 @@ export function PainelHoje({ hoje, porComprar, carregar, onAbrir }: Props) {
       <h3>Também hoje</h3>
       <button type="button" className="painel-linha" onClick={() => onAbrir('calendario')}>
         <span>Calendário</span>
-        <small>{dados === null ? '…' : eventos.length ? eventos.slice(0, 3).map((e) => `${e.inicio} ${e.titulo}`).join(' · ') : 'Sem eventos'}</small>
+        <small>{dados === null ? '…' : eventos.length ? eventos.slice(0, 3).map((e) => `${e.inicio} ${e.titulo}`.trim()).join(' · ') : 'Sem eventos'}</small>
       </button>
       <button type="button" className="painel-linha" onClick={() => onAbrir('compras')}>
         <span>Casa</span>
