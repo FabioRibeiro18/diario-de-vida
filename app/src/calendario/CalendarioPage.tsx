@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
-import { fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, type Evento, type EventoPessoal, type Preferencias } from './calendario'
+import { REPETICOES, fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, type Evento, type EventoPessoal, type Preferencias } from './calendario'
 
 import { assinaturas, jaNoGoogle, juntarEventos, lerEventosGoogle, type ApiGoogle } from './googleCalendar'
 import { LigarGoogle } from './LigarGoogle'
@@ -29,11 +29,12 @@ function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoa
   const [inicio, setInicio] = useState('09:00')
   const [minutos, setMinutos] = useState('60')
   const [notas, setNotas] = useState('')
+  const [repete, setRepete] = useState('')
   const [erro, setErro] = useState('')
 
   async function submeter(e: FormEvent) {
     e.preventDefault()
-    const r = novoEventoPessoal({ titulo, data, inicio, minutos, notas }, hoje, crypto.randomUUID())
+    const r = novoEventoPessoal({ titulo, data, inicio, minutos, notas, repete }, hoje, crypto.randomUUID())
     if ('erro' in r) {
       setErro(r.erro)
       return
@@ -52,6 +53,12 @@ function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoa
       <label>Hora<input name="hora" type="time" autoComplete="off" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
       <label>Duração (min)<input name="duracao" type="number" min="5" max="1440" autoComplete="off" value={minutos} onChange={(e) => setMinutos(e.target.value)} /></label>
       <label>Notas<input name="notas" autoComplete="off" maxLength={200} value={notas} onChange={(e) => setNotas(e.target.value)} /></label>
+      <label className="campo-inteiro">Repetir
+        <select name="repetir" value={repete} onChange={(e) => setRepete(e.target.value)}>
+          <option value="">Não repetir</option>
+          {REPETICOES.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
+        </select>
+      </label>
       {erro ? <p role="alert" className="erro campo-inteiro">{erro}</p> : null}
       <button type="submit" className="campo-inteiro">Criar evento</button>
     </form>

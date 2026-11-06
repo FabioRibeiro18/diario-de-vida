@@ -43,6 +43,18 @@ export function resumoSerie(pontos: Ponto[]): { dias: number; media: number | nu
   return { dias: v.length, media: v.length ? total / v.length : null, total, primeiro: v[0] ?? null, ultimo: v[v.length - 1] ?? null }
 }
 
+// Compara os últimos 7 dias com os 7 anteriores. Os pontos vêm por ordem de data, sem falhas.
+export function tendencia(pontos: Ponto[]): { media: number; diferenca: number | null } | null {
+  const media7 = (p: Ponto[]) => {
+    const v = p.map((x) => x.valor).filter((x): x is number => x !== null)
+    return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null
+  }
+  const atual = media7(pontos.slice(-7))
+  if (atual === null) return null
+  const anterior = media7(pontos.slice(-14, -7))
+  return { media: atual, diferenca: anterior === null ? null : atual - anterior }
+}
+
 export function limiteArredondado(max: number): number {
   if (max <= 0) return 1
   const ordem = 10 ** Math.floor(Math.log10(max))

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
 import { RegistoRapido } from './RegistoRapido'
@@ -7,10 +7,12 @@ import type { DayStore, SyncStatus } from './dayStore'
 import type { Estimativa } from '../ia/ia'
 import type { Alimento } from './alimentos'
 import { Grafico } from '../estatisticas/Grafico'
-import { METRICAS, formatarHorasMin, resumoSerie, serie } from '../estatisticas/estatisticas'
+import { METRICAS, formatarHorasMin, resumoSerie, serie, tendencia } from '../estatisticas/estatisticas'
 import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../passadeira/passadeira'
 import { eventosDoDia } from './linhaDoTempo'
+import { HUMORES, lerHumor, patchHumor } from './humor'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
+import type { Favorita } from './refeicoes'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 import { BANCO_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
 
@@ -44,9 +46,13 @@ type Props = {
   pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   carregarPlano?: () => Promise<string | null>
   irPara?: { data: string; n: number } | null
+  metaKcal?: number | null
+  favoritas?: Favorita[]
+  onFavoritas?: (f: Favorita[]) => void
+  painelHoje?: ReactNode
 }
 
-export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano, irPara }: Props) {
+export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano, irPara, metaKcal, favoritas, onFavoritas, painelHoje }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   const [painel, setPainel] = useState<Painel>('dia')
@@ -108,6 +114,9 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
   const pesos = serie([...historico, { data, dados }], data, 30, METRICAS.peso)
   const rPesos = resumoSerie(pesos)
   const variacao = rPesos.dias > 1 && rPesos.primeiro !== null && rPesos.ultimo !== null ? rPesos.ultimo - rPesos.primeiro : null
+  const mediaPeso = tendencia(pesos)
+  const humor = lerHumor(dados)
+  const faltamKcal = metaKcal ? metaKcal - dia.kcal : null
   const sessao = data === hoje && plano ? lerPlano(plano, hoje).find((s) => s.data === hoje) : undefined
   const proxima = sessao && estadoDaSessao(sessao, dados, hoje) === 'hoje' ? sessao : undefined
   const registoProxima = proxima ? concluirSessao(proxima) : null
@@ -128,7 +137,10 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
       </div>
 
       <section className="faixa" aria-label="Resumo do dia">
-        <div><span>Calorias</span><strong>{formatarNumero(dia.kcal)}</strong></div>
+        <div>
+          <span>{faltamKcal === null ? 'Calorias' : faltamKcal >= 0 ? `Calorias · faltam ${formatarNumero(faltamKcal)}` : `Calorias · mais ${formatarNumero(-faltamKcal)}`}</span>
+          <strong>{formatarNumero(dia.kcal)}{metaKcal ? <small> / {formatarNumero(metaKcal)}</small> : null}</strong>
+        </div>
         <div><span>Peso</span><strong>{peso === null ? '—' : formatarNumero(peso)} {peso === null ? null : <small>kg</small>}</strong></div>
         <div><span>Sono</span><strong>{sono === null ? '—' : formatarHorasMin(sono)}</strong></div>
         <div><span>Trabalho</span><strong>{trabalho ? formatarHoras(trabalho.trabalhado) : '—'}</strong></div>
@@ -158,6 +170,8 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
               calcularKcal={calcularKcal}
               pesquisarAlimento={pesquisarAlimento}
               horaAgora={data === hoje ? horaAgora : undefined}
+              favoritas={favoritas}
+              onFavoritas={onFavoritas}
             />
           </div>
           <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>
@@ -191,6 +205,15 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
         </main>
 
         <aside className="dia-lateral" aria-label="Progresso">
+          {data === hoje ? painelHoje : null}
+          <section className="cartao">
+            <h3>Como te sentes?</h3>
+            <div className="humores" role="group" aria-label="Humor do dia">
+              {HUMORES.map((h) => (
+                <button type="button" key={h.valor} className="secundario quadrado" aria-label={h.nome} title={h.nome} aria-pressed={humor === h.valor} onClick={() => store.update(data, patchHumor(dados, h.valor, new Date()))}>{h.icone}</button>
+              ))}
+            </div>
+          </section>
           <section className="cartao">
             <h3>Água</h3>
             <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
@@ -207,7 +230,9 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
             unidade="kg"
             tipo="linha"
             pontos={pesos}
-            resumo={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg`}
+            resumo={mediaPeso?.diferenca != null
+              ? `Média 7 dias: ${formatarNumero(mediaPeso.media)} kg (${mediaPeso.diferenca > 0 ? '+' : ''}${formatarNumero(mediaPeso.diferenca)})`
+              : variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg`}
           />
         </aside>
       </div>

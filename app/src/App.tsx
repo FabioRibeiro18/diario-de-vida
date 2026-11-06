@@ -7,6 +7,7 @@ import { AparenciaCard } from './conta/AparenciaCard'
 import { ArranqueCard } from './conta/ArranqueCard'
 import { guardarUltimaPagina, lerUltimaPagina } from './conta/aparencia'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
+import { lerPerfil } from './conta/conta'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
@@ -23,10 +24,13 @@ import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './
 import { recolherEventos, type Evento } from './calendario/calendario'
 import { lerEventosGoogle } from './calendario/googleCalendar'
 import { remoteFinancas } from './financas/financasSupabase'
+import { analisarGastos } from './financas/analise'
 import { normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
+import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
+import { lerFavoritas } from './dados/refeicoes'
 import { dataLocal, somarDias } from './dados/resumoDia'
 import { EstatisticasPage } from './estatisticas/EstatisticasPage'
 import { FinancasPage } from './financas/FinancasPage'
@@ -118,6 +122,7 @@ export default function App() {
     async gravarPerfil(perfil) {
       const { error } = await supabase.rpc('merge_config', { p_patch: { perfil } })
       if (error) throw new Error(error.message)
+      setConfig((c: unknown) => ({ ...(c as object | null), perfil }))
     },
     async alterarPalavraPasse(nova) {
       const { error } = await supabase.auth.updateUser({ password: nova })
@@ -260,6 +265,25 @@ export default function App() {
     setPesquisaFinancas(d.texto ? { texto: d.texto, n: Date.now() } : null)
   }
 
+  const carregarPainel = useCallback(async (): Promise<DadosPainel> => {
+    const agora = dataLocal(new Date())
+    const [c, cofre] = await Promise.all([
+      configCalendario().catch(() => null),
+      uid ? cofreFinancas.ler(uid).catch(() => null) : null,
+    ])
+    await atualizarEventosAviso()
+    const analise = cofre ? analisarGastos(normalizarEstado(cofre), agora) : null
+    return {
+      eventos: [
+        ...(c ? recolherEventos(c.plano, c.preferencias, agora, c.pessoais ?? []) : []),
+        ...eventosAviso.current.filter((e) => e.tipo === 'google'),
+      ].sort((a, b) => a.inicio.localeCompare(b.inicio)),
+      gastoMes: analise?.gasto ?? null,
+      previsao: analise?.previsao ?? null,
+      alertas: analise?.alertas.length ?? 0,
+    }
+  }, [uid, configCalendario, atualizarEventosAviso])
+
   const seccoesVisiveis = SEPARADORES.filter((s) => s.id !== 'ranking' || podeVerRanking)
 
   const recolherPaleta = useCallback(async (): Promise<ItemPaleta[]> => {
@@ -329,7 +353,20 @@ export default function App() {
       </nav>
       <main className="conteudo">
         {pagina === 'dia' ? (
-          <DiaPage store={store} irPara={irParaDia} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
+          <DiaPage
+            store={store}
+            irPara={irParaDia}
+            metaKcal={lerPerfil(config).metaKcal}
+            favoritas={lerFavoritas((config as { refeicoesFavoritas?: unknown } | null)?.refeicoesFavoritas)}
+            onFavoritas={(refeicoesFavoritas) => {
+              setConfig((c: unknown) => ({ ...(c as object | null), refeicoesFavoritas }))
+              void supabase.rpc('merge_config', { p_patch: { refeicoesFavoritas } }).then(({ error }) => {
+                if (error) console.error('Favoritas:', error.message)
+              })
+            }}
+            painelHoje={<PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} />}
+            carregarPlano={plano}
+            calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage
             uid={session.user.id}

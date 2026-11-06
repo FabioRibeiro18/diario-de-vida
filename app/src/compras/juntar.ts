@@ -84,9 +84,14 @@ export function juntarListas(base: Lista, local: Lista, remota: Lista): Lista {
   const produtos = juntarPorChave(base.produtos ?? [], local.produtos ?? [], remota.produtos ?? [], nome)
   const despensa = juntarPorChave(base.despensa ?? [], local.despensa ?? [], remota.despensa ?? [], nome, juntarDespensa)
   const lojas = semLojasRepetidas(juntarPorChave(base.lojas ?? [], local.lojas ?? [], remota.lojas ?? [], (x) => x.id))
+  const porId = (x: { id: string }) => x.id
+  const receitas = juntarPorChave(base.receitas ?? [], local.receitas ?? [], remota.receitas ?? [], porId)
+  const ementa = juntarPorChave(base.ementa ?? [], local.ementa ?? [], remota.ementa ?? [], porId)
   return {
     months,
     updatedAt: Math.max(local.updatedAt, remota.updatedAt),
+    ...(local.receitas || remota.receitas ? { receitas } : {}),
+    ...(local.ementa || remota.ementa ? { ementa } : {}),
     ...(local.produtos || remota.produtos ? { produtos } : {}),
     ...(local.despensa || remota.despensa ? { despensa } : {}),
     ...(local.lojas || remota.lojas ? { lojas } : {}),

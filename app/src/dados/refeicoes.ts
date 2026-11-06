@@ -51,6 +51,29 @@ export function reporItem(refeicoes: Refeicoes, momento: Momento, indice: number
   return { ...refeicoes, [momento]: [...itens.slice(0, indice), item, ...itens.slice(indice)] }
 }
 
+// ── Favoritas: uma refeição habitual, com um ou mais alimentos, registada de uma vez ──
+
+export type Favorita = { id: string; nome: string; momento: Momento; itens: Sugestao[] }
+
+export function lerFavoritas(v: unknown): Favorita[] {
+  if (!Array.isArray(v)) return []
+  return v.filter((f): f is Favorita => !!f && typeof f.id === 'string' && typeof f.nome === 'string' && MOMENTOS.some((m) => m.id === f.momento) && Array.isArray(f.itens))
+}
+
+// A mesma combinação não fica guardada duas vezes.
+export function guardarFavorita(favoritas: Favorita[], refeicoes: Refeicoes, momento: Momento, id: string): Favorita[] {
+  const itens = itensDe(refeicoes, momento).map((i) => ({ nome: nomeDe(i), kcal: kcalDe(i) })).filter((i) => i.nome)
+  if (!itens.length) return favoritas
+  const assinatura = (l: Sugestao[]) => l.map((i) => chave(i.nome)).sort().join('|')
+  if (favoritas.some((f) => f.momento === momento && assinatura(f.itens) === assinatura(itens))) return favoritas
+  const nome = itens.map((i) => i.nome).join(' + ')
+  return [...favoritas, { id, nome: nome.length > 50 ? `${nome.slice(0, 49)}…` : nome, momento, itens }]
+}
+
+export function aplicarFavorita(refeicoes: Refeicoes, f: Favorita, hora?: string): Refeicoes {
+  return f.itens.reduce((r, i) => adicionar(r, f.momento, i.nome, i.kcal, false, hora), refeicoes)
+}
+
 // Copia do dia anterior só o que ainda não está registado neste dia.
 export function repetir(hoje: Refeicoes, anterior: Refeicoes, momento: Momento): { refeicoes: Refeicoes; adicionadas: number } {
   const existentes = new Set(itensDe(hoje, momento).map((m) => chave(nomeDe(m))))

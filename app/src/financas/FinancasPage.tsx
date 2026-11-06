@@ -1,5 +1,6 @@
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
+import { AnaliseGastos } from './AnaliseGastos'
 import { CertificadosPage } from './CertificadosPage'
 import { CopiaFinancas } from './CopiaFinancas'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
@@ -493,6 +494,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
 
       {vista === 'movimentos' ? <TodosMovimentos key={pesquisa?.n ?? 0} estado={atual} onMudar={atualizar} textoInicial={pesquisa?.texto} /> : null}
 
+      {vista === 'despesas' ? <AnaliseGastos estado={atual} hoje={hoje} /> : null}
       {vista === 'despesas' && resumo ? (
         <>
           <Lado estado={atual} dados={resumo.despesas} titulo="Para onde foi o dinheiro" ocupado={ocupado} onClassificar={(id, c) => atualizar(classificar(atual, id, c))} onSugerir={() => void sugerirDeNovo()} />

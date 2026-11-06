@@ -34,7 +34,10 @@ export type Mes = { items: ItemLista[]; buys: Compra[] }
 export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number; qtd?: number; minimo?: number }
 // `removida` guarda o nome para as compras já registadas
 export type Loja = { id: string; nome: string; removida?: boolean }
-export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[]; lojas?: Loja[] }
+export type Receita = { id: string; nome: string; ingredientes: string[] }
+// o id é «data|momento», para os dois computadores escreverem sempre sobre a mesma refeição
+export type RefeicaoEmenta = { id: string; data: string; momento: 'almoco' | 'jantar'; texto: string }
+export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[]; lojas?: Loja[]; receitas?: Receita[]; ementa?: RefeicaoEmenta[] }
 
 export const LISTA_VAZIA: Lista = { months: {}, updatedAt: 0 }
 export const MES_VAZIO: Mes = { items: [], buys: [] }
@@ -431,7 +434,7 @@ export function importarLinhas(lista: Lista, chave: string, linhas: LinhaImporta
 // Só aceita o que tem a forma esperada: os dados vêm da nuvem ou de uma cópia local.
 export function validarLista(v: unknown): Lista | null {
   if (!v || typeof v !== 'object') return null
-  const { months, updatedAt, produtos, despensa, lojas } = v as Partial<Lista>
+  const { months, updatedAt, produtos, despensa, lojas, receitas, ementa } = v as Partial<Lista>
   if (!months || typeof months !== 'object') return null
   const limpos: Record<string, Mes> = {}
   for (const [k, m] of Object.entries(months)) {
@@ -454,7 +457,7 @@ export function validarLista(v: unknown): Lista | null {
       }
     })
     : undefined
-  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}), ...(Array.isArray(lojas) ? { lojas: lojas.filter((l) => l && typeof l.id === 'string' && typeof l.nome === 'string') } : {}) }
+  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}), ...(Array.isArray(lojas) ? { lojas: lojas.filter((l) => l && typeof l.id === 'string' && typeof l.nome === 'string') } : {}), ...(Array.isArray(receitas) ? { receitas: receitas.filter((r) => r && typeof r.id === 'string' && typeof r.nome === 'string' && Array.isArray(r.ingredientes)) } : {}), ...(Array.isArray(ementa) ? { ementa: ementa.filter((r) => r && typeof r.id === 'string' && typeof r.texto === 'string' && typeof r.data === 'string') } : {}) }
 }
 
 // ── Guardar na conta ──

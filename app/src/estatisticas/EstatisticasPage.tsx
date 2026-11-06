@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { DayStore } from '../dados/dayStore'
 import { formatarNumero, type DiaDatado } from '../dados/pesoSono'
 import { Grafico } from './Grafico'
-import { METRICAS, formatarHorasMin, media, relatorioDoMes, resumoSerie, serie } from './estatisticas'
+import { METRICAS, formatarHorasMin, media, relatorioDoMes, resumoSerie, serie, tendencia } from './estatisticas'
 
 const PERIODOS = [
   { dias: 7, nome: '7 dias' },
@@ -78,6 +78,7 @@ export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: strin
     return m === null ? undefined : `Média ${formatarNumero(m >= 100 ? Math.round(m) : m)} ${unidade}`
   }
   const totalKm = resumoSerie(de('km')).total
+  const tendenciaPeso = tendencia(serie(dias, hoje, 14, METRICAS.peso))
   const valorMedia = (nome: string, casas: number) => {
     const m = resumoSerie(de(nome)).media
     return m === null ? '—' : formatarNumero(Number(m.toFixed(casas)))
@@ -100,6 +101,13 @@ export function EstatisticasPage({ store, hoje }: { store: DayStore; hoje: strin
         <div><span>Sono por noite</span><strong>{valorMedia('sono', 1)} <small>h</small></strong></div>
         <div><span>Passadeira</span><strong className="realce">{formatarNumero(totalKm)} <small>km</small></strong></div>
       </section>
+
+      {tendenciaPeso ? (
+        <p className="detalhe">
+          Média do peso nos últimos 7 dias: <strong>{formatarNumero(tendenciaPeso.media)} kg</strong>
+          {tendenciaPeso.diferenca === null ? '.' : ` (${tendenciaPeso.diferenca > 0 ? '+' : ''}${formatarNumero(tendenciaPeso.diferenca)} kg face aos 7 dias anteriores).`}
+        </p>
+      ) : null}
 
       <div className="cartoes graficos">
         <Grafico titulo="Peso" unidade="kg" tipo="linha" pontos={peso} resumo={variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg no período`} />

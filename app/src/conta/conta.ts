@@ -1,14 +1,14 @@
 import type { DayData } from '../dados/dayStore'
 import { paraNumero, type DiaDatado } from '../dados/pesoSono'
 
-export type Perfil = { altura: number | null; pesoObjetivo: number | null }
+export type Perfil = { altura: number | null; pesoObjetivo: number | null; metaKcal?: number | null }
 
 export function lerPerfil(config: unknown): Perfil {
-  const p = (config as { perfil?: { altura?: unknown; pesoObjetivo?: unknown } } | null)?.perfil
-  return { altura: paraNumero(p?.altura), pesoObjetivo: paraNumero(p?.pesoObjetivo) }
+  const p = (config as { perfil?: { altura?: unknown; pesoObjetivo?: unknown; metaKcal?: unknown } } | null)?.perfil
+  return { altura: paraNumero(p?.altura), pesoObjetivo: paraNumero(p?.pesoObjetivo), metaKcal: paraNumero(p?.metaKcal) }
 }
 
-type Campos = { altura: string; peso: string; objetivo: string }
+type Campos = { altura: string; peso: string; objetivo: string; metaKcal?: string }
 
 export function validarPerfil(c: Campos): string | null {
   const dentro = (v: string, min: number, max: number) => {
@@ -20,6 +20,7 @@ export function validarPerfil(c: Campos): string | null {
     !dentro(c.altura, 100, 250) && 'altura (100 a 250 cm)',
     !dentro(c.peso, 30, 300) && 'peso atual (30 a 300 kg)',
     !dentro(c.objetivo, 30, 300) && 'peso objetivo (30 a 300 kg)',
+    !dentro(c.metaKcal ?? '', 800, 6000) && 'meta de calorias (800 a 6000 kcal)',
   ].filter(Boolean)
   return errados.length ? `Verifica: ${errados.join(', ')}.` : null
 }

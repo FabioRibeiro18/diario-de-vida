@@ -5,6 +5,8 @@ import type { DayData } from './dayStore'
 import {
   MOMENTOS,
   adicionar,
+  aplicarFavorita,
+  guardarFavorita,
   itensDe,
   kcalDe,
   lerRefeicoes,
@@ -13,6 +15,7 @@ import {
   repetir,
   reporItem,
   sugerir,
+  type Favorita,
   type ItemRefeicao,
   type Momento,
   type Refeicoes,
@@ -26,6 +29,8 @@ type Props = {
   calcularKcal?: (nome: string) => Promise<Estimativa>
   pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   horaAgora?: () => string
+  favoritas?: Favorita[]
+  onFavoritas?: (f: Favorita[]) => void
 }
 
 type Removido = { momento: Momento; indice: number; item: ItemRefeicao }
@@ -167,7 +172,7 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal, pesquisarAliment
   )
 }
 
-export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, pesquisarAlimento, horaAgora }: Props) {
+export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, pesquisarAlimento, horaAgora, favoritas = [], onFavoritas }: Props) {
   const refeicoes = lerRefeicoes(dia)
   const anterior = lerRefeicoes(diaAnterior)
   const [removido, setRemovido] = useState<Removido | null>(null)
@@ -220,6 +225,7 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
           const subtotal = itens.reduce((s, i) => s + kcalDe(i), 0)
           const temAnterior = itensDe(anterior, m.id).length > 0
           const sugestoes = sugerir(historico, refeicoes, m.id)
+          const favoritasDoMomento = favoritas.filter((f) => f.momento === m.id)
           return (
             <div className="momento" key={m.id}>
               <div className="momento-topo">
@@ -249,6 +255,37 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
                   onGuardar(adicionar(refeicoes, m.id, nome, kcal, aiCalc, horaAgora?.()))
                 }}
               />
+
+              {onFavoritas && (favoritasDoMomento.length || itens.length) ? (
+                <div className="sugestoes">
+                  {favoritasDoMomento.map((f) => (
+                    <span className="favorita" key={f.id}>
+                      <button
+                        type="button"
+                        className="sugestao"
+                        onClick={() => {
+                          setRemovido(null)
+                          setAviso(`Registada: ${f.nome}.`)
+                          onGuardar(aplicarFavorita(refeicoes, f, horaAgora?.()))
+                        }}
+                      >★ {f.nome} · {f.itens.reduce((s, i) => s + i.kcal, 0)}</button>
+                      <button type="button" className="remover" aria-label={`Retirar ${f.nome} das favoritas`} onClick={() => onFavoritas(favoritas.filter((x) => x.id !== f.id))}>×</button>
+                    </span>
+                  ))}
+                  {itens.length ? (
+                    <button
+                      type="button"
+                      className="sugestao"
+                      onClick={() => {
+                        const novas = guardarFavorita(favoritas, refeicoes, m.id, crypto.randomUUID())
+                        setRemovido(null)
+                        setAviso(novas === favoritas ? 'Esta refeição já está nas favoritas.' : 'Guardada nas favoritas.')
+                        if (novas !== favoritas) onFavoritas(novas)
+                      }}
+                    >☆ Guardar como favorita</button>
+                  ) : null}
+                </div>
+              ) : null}
 
               {temAnterior || sugestoes.length ? (
                 <div className="sugestoes">

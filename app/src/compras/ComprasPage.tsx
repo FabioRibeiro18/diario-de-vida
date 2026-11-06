@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import { DespensaPainel } from './DespensaPainel'
+import { EmentaPainel } from './EmentaPainel'
 import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
 import type { ApiPartilha } from './listaSupabase'
 import { IrAsCompras } from './IrAsCompras'
@@ -208,7 +209,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
   const [aComprar, setAComprar] = useState(false)
-  const [painel, setPainel] = useState<'lista' | 'despensa' | 'lojas' | 'partilha'>('lista')
+  const [painel, setPainel] = useState<'lista' | 'despensa' | 'ementa' | 'lojas' | 'partilha'>('lista')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
 
@@ -469,6 +470,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       <div className="registar" role="group" aria-label="Partes de Casa">
         <button type="button" className="separador" aria-pressed={painel === 'lista'} onClick={() => setPainel('lista')}>Lista de compras</button>
         <button type="button" className="separador" aria-pressed={painel === 'despensa'} onClick={() => setPainel('despensa')}>Despensa</button>
+        <button type="button" className="separador" aria-pressed={painel === 'ementa'} onClick={() => setPainel('ementa')}>Ementa</button>
         <button type="button" className="separador" aria-pressed={painel === 'lojas'} onClick={() => setPainel('lojas')}>Lojas</button>
         {partilha ? <button type="button" className="separador" aria-pressed={painel === 'partilha'} onClick={() => setPainel('partilha')}>Partilha</button> : null}
       </div>
@@ -500,6 +502,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
 
       {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
 
+      {painel === 'ementa' ? <EmentaPainel store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 
       {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}

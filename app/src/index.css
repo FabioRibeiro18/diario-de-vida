@@ -52,6 +52,23 @@ button.secundario:disabled { opacity: .35; }
 .lateral-procurar { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; margin-bottom: 8px; padding: 7px 10px; font-weight: 400; font-size: 13px; color: var(--suave); background: transparent; border: 1px solid var(--borda); }
 .lateral-procurar:hover:not(:disabled) { color: var(--texto); filter: none; border-color: var(--suave); }
 .lateral-procurar kbd { font-family: var(--mono); font-size: 11px; }
+.humores { display: flex; gap: 6px; }
+.humores button { flex: 1; font-size: 18px; }
+.humores button[aria-pressed="true"] { border-color: var(--acento); background: var(--borda); }
+.favorita { display: inline-flex; align-items: center; gap: 2px; }
+.analise-gastos { margin-bottom: 14px; }
+.alerta-acima strong { color: var(--erro); }
+.alerta-perto strong { color: #d9a441; }
+.alerta-subiu { margin: 0 0 8px; font-size: 13px; color: #d9a441; }
+.painel-linha { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 0; font-weight: 500; text-align: left; color: var(--texto); background: transparent; border-radius: 0; border-top: 1px solid var(--borda); }
+.painel-linha:hover:not(:disabled) { filter: none; color: var(--acento); }
+.painel-linha small { font-weight: 400; color: var(--suave); }
+.ementa { display: grid; gap: 8px; }
+.ementa-dia { display: grid; grid-template-columns: minmax(170px, 1fr) 2fr 2fr; gap: 8px; align-items: center; }
+.ementa-dia strong { font-size: 13px; font-weight: 500; }
+.ementa-dia strong::first-letter { text-transform: uppercase; }
+.ementa-falta { flex-direction: column; align-items: flex-start; margin-top: 12px; }
+textarea { padding: 10px 12px; font: inherit; font-size: 15px; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; resize: vertical; }
 .dia-data { padding: 5px 8px; font-size: 13px; color-scheme: dark; }
 .estado { font-size: 13px; color: var(--suave); }
 .estado-offline { color: #d9a441; }

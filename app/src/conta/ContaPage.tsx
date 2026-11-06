@@ -20,9 +20,11 @@ function agora() {
   return new Date()
 }
 
+type CamposPerfil = { altura: string; peso: string; objetivo: string; metaKcal: string }
+
 function FormPerfil({ inicial, onGuardar }: {
-  inicial: { altura: string; peso: string; objetivo: string }
-  onGuardar: (c: { altura: string; peso: string; objetivo: string }) => Promise<void>
+  inicial: CamposPerfil
+  onGuardar: (c: CamposPerfil) => Promise<void>
 }) {
   const [c, setC] = useState(inicial)
   const [mensagem, setMensagem] = useState('')
@@ -52,6 +54,7 @@ function FormPerfil({ inicial, onGuardar }: {
         <label>Altura (cm)<input name="altura" inputMode="numeric" autoComplete="off" value={c.altura} onChange={(e) => setC({ ...c, altura: e.target.value })} /></label>
         <label>Peso atual (kg)<input name="peso" inputMode="decimal" autoComplete="off" value={c.peso} onChange={(e) => setC({ ...c, peso: e.target.value })} /></label>
         <label>Peso objetivo (kg)<input name="objetivo" inputMode="decimal" autoComplete="off" value={c.objetivo} onChange={(e) => setC({ ...c, objetivo: e.target.value })} /></label>
+        <label>Meta diária (kcal)<input name="meta-kcal" inputMode="numeric" autoComplete="off" value={c.metaKcal} onChange={(e) => setC({ ...c, metaKcal: e.target.value })} /></label>
       </div>
       {erro ? <p role="alert" className="erro campo-inteiro">{erro}</p> : null}
       {mensagem ? <p role="status" className="detalhe campo-inteiro">{mensagem}</p> : null}
@@ -125,11 +128,12 @@ export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) 
   const objetivo = perfil?.pesoObjetivo ?? null
   const feito = atual && objetivo && inicial ? progresso(inicial, atual, objetivo) : null
 
-  async function guardarPerfil(c: { altura: string; peso: string; objetivo: string }) {
-    await api.gravarPerfil({ altura: paraNumero(c.altura), pesoObjetivo: paraNumero(c.objetivo) })
+  async function guardarPerfil(c: CamposPerfil) {
+    const novoPerfil = { altura: paraNumero(c.altura), pesoObjetivo: paraNumero(c.objetivo), metaKcal: paraNumero(c.metaKcal) }
+    await api.gravarPerfil(novoPerfil)
     const novo = patchDeHoje(c, store.getDay(hoje), String(recente?.peso ?? ''), horaAgora())
     if (Object.keys(novo).length) store.update(hoje, novo)
-    setConfig({ ...(config as object | null), perfil: { altura: paraNumero(c.altura), pesoObjetivo: paraNumero(c.objetivo) } })
+    setConfig({ ...(config as object | null), perfil: novoPerfil })
   }
 
   async function exportar() {
@@ -155,8 +159,8 @@ export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) 
           {erroConfig ? <p role="alert" className="erro">{erroConfig}</p> : null}
           {perfil ? (
             <FormPerfil
-              key={`${perfil.altura}|${perfil.pesoObjetivo}|${atual}`}
-              inicial={{ altura: perfil.altura ? String(perfil.altura) : '', peso: atual ? String(atual) : '', objetivo: objetivo ? String(objetivo) : '' }}
+              key={`${perfil.altura}|${perfil.pesoObjetivo}|${perfil.metaKcal}|${atual}`}
+              inicial={{ altura: perfil.altura ? String(perfil.altura) : '', peso: atual ? String(atual) : '', objetivo: objetivo ? String(objetivo) : '', metaKcal: perfil.metaKcal ? String(perfil.metaKcal) : '' }}
               onGuardar={guardarPerfil}
             />
           ) : !erroConfig ? <p role="status" className="vazio">A carregar…</p> : null}

@@ -11,8 +11,8 @@ const HOJE = '2026-11-05'
 
 describe('regras', () => {
   it('lê o perfil e aguenta dados em falta', () => {
-    expect(lerPerfil({ perfil: { altura: 175, pesoObjetivo: 75 } })).toEqual({ altura: 175, pesoObjetivo: 75 })
-    expect(lerPerfil(null)).toEqual({ altura: null, pesoObjetivo: null })
+    expect(lerPerfil({ perfil: { altura: 175, pesoObjetivo: 75 } })).toEqual({ altura: 175, pesoObjetivo: 75, metaKcal: null })
+    expect(lerPerfil(null)).toEqual({ altura: null, pesoObjetivo: null, metaKcal: null })
   })
 
   it('valida com os limites da app antiga', () => {
@@ -132,7 +132,7 @@ describe('ContaPage', () => {
     await user.clear(peso)
     await user.type(peso, '84')
     await user.click(screen.getByRole('button', { name: 'Guardar perfil' }))
-    await waitFor(() => expect(api.gravarPerfil).toHaveBeenCalledWith({ altura: 175, pesoObjetivo: 80 }))
+    await waitFor(() => expect(api.gravarPerfil).toHaveBeenCalledWith({ altura: 175, pesoObjetivo: 80, metaKcal: null }))
     await waitFor(() => expect(mergeDay.mock.calls[0][1]).toMatchObject({ weight: '84', weightTime: '08:00', height: '175', weightGoal: '80' }))
   })
 
