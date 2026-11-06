@@ -1,10 +1,12 @@
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
 import { CopiaFinancas } from './CopiaFinancas'
+import { PartilhaFinancas } from './PartilhaFinancas'
+import { ChaveErrada, criarSincro, juntarFinancas, type RemoteFinancas } from './sincroFinancas'
 import { OrcamentoView } from './OrcamentoView'
 import { VistaSimples } from './VistaSimples'
 import { ORCAMENTO_VAZIO } from './orcamento'
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { formatarData } from '../dados/resumoDia'
 import type { PedirIa } from '../ia/ia'
@@ -41,6 +43,8 @@ type Props = {
   pedirLocal: PedirIa
   parte?: ParteFinancas
   guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
+  remoto?: RemoteFinancas
+  copiar?: (texto: string) => Promise<void>
 }
 
 type Vista = 'despesas' | 'entradas' | 'associacoes' | 'orcamento'
@@ -136,7 +140,7 @@ function Lado({ estado, dados, titulo, ocupado, onClassificar, onSugerir }: {
   )
 }
 
-export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro, parte = 'geral' }: Props) {
+export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro, parte = 'geral', remoto, copiar }: Props) {
   const [estado, setEstado] = useState<EstadoFinancas | null>(null)
   const [erroCofre, setErroCofre] = useState(false)
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null)
@@ -170,8 +174,57 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     }
   }, [cofre, armazemAntigo, uid])
 
-  // As gravações seguem por ordem, para uma mais antiga nunca ficar por cima de uma recente.
-  function atualizar(novo: EstadoFinancas) {
+  const sincro = useMemo(() => (remoto ? criarSincro(cofre, uid, remoto) : null), [remoto, cofre, uid])
+  const aSincronizar = useRef(false)
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const porEnviar = useRef(false)
+  const [erroPartilha, setErroPartilha] = useState('')
+
+  // Junta com o que a outra pessoa alterou. O que se escrever entretanto não se perde.
+  async function sincronizar() {
+    const enviado = maisRecente.current
+    if (!sincro || !enviado || aSincronizar.current) return
+    aSincronizar.current = true
+    porEnviar.current = false
+    try {
+      const junto = await sincro.sincronizar(enviado)
+      const agora = maisRecente.current ?? enviado
+      const final = agora === enviado ? junto : juntarFinancas(enviado, agora, junto)
+      if (JSON.stringify(final) !== JSON.stringify(agora)) guardarLocal(final)
+      setErroPartilha('')
+    } catch (e) {
+      porEnviar.current = true
+      setErroPartilha(e instanceof ChaveErrada ? 'O código das Finanças deste computador não abre os dados partilhados. Nada foi enviado.' : 'As Finanças não foram sincronizadas agora; continuam guardadas neste computador e seguem na próxima vez.')
+    } finally {
+      aSincronizar.current = false
+    }
+  }
+  const sincronizarAtual = useRef(sincronizar)
+  useEffect(() => { sincronizarAtual.current = sincronizar })
+
+  useEffect(() => {
+    if (!sincro || !estado) return
+    if (maisRecente.current && !aSincronizar.current) void sincronizarAtual.current()
+    // só ao abrir: as alterações pedem a sincronização em atualizar()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sincro, estado === null])
+
+  useEffect(() => {
+    if (!sincro) return
+    const voltou = () => void sincronizarAtual.current()
+    window.addEventListener('focus', voltou)
+    return () => {
+      window.removeEventListener('focus', voltou)
+      // ao sair da página não fica nada à espera
+      if (temporizador.current) {
+        clearTimeout(temporizador.current)
+        temporizador.current = null
+        void sincronizarAtual.current()
+      }
+    }
+  }, [sincro])
+
+  function guardarLocal(novo: EstadoFinancas) {
     maisRecente.current = novo
     setEstado(novo)
     const dados = JSON.stringify(novo)
@@ -179,6 +232,17 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       console.error('Guardar Finanças:', e)
       setErro('Não foi possível guardar neste computador. A última alteração pode perder-se ao fechar a app.')
     })
+  }
+
+  // As gravações seguem por ordem, para uma mais antiga nunca ficar por cima de uma recente.
+  function atualizar(novo: EstadoFinancas) {
+    guardarLocal(novo)
+    if (!sincro) return
+    if (temporizador.current) clearTimeout(temporizador.current)
+    temporizador.current = setTimeout(() => {
+      temporizador.current = null
+      void sincronizarAtual.current()
+    }, 3000)
   }
 
   if (erroCofre) {
@@ -314,7 +378,13 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     <button type="button" key={id} className="separador" aria-pressed={vista === id} onClick={() => setVista(id)}>{nome}</button>
   )
 
-  const copia = <CopiaFinancas estado={atual} hoje={hoje} guardarFicheiro={guardarFicheiro} onRepor={(e) => atualizar(e)} />
+  const copia = (
+    <>
+      {erroPartilha ? <p role="alert" className="erro">{erroPartilha}</p> : null}
+      {sincro ? <PartilhaFinancas sincro={sincro} estado={atual} onJuntado={guardarLocal} copiar={copiar} /> : null}
+      <CopiaFinancas estado={atual} hoje={hoje} guardarFicheiro={guardarFicheiro} onRepor={(e) => atualizar(e)} />
+    </>
+  )
   const botaoSimples = (
     <button type="button" className="secundario" aria-pressed={simples} onClick={() => {
       setSimples(!simples)

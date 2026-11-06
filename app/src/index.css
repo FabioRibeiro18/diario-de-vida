@@ -377,3 +377,4 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .ir-as-compras .itens li { padding: 8px 0; }
 .linha-compras { font-size: 16px; }
 .linha-compras input { width: 20px; height: 20px; }
+.codigo-financas { font-size: 15px; letter-spacing: 1px; word-break: break-all; }

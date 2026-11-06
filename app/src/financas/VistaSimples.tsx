@@ -12,7 +12,7 @@ export function VistaSimples({ estado, orc, hoje }: { estado: EstadoFinancas; or
   const falta = objetivos.reduce((s, o) => s + o.falta, 0)
 
   if (!objetivos.length && !orc.investimentos.length && !ultimo) {
-    return <p className="vazio">Ainda não há dados neste computador. Repõe aqui uma cópia das Finanças feita no outro computador.</p>
+    return <p className="vazio">Ainda não há dados neste computador. Abre aqui as Finanças partilhadas com o código, ou repõe uma cópia.</p>
   }
   return (
     <>

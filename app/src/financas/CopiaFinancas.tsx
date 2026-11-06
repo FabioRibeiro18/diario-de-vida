@@ -62,7 +62,7 @@ export function CopiaFinancas({ estado, hoje, onRepor, guardarFicheiro }: Props)
   return (
     <section className="cartao bloco-financas">
       <h3>Cópia de segurança</h3>
-      <p className="detalhe">Os dados das Finanças só abrem neste computador. Uma cópia com palavra-passe abre em qualquer computador com esta app, e serve também para mostrar as Finanças noutra conta. A palavra-passe não fica guardada em lado nenhum.</p>
+      <p className="detalhe">Os dados das Finanças só abrem neste computador. Uma cópia com palavra-passe abre em qualquer computador com esta app. A palavra-passe não fica guardada em lado nenhum.</p>
       <form className="form-campos" onSubmit={(e) => void criar(e)}>
         <label>Palavra-passe da cópia<input name="passe-copia" type="password" autoComplete="new-password" value={passe} onChange={(e) => setPasse(e.target.value)} /></label>
         <label>Repetir<input name="passe-copia-2" type="password" autoComplete="new-password" value={repetir} onChange={(e) => setRepetir(e.target.value)} /></label>

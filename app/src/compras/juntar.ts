@@ -7,9 +7,9 @@ import { normalizar, type ItemDespensa, type ItemLista, type Lista, type Loja, t
 const ordenado = (_k: string, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v)
   ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
   : v)
-const igual = (a: unknown, b: unknown) => JSON.stringify(a, ordenado) === JSON.stringify(b, ordenado)
+export const igual = (a: unknown, b: unknown) => JSON.stringify(a, ordenado) === JSON.stringify(b, ordenado)
 
-function juntarCampos<T extends object>(base: T | undefined, local: T, remota: T): T {
+export function juntarCampos<T extends object>(base: T | undefined, local: T, remota: T): T {
   const fora = { ...remota } as Record<string, unknown>
   const b = (base ?? {}) as Record<string, unknown>
   const l = local as Record<string, unknown>
@@ -21,7 +21,7 @@ function juntarCampos<T extends object>(base: T | undefined, local: T, remota: T
   return fora as T
 }
 
-function juntarPorChave<T extends object>(base: T[], local: T[], remota: T[], chave: (x: T) => string, campos: (b: T | undefined, l: T, r: T) => T = juntarCampos): T[] {
+export function juntarPorChave<T extends object>(base: T[], local: T[], remota: T[], chave: (x: T) => string, campos: (b: T | undefined, l: T, r: T) => T = juntarCampos): T[] {
   const mapa = (lista: T[]) => new Map(lista.map((x) => [chave(x), x]))
   const b = mapa(base)
   const l = mapa(local)

@@ -7,6 +7,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { CopiaFinancas } from './CopiaFinancas'
 import { cifrarCopia, decifrarCopia } from './cifraCopia'
 import { OrcamentoView } from './OrcamentoView'
+import { PartilhaFinancas } from './PartilhaFinancas'
+import { ChaveErrada, cifrarFinancas, criarSincro, decifrarFinancas, gerarChave, juntarFinancas, limparChave, type RemoteFinancas } from './sincroFinancas'
 import { VistaSimples } from './VistaSimples'
 import { normalizarEstado, type EstadoFinancas, type Movimento } from './movimentos'
 import {
@@ -428,6 +430,136 @@ describe('vista simples', () => {
   })
   it('sem dados, explica como os trazer', () => {
     render(<VistaSimples estado={{ movimentos: [], regras: {}, extra: [] }} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
-    expect(screen.getByText(/Repõe aqui uma cópia/)).toBeInTheDocument()
+    expect(screen.getByText(/Abre aqui as Finanças partilhadas/)).toBeInTheDocument()
+  })
+})
+
+describe('Finanças partilhadas', () => {
+  const m = (id: string, categoria: string | null = null): Movimento => ({ id, data: '2026-10-01', descricao: '', comerciante: id, centimos: -100, categoria, origem: categoria ? 'manual' : null })
+  const vazio: EstadoFinancas = { movimentos: [], regras: {}, extra: [] }
+  const cofre = () => {
+    const d = new Map<string, string>()
+    return { ler: async (k: string) => d.get(k) ?? null, guardar: async (k: string, v: string) => { d.set(k, v) }, d }
+  }
+  const nuvem = (emCasa = true) => {
+    const s: { cifrado: string | null; versao: number } = { cifrado: null, versao: 0 }
+    const r: RemoteFinancas = {
+      ler: async () => (emCasa ? { ...s } : null),
+      gravar: async (c, v) => {
+        if (v !== s.versao) return null
+        s.cifrado = c
+        s.versao += 1
+        return s.versao
+      },
+    }
+    return { s, r }
+  }
+
+  it('o código é forte, aceita-se com minúsculas e recusa lixo', () => {
+    const c = gerarChave()
+    expect(c).toMatch(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/)
+    expect(gerarChave()).not.toBe(c)
+    expect(limparChave(c.toLowerCase().replace(/-/g, ' '))).toBe(c)
+    expect(limparChave('curto')).toBeNull()
+  })
+
+  it('na nuvem só fica texto ilegível, e a chave errada não abre', async () => {
+    const e = { ...vazio, movimentos: [{ ...m('a'), descricao: 'SEGREDO' }] }
+    const c = gerarChave()
+    const t = await cifrarFinancas(e, c)
+    expect(t).not.toContain('SEGREDO')
+    expect((await decifrarFinancas(t, c)).movimentos[0].descricao).toBe('SEGREDO')
+    await expect(decifrarFinancas(t, gerarChave())).rejects.toBeInstanceOf(ChaveErrada)
+  })
+
+  it('junta movimentos, associações e objetivos dos dois', () => {
+    const base: EstadoFinancas = { ...vazio, movimentos: [m('a')], regras: { x: 'Casa' }, orcamento: ORCAMENTO_VAZIO }
+    const l: EstadoFinancas = { ...base, movimentos: [m('a', 'Casa'), m('b')], regras: { x: 'Casa', y: 'Lazer' }, orcamento: { ...ORCAMENTO_VAZIO, objetivos: [obj('L', 1, 1)] } }
+    const r: EstadoFinancas = { ...base, movimentos: [m('a'), m('c')], regras: {}, orcamento: { ...ORCAMENTO_VAZIO, pctPoupanca: 50, objetivos: [{ ...obj('R', 1, 1), id: 'outro' }] } }
+    const j = juntarFinancas(base, l, r)
+    expect(j.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b', 'c'])
+    expect(j.movimentos.find((x) => x.id === 'a')?.categoria).toBe('Casa')
+    expect(j.regras).toEqual({ y: 'Lazer' })
+    expect(j.orcamento?.objetivos).toHaveLength(2)
+    expect(j.orcamento?.pctPoupanca).toBe(50)
+  })
+
+  it('duas contas ficam iguais, sem perder o de nenhuma', async () => {
+    const { r } = nuvem()
+    const a = criarSincro(cofre(), 'a', r)
+    const b = criarSincro(cofre(), 'b', r)
+    expect(await a.estado()).toBe('porAtivar')
+    const { chave } = await a.ativar({ ...vazio, movimentos: [m('a')] })
+    expect(await a.estado()).toBe('ativa')
+    expect(await b.estado()).toBe('precisaCodigo')
+    const jb = await b.entrar(chave, { ...vazio, movimentos: [m('b')] })
+    expect(jb.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b'])
+    const ja = await a.sincronizar({ ...vazio, movimentos: [m('a'), m('novo')] })
+    expect(ja.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b', 'novo'])
+    const apagado = await b.sincronizar({ ...ja, movimentos: ja.movimentos.filter((x) => x.id !== 'novo') })
+    expect(apagado.movimentos.map((x) => x.id).sort()).toEqual(['a', 'b'])
+  })
+
+  it('com o código errado não grava por cima', async () => {
+    const { s, r } = nuvem()
+    await criarSincro(cofre(), 'a', r).ativar({ ...vazio, movimentos: [m('a')] })
+    const antes = s.cifrado
+    await expect(criarSincro(cofre(), 'b', r).entrar(gerarChave(), vazio)).rejects.toBeInstanceOf(ChaveErrada)
+    await expect(criarSincro(cofre(), 'b', r).entrar('lixo', vazio)).rejects.toThrow(/válido/)
+    expect(s.cifrado).toBe(antes)
+  })
+
+  it('sem casa ou sem ativar não envia nada', async () => {
+    const { s, r } = nuvem(false)
+    const st = criarSincro(cofre(), 'a', r)
+    expect(await st.estado()).toBe('semCasa')
+    const e = { ...vazio, movimentos: [m('a')] }
+    expect(await st.sincronizar(e)).toBe(e)
+    expect(s.cifrado).toBeNull()
+    const n = nuvem()
+    expect(await criarSincro(cofre(), 'x', n.r).sincronizar(e)).toBe(e)
+    expect(n.s.cifrado).toBeNull()
+  })
+
+  it('num conflito volta a ler e junta', async () => {
+    const { s, r } = nuvem()
+    const ca = cofre()
+    const a = criarSincro(ca, 'a', r)
+    const { chave } = await a.ativar({ ...vazio, movimentos: [m('a')] })
+    const b = criarSincro(cofre(), 'b', r)
+    await b.entrar(chave, vazio)
+    const gravar = r.gravar
+    let primeira = true
+    r.gravar = async (c, v) => {
+      if (primeira) {
+        primeira = false
+        s.cifrado = await cifrarFinancas({ ...vazio, movimentos: [m('a'), m('dela')] }, chave)
+        s.versao += 1
+        return null
+      }
+      return gravar(c, v)
+    }
+    const j = await a.sincronizar({ ...vazio, movimentos: [m('a'), m('meu')] })
+    expect(j.movimentos.map((x) => x.id).sort()).toEqual(['a', 'dela', 'meu'])
+  })
+
+  it('no ecrã: ativar mostra o código; a outra conta escreve-o', async () => {
+    const { r } = nuvem()
+    const onJuntado = vi.fn()
+    const sa = criarSincro(cofre(), 'a', r)
+    const { unmount } = render(<PartilhaFinancas sincro={sa} estado={vazio} onJuntado={onJuntado} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /Partilhar as Finanças/ }))
+    const codigo = (await screen.findByText(/^([0-9A-Z]{4}-){7}/)).textContent!
+    expect(onJuntado).toHaveBeenCalled()
+    unmount()
+    render(<PartilhaFinancas sincro={criarSincro(cofre(), 'b', r)} estado={vazio} onJuntado={onJuntado} />)
+    await user.type(await screen.findByRole('textbox', { name: 'Código das Finanças' }), 'ERRADO')
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não é válido/)
+    await user.clear(screen.getByRole('textbox', { name: 'Código das Finanças' }))
+    await user.type(screen.getByRole('textbox', { name: 'Código das Finanças' }), codigo)
+    await user.click(screen.getByRole('button', { name: 'Abrir' }))
+    expect(await screen.findByText('Partilhadas neste computador.')).toBeInTheDocument()
   })
 })

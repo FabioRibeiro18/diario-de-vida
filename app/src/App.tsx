@@ -15,6 +15,7 @@ import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
 import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
+import { remoteFinancas } from './financas/financasSupabase'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
@@ -241,7 +242,7 @@ export default function App() {
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
         ) : pagina === 'financas' ? (
-          <FinancasPage parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
+          <FinancasPage remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
           <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} />
         ) : pagina === 'conta' ? (

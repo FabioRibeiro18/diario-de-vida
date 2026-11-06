@@ -70,7 +70,7 @@ export function PartilhaPainel({ store, api, copiar }: Props) {
       <main className="dia-principal">
         <section className="cartao">
           <div className="momento-topo"><h3>Partilhar a Casa</h3></div>
-          <p className="detalhe">Partilha a lista de compras, os gastos do mês, a despensa e as lojas com outra conta. O resto da app, incluindo Finanças, peso, sono e chat, continua privado. Os preços lidos ficam em cada computador.</p>
+          <p className="detalhe">Partilha a lista de compras, os gastos do mês, a despensa e as lojas com outra conta. Peso, sono, refeições, trabalho e chat continuam privados. Os preços lidos ficam em cada computador. As Finanças ativam-se a seguir, em Finanças → Orçamento.</p>
           {estado === null && !erro ? <p className="vazio">A ver a partilha…</p> : null}
           {estado && !estado.disponivel ? <p className="vazio">A partilha ainda não está ativa na base de dados. Enquanto isso, a tua lista continua a funcionar normalmente.</p> : null}
           {estado?.disponivel && estado.emCasa ? <p role="status"><strong>{estado.membros >= 2 ? 'A partilhar entre duas contas.' : 'À espera da outra conta.'}</strong></p> : null}
