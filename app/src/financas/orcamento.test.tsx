@@ -668,7 +668,7 @@ describe('alterar os valores dos objetivos', () => {
     expect(screen.getByRole('textbox', { name: 'Guardado em Férias' })).toHaveValue('1111')
     await escrever(user, 'Guardado em Férias', '2000')
     expect(screen.getByRole('textbox', { name: 'Guardado em Férias' })).toHaveValue('2000')
-    expect(screen.getByText(/de 10\s?000,00/).textContent).toMatch(/2000,00/)
+    expect(document.querySelector('.valor-objetivo')?.textContent).toMatch(/^2000,00/)
   })
 
   it('o Enter grava, e aceita pontos de milhares', async () => {
