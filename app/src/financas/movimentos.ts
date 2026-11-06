@@ -70,6 +70,8 @@ const GENERICAS = new Set(['trf', 'transf', 'transferencia', 'pag', 'pagamento',
 // «burger king amoreiras» partilham o que a app aprendeu.
 export function chavePrincipal(nome: string): string {
   const palavras = chaveComerciante(nome).split(' ').filter(Boolean)
+  // A descrição da corretora muda («SEPA+ INST», «CR SEPA+») e cortada varia: o nome é o que a identifica
+  if (palavras.includes('interactive')) return 'interactive'
   const uteis = palavras.filter((p) => !GENERICAS.has(p))
   return (uteis.length ? uteis : palavras).slice(0, 2).join(' ')
 }

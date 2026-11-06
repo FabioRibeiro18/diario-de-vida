@@ -74,6 +74,13 @@ describe('categorias', () => {
 })
 
 describe('associações', () => {
+  it('as transferências para a corretora seguem a mesma associação, qualquer que seja o número', () => {
+    const nomes = ['TRF SEPA+ INST 165 P/ DE00 INTERACTIVE BRO', 'TRF CR SEPA+ 151 P/ DE00 INTERACTIVE', 'TRF SEPA+ INST 301 P/ DE00 INTERACTIVE BRO']
+    expect(nomes.map(chavePrincipal)).toEqual(['interactive', 'interactive', 'interactive'])
+    expect(categoriaPorRegra(nomes[2], { interactive: 'Stocks', 'sepa inst': 'Transferência interna' })).toBe('Stocks')
+    expect(chavePrincipal('TRF SEPA+ INST 12 P/ OUTRA PESSOA')).not.toBe('interactive')
+  })
+
   it('a chave usa as duas primeiras palavras, sem as genéricas', () => {
     expect(chaveComerciante('Café  Central 123')).toBe('cafe central')
     expect(chavePrincipal('BURGER KING COLOMBO 123')).toBe('burger king')
