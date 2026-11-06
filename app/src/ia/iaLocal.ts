@@ -46,7 +46,7 @@ export function escolherModelo(disponiveis: string[], preferido: string | null):
   return disponiveis[0] ?? null
 }
 
-const SO_JSON = new Set(['calorias'])
+const SO_JSON = new Set(['calorias', 'categorias'])
 
 export function criarIaLocal(t: TransporteOllama, storage: KeyValue): PedirIa {
   return async (p: PedidoIa) => {

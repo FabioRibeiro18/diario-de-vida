@@ -206,3 +206,22 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .cartao li.sessao small { color: var(--suave); }
 .coluna-larga { flex: 1 1 340px; }
 .login { background: var(--superficie); }
+.zona-importar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-style: dashed; border-color: var(--suave); }
+.zona-importar h3 { margin-bottom: 4px; }
+.zona-importar .detalhe { margin: 0; }
+.botao-ficheiro { padding: 11px 16px; font-size: 14px; font-weight: 600; color: #0D0F10; background: var(--acento); border-radius: 6px; cursor: pointer; }
+.botao-ficheiro.ocupado { opacity: .6; cursor: default; }
+.botao-ficheiro:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
+.cartao li.movimento { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+.movimento .item-nome { display: flex; flex-direction: column; flex: 1 1 200px; min-width: 0; }
+.movimento .item-nome small { color: var(--suave); }
+.movimento select { width: auto; max-width: 210px; padding: 6px 8px; font-size: 13px; }
+.valor-movimento { font-family: var(--mono); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.barras { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.cartao .barras li { gap: 0; }
+.barras-rotulo { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+.barras-rotulo strong { font-family: var(--mono); font-weight: 500; white-space: nowrap; }
+.barras .barra { margin-top: 4px; }
+.form-lista-curta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.form-lista-curta input { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.cartao .acoes:first-of-type { margin-top: 10px; }

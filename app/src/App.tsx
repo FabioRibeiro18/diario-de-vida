@@ -16,6 +16,8 @@ import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
 import { dataLocal } from './dados/resumoDia'
 import { EstatisticasPage } from './estatisticas/EstatisticasPage'
+import { FinancasPage } from './financas/FinancasPage'
+import { lerTextoDoPdf } from './financas/pdfTexto'
 import { ChatPage } from './ia/ChatPage'
 import { calcularCalorias, contextoDoDia } from './ia/ia'
 import { IaCard } from './ia/IaCard'
@@ -24,12 +26,13 @@ import { pedirIaSupabase } from './ia/iaSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano } from './passadeira/planoSupabase'
 
-type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
+type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
 const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'dia', nome: 'Dia' },
   { id: 'passadeira', nome: 'Passadeira' },
   { id: 'estatisticas', nome: 'Estatísticas' },
+  { id: 'financas', nome: 'Finanças' },
   { id: 'compras', nome: 'Compras' },
   { id: 'calendario', nome: 'Calendário' },
   { id: 'chat', nome: 'Chat IA' },
@@ -46,7 +49,9 @@ async function pedirRanking(metrica: string, periodo: string): Promise<LinhaRank
 const VERIFICAR_LEMBRETES_MS = 30_000
 
 // A escolha fica em cada computador, porque cada um tem o seu Ollama.
-const pedirIa = criarPedirIa(criarIaLocal(transporteOllama, window.localStorage), pedirIaSupabase, () => lerModo(window.localStorage))
+// Os dados do banco usam sempre só o modelo local, mesmo com a alternativa online ligada.
+const pedirIaLocal = criarIaLocal(transporteOllama, window.localStorage)
+const pedirIa = criarPedirIa(pedirIaLocal, pedirIaSupabase, () => lerModo(window.localStorage))
 
 function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
@@ -166,6 +171,8 @@ export default function App() {
           <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
+        ) : pagina === 'financas' ? (
+          <FinancasPage uid={session.user.id} storage={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} />
         ) : pagina === 'compras' && lista ? (
           <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} />
         ) : pagina === 'conta' ? (
