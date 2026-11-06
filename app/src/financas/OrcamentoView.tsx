@@ -107,11 +107,14 @@ type Props = {
 const comSinal = (c: number) => `${c >= 0 ? '+' : '−'}${euros(Math.abs(c))}`
 const ganhoTexto = (c: number, p: number) => `${comSinal(c)} (${p >= 0 ? '+' : '−'}${pct(Math.abs(p))})`
 
+const cotacaoTexto = (v: number) => v.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const cambioTexto = (c: number) => c.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+
 function origemDoPreco(i: Investimento): string {
   const o = i.precoOrigem
   if (!o) return `Preço de ${dataCurta(i.precoData)}`
-  const valor = o.valor.toLocaleString('pt-PT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-  const cambio = o.cambio ? `, câmbio ${o.cambio.toLocaleString('pt-PT', { maximumFractionDigits: 4 })}` : ''
+  const valor = cotacaoTexto(o.valor)
+  const cambio = o.cambio ? `, câmbio ${cambioTexto(o.cambio)}` : ''
   return `${i.simbolo ?? i.ticker}: ${valor} ${o.moeda}${cambio}, ${dataCurta(i.precoData)}`
 }
 
@@ -171,6 +174,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
   const meses = evolucao(estado, orc)
   const objetivos = estadoObjetivos(orc, meses)
   const inv = estadoInvestimentos(orc)
+  const comCambio = orc.investimentos.find((i) => i.precoOrigem?.cambio)
   const totais = totaisGerais(orc, meses)
   const somaPct = orc.objetivos.reduce((s, o) => s + o.pct, 0)
   const somaInv = orc.investimentos.reduce((s, i) => s + i.pctObjetivo, 0)
@@ -414,6 +418,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
           <div><dt>Valor total</dt><dd>{euros(inv.total)}</dd></div>
           <div><dt>Carteira</dt><dd>{euros(inv.carteira)}</dd></div>
           {inv.comMedia ? <div><dt>Ganho ou perda{inv.comMedia < orc.investimentos.filter((i) => i.ticker.trim()).length ? ` (${inv.comMedia} com preço médio)` : ''}</dt><dd>{ganhoTexto(inv.ganho, inv.ganhoPct)}</dd></div> : null}
+          {comCambio?.precoOrigem?.cambio ? <div><dt>Câmbio do BCE</dt><dd>1 € = {cambioTexto(comCambio.precoOrigem.cambio)} $</dd></div> : null}
           <div><dt>Posições</dt><dd>{naCarteira.length}</dd></div>
           <div><dt>Maior posição</dt><dd>{porOrdem[0] ? `${porOrdem[0].ticker || porOrdem[0].nome} · ${pct(porOrdem[0].pctAtual)}` : '—'}</dd></div>
           <div><dt>Mais longe do objetivo</dt><dd>{maiorDesvio ? `${maiorDesvio.ticker || maiorDesvio.nome} · ${maiorDesvio.desvio >= 0 ? 'faltam' : 'acima'} ${euros(Math.abs(maiorDesvio.desvio))}` : '—'}</dd></div>
@@ -475,7 +480,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                     <tr key={i.id}>
                       <th scope="row">{i.nome}{i.ticker ? <small> {i.ticker}</small> : null}</th>
                       <td>{QTD.format(i.qtd)}</td>
-                      <td title={origemDoPreco(i)}>{euros(i.preco)}</td>
+                      <td title={origemDoPreco(i)}>{euros(i.preco)}{i.precoOrigem?.moeda === 'USD' ? <small> {cotacaoTexto(i.precoOrigem.valor)} $</small> : null}</td>
                       <td>{i.precoMedio ? euros(i.precoMedio) : '—'}</td>
                       <td>{euros(i.total)}</td>
                       <td>{i.ganho === undefined ? '—' : ganhoTexto(i.ganho, i.ganhoPct ?? 0)}</td>
@@ -499,7 +504,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                 </tbody>
               </table>
             </div>
-            <p className="detalhe">Com símbolo, o preço vem do Google Finance uma vez por dia, com atraso possível, e os dólares passam a euros ao câmbio do BCE. Sem símbolo, fica o preço que escreveres. Passa o rato sobre o preço para ver a origem. O ganho ou perda compara o preço de hoje com o preço médio que indicaste, sem contar dividendos nem comissões.</p>
+            <p className="detalhe">Com símbolo, o preço vem do Google Finance uma vez por dia, com atraso possível, e os dólares passam a euros ao câmbio do BCE, que sai uma vez por dia e pode diferir do da tua corretora. Sem símbolo, fica o preço que escreveres. Passa o rato sobre o preço para ver a origem. O ganho ou perda compara o preço de hoje com o preço médio que indicaste, sem contar dividendos nem comissões.</p>
           </>
         ) : null}
 

@@ -234,6 +234,14 @@ describe('páginas do menu lateral', () => {
     expect(screen.getByRole('cell', { name: /−2,50.*[(]−20/ })).toBeInTheDocument()
   })
 
+  it('mostra o câmbio e a cotação em dólares ao lado do preço em euros', () => {
+    const i = { id: 'i', nome: 'X', ticker: 'XPTO', pctObjetivo: 100, qtd: 1, preco: 8000, precoData: '2026-11-06', cotacaoEm: '2026-11-06', precoOrigem: { valor: 100, moeda: 'USD' as const, cambio: 1.1165 } }
+    render(<OrcamentoView parte="tudo" estado={ESTADO} orc={{ ...ORCAMENTO_VAZIO, investimentos: [i] }} hoje="2026-11-06" onMudar={vi.fn()} />)
+    expect(screen.getByText('Câmbio do BCE')).toBeInTheDocument()
+    expect(screen.getByText(/1 € = 1,1165 \$/)).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: /80,00.*100,00 \$/ })).toBeInTheDocument()
+  })
+
   it('o preço médio sobrevive a guardar e voltar a ler', () => {
     const estado = normalizarEstado(JSON.stringify({ movimentos: [], orcamento: { investimentos: [{ id: 'i', nome: 'X', ticker: 'XPTO', precoMedio: 1250 }] } }))
     expect(estado.orcamento?.investimentos[0].precoMedio).toBe(1250)
