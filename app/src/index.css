@@ -373,3 +373,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .evolucao-limites { display: flex; justify-content: space-between; color: var(--suave); }
 .objetivos-simples li { flex-wrap: wrap; gap: 10px; }
 .objetivos-simples progress { flex: 1 1 120px; accent-color: var(--serie); }
+.ir-as-compras { display: flex; flex-direction: column; gap: 14px; }
+.ir-as-compras .itens li { padding: 8px 0; }
+.linha-compras { font-size: 16px; }
+.linha-compras input { width: 20px; height: 20px; }

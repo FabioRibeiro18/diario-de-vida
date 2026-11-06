@@ -3,6 +3,7 @@ import { formatarData } from '../dados/resumoDia'
 import { DespensaPainel } from './DespensaPainel'
 import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
 import type { ApiPartilha } from './listaSupabase'
+import { IrAsCompras } from './IrAsCompras'
 import { LojasPainel } from './LojasPainel'
 import { PartilhaPainel } from './PartilhaPainel'
 import type { PedirIa } from '../ia/ia'
@@ -34,7 +35,7 @@ import {
   type ListaStore,
   type Mes,
 } from './lista'
-import { estimarPrecos, guardarLidos, guardarPrecos, lerEmFalta, lerLidos, lerPrecos, lerProduto, validarLink, type PrecoLido } from './precos'
+import { comHistorico, estimarPrecos, guardarLidos, guardarPrecos, lerEmFalta, lerLidos, lerPrecos, lerProduto, notaDoPreco, validarLink, type PrecoLido } from './precos'
 
 const FORMATO = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
@@ -60,7 +61,8 @@ function textoLido(l: PrecoLido): string {
   const [, m, d] = l.data.split('-')
   const quando = `${Number(d)}/${Number(m)}`
   if (l.centimos === null) return `Preço não encontrado · ${quando}`
-  return `${formatarEuros(l.centimos)} · ${l.origem === 'manual' ? 'escrito por ti' : l.loja} · ${quando}`
+  const nota = notaDoPreco(l, formatarEuros)
+  return `${formatarEuros(l.centimos)} · ${l.origem === 'manual' ? 'escrito por ti' : l.loja} · ${quando}${nota ? ` · ${nota}` : ''}`
 }
 
 function FormPreco({ nome, link, onLink, onLerAgora, onManual }: {
@@ -205,6 +207,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const aLerPaginas = useRef(false)
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
+  const [aComprar, setAComprar] = useState(false)
   const [painel, setPainel] = useState<'lista' | 'despensa' | 'lojas' | 'partilha'>('lista')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
@@ -236,7 +239,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   }, [precos.mes, mesAtual, haProdutos, store, pedirLocal, armazem, uid])
 
   function gravarLido(nomeProduto: string, preco: PrecoLido) {
-    const novos = { ...lidosAtuais.current, [normalizar(nomeProduto)]: preco }
+    const k = normalizar(nomeProduto)
+    const lojaDoProduto = produtosConhecidos(store.obter()).find((p) => normalizar(p.name) === k)?.store ?? ''
+    const novos = { ...lidosAtuais.current, [k]: comHistorico(lidosAtuais.current[k], preco, lojaDoProduto) }
     lidosAtuais.current = novos
     guardarLidos(armazem, uid, novos)
     setLidos(novos)
@@ -249,7 +254,8 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
     if (aLerPaginas.current) return
     aLerPaginas.current = true
     void lerEmFalta(JSON.parse(chaveLinks), lidosAtuais.current, mesAtual, hoje, lerPagina, pedirLocal, (nomeProduto, preco) => {
-      const novos = { ...lidosAtuais.current, [normalizar(nomeProduto)]: preco }
+      const k = normalizar(nomeProduto)
+      const novos = { ...lidosAtuais.current, [k]: comHistorico(lidosAtuais.current[k], preco) }
       lidosAtuais.current = novos
       guardarLidos(armazem, uid, novos)
       setLidos(novos)
@@ -429,6 +435,25 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
     }
   }
 
+  if (aComprar) {
+    return (
+      <div className="pagina">
+        <IrAsCompras
+          itens={mes.items}
+          lojas={lojasAtivas(lista)}
+          textoPreco={textoPreco}
+          precoDe={precoDe}
+          onMarcar={(id) => store.alterar((l) => alternarItem(l, chave, id, Date.now()))}
+          onConcluir={(amount, lojaId) => {
+            comDesfazer(`Compra registada: ${formatarEuros(amount)}`, () => store.alterar((l) => registarCompra(l, chave, { date: hoje.startsWith(chave) ? hoje : `${chave}-01`, amount, store: lojaId, note: '', removerComprados: true }, novo())))
+            setAComprar(false)
+          }}
+          onSair={() => setAComprar(false)}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="pagina">
       <div className="dia-topo">
@@ -542,6 +567,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
           })}
 
           <div className="sugestoes acoes-lista">
+            {pendentes.length || comprados.length ? <button type="button" className="secundario" onClick={() => setAComprar(true)}>Ir às compras</button> : null}
             <button type="button" className="sugestao" onClick={trazer}>↺ Trazer do mês anterior</button>
             <button type="button" className="sugestao" onClick={() => void copiarLista()}>Copiar lista</button>
             <button type="button" className="sugestao" onClick={exportarLista}>Exportar lista</button>

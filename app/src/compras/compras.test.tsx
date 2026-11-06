@@ -1,4 +1,6 @@
 import { juntarListas } from './juntar'
+import { registarGasto } from '../ia/gastosChat'
+import { comHistorico, notaDoPreco } from './precos'
 import { PartilhaPainel } from './PartilhaPainel'
 import { folhaDeProdutos, lerFolhaCsv, lerFolhaXlsx, produtosDaFolha } from './excel'
 import { strToU8, zipSync } from 'fflate'
@@ -237,6 +239,23 @@ describe('ComprasPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Nova loja' }), 'Lidl{Enter}')
     await user.click(screen.getByRole('button', { name: 'Lista de compras' }))
     expect(screen.getByRole('option', { name: 'Lidl' })).toBeInTheDocument()
+  })
+
+  it('ir às compras: marca, conclui com o total e regista a compra', async () => {
+    const { user, store } = montar()
+    await user.type(screen.getByLabelText('Item'), 'Leite{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Ir às compras' }))
+    expect(screen.queryByRole('textbox', { name: 'Total do talão' })).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Leite' }))
+    await user.type(screen.getByRole('textbox', { name: 'Total do talão' }), 'abc{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent(/total do talão/)
+    await user.clear(screen.getByRole('textbox', { name: 'Total do talão' }))
+    await user.type(screen.getByRole('textbox', { name: 'Total do talão' }), '12,50{Enter}')
+    const mes = store.obter().months['2026-11']
+    expect(mes.buys[0].amount).toBe(1250)
+    expect(mes.items).toEqual([])
+    expect(store.obter().despensa?.[0]).toMatchObject({ name: 'Leite', tem: true })
+    expect(screen.getByText(/Compra registada/)).toBeInTheDocument()
   })
 
   it('na despensa, o que acaba vai para a lista e Anular repõe', async () => {
@@ -811,5 +830,74 @@ describe('PartilhaPainel', () => {
     await user.click(screen.getByRole('button', { name: 'Sim, deixar' }))
     await waitFor(() => expect(api.sair).toHaveBeenCalledOnce())
     expect(await screen.findByText(/Deixaste de partilhar/)).toBeInTheDocument()
+  })
+})
+
+describe('histórico de preços', () => {
+  const lido = (centimos: number | null, loja = 'Lidl', data = '2026-11-06') => ({ centimos, loja, data, mes: data.slice(0, 7), origem: 'loja' as const })
+  const euros = (c: number) => `${(c / 100).toFixed(2)}€`
+  it('guarda o preço anterior e diz se subiu ou desceu', () => {
+    const a = comHistorico(undefined, lido(100, 'Lidl', '2026-10-01'))
+    expect(notaDoPreco(a, euros)).toBe('')
+    const b = comHistorico(a, lido(120))
+    expect(b.anterior).toEqual({ centimos: 100, data: '2026-10-01' })
+    expect(notaDoPreco(b, euros)).toBe('subiu 0.20€')
+    expect(notaDoPreco(comHistorico(b, lido(90)), euros)).toBe('desceu 0.30€')
+  })
+  it('compara lojas e usa a loja do produto nos preços escritos', () => {
+    const a = comHistorico(undefined, lido(120, 'Lidl'))
+    const b = comHistorico(a, { ...lido(100, ''), origem: 'manual' }, 'Aldi')
+    expect(notaDoPreco(b, euros)).toContain('mais barato: Aldi 1.00€')
+    expect(Object.keys(b.porLoja ?? {})).toEqual(['Lidl', 'Aldi'])
+  })
+  it('uma leitura falhada não apaga o histórico', () => {
+    const a = comHistorico(comHistorico(undefined, lido(100)), lido(120))
+    const f = comHistorico(a, lido(null))
+    expect(f.centimos).toBeNull()
+    expect(f.anterior?.centimos).toBe(100)
+    expect(f.porLoja?.Lidl.centimos).toBe(120)
+    expect(notaDoPreco(f, euros)).toBe('')
+  })
+})
+
+describe('registar gastos pelo chat', () => {
+  const CH = '2026-11'
+  const n = () => ({ id: crypto.randomUUID(), agora: new Date(2026, 10, 6).getTime() })
+  let l = adicionarDespensa(LISTA_VAZIA, 'Papel higiénico', 'casa', n(), true, { qtd: 5, minimo: 2 }).lista
+  l = adicionarDespensa(l, 'Leite', 'frescos', n()).lista
+  l = adicionarDespensa(l, 'Massa fusilli', 'mercearia', n(), true, { qtd: 3 }).lista
+  l = adicionarDespensa(l, 'Massa esparguete', 'mercearia', n(), true, { qtd: 3 }).lista
+  const q = (lista: Lista, nome: string) => lista.despensa?.find((x) => x.name === nome)?.qtd
+
+  it('gasta a quantidade pedida, em número ou por extenso', () => {
+    expect(q(registarGasto(l, 'gastei 2 rolos de papel', CH, n)!.lista, 'Papel higiénico')).toBe(3)
+    expect(q(registarGasto(l, 'Usei dois rolos de Papel higiénico', CH, n)!.lista, 'Papel higiénico')).toBe(3)
+    expect(q(registarGasto(l, 'gastei papel', CH, n)!.lista, 'Papel higiénico')).toBe(4)
+  })
+  it('ao chegar ao mínimo, diz que foi para a lista', () => {
+    const r = registarGasto(l, 'gastei 3 de papel', CH, n)!
+    expect(r.resposta).toMatch(/foi para a lista/)
+    expect(estaNaLista(r.lista, CH, 'Papel higiénico')).toBe(true)
+  })
+  it('acabou funciona também sem quantidade', () => {
+    const r = registarGasto(l, 'acabou o leite', CH, n)!
+    expect(r.lista.despensa?.find((x) => x.name === 'Leite')?.tem).toBe(false)
+    expect(estaNaLista(r.lista, CH, 'Leite')).toBe(true)
+  })
+  it('sem quantidade, explica e não altera', () => {
+    const r = registarGasto(l, 'gastei leite', CH, n)!
+    expect(r.alterou).toBe(false)
+    expect(r.lista).toBe(l)
+  })
+  it('se houver dúvida, pergunta e não altera', () => {
+    const r = registarGasto(l, 'gastei massa', CH, n)!
+    expect(r.alterou).toBe(false)
+    expect(r.resposta).toMatch(/Massa fusilli.*Massa esparguete/)
+  })
+  it('o resto segue para a conversa normal', () => {
+    expect(registarGasto(l, 'gastei 20 euros no jantar', CH, n)).toBeNull()
+    expect(registarGasto(l, 'gastei 5 minutos a correr', CH, n)).toBeNull()
+    expect(registarGasto(l, 'quanto papel tenho?', CH, n)).toBeNull()
+    expect(registarGasto(l, 'o papel acabou?', CH, n)).toBeNull()
   })
 })

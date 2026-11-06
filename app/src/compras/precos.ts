@@ -50,7 +50,35 @@ export async function estimarPrecos(produtos: Produto[], mes: string, pedir: Ped
 
 // ── Preços lidos da página do produto ──
 
-export type PrecoLido = { centimos: number | null; loja: string; data: string; mes: string; origem: 'loja' | 'modelo' | 'manual' }
+export type PrecoLoja = { centimos: number; data: string }
+// `anterior` e `porLoja` guardam a evolução e a comparação entre lojas
+export type PrecoLido = { centimos: number | null; loja: string; data: string; mes: string; origem: 'loja' | 'modelo' | 'manual'; anterior?: PrecoLoja; porLoja?: Record<string, PrecoLoja> }
+
+export function comHistorico(antigo: PrecoLido | undefined, novo: PrecoLido, lojaDoProduto = ''): PrecoLido {
+  if (novo.centimos === null) {
+    // uma leitura falhada não apaga o que se sabia
+    return { ...novo, ...(antigo?.anterior ? { anterior: antigo.anterior } : {}), ...(antigo?.porLoja ? { porLoja: antigo.porLoja } : {}) }
+  }
+  const nomeLoja = novo.loja || lojaDoProduto
+  const anterior = antigo?.centimos !== null && antigo?.centimos !== undefined && antigo.centimos !== novo.centimos ? { centimos: antigo.centimos, data: antigo.data } : antigo?.anterior
+  const porLoja = { ...antigo?.porLoja, ...(nomeLoja ? { [nomeLoja]: { centimos: novo.centimos, data: novo.data } } : {}) }
+  return { ...novo, ...(anterior ? { anterior } : {}), ...(Object.keys(porLoja).length ? { porLoja } : {}) }
+}
+
+// "subiu 0,20 €" e, havendo preços de mais de uma loja, qual é a mais barata
+export function notaDoPreco(l: PrecoLido, euros: (c: number) => string): string {
+  if (l.centimos === null) return ''
+  const partes: string[] = []
+  if (l.anterior && l.anterior.centimos !== l.centimos) {
+    const d = l.centimos - l.anterior.centimos
+    partes.push(`${d > 0 ? 'subiu' : 'desceu'} ${euros(Math.abs(d))}`)
+  }
+  const lojas = Object.entries(l.porLoja ?? {}).sort(([, a], [, b]) => a.centimos - b.centimos)
+  if (lojas.length > 1 && lojas[0][1].centimos < lojas[lojas.length - 1][1].centimos) {
+    partes.push(`mais barato: ${lojas[0][0]} ${euros(lojas[0][1].centimos)}`)
+  }
+  return partes.join(' · ')
+}
 export type PrecosLidos = Record<string, PrecoLido>
 
 function chaveLidos(uid: string) {

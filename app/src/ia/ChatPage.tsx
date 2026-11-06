@@ -12,6 +12,8 @@ type Props = {
   aviso: string
   // devolve como desfazer; sem esta função, o chat só conversa
   adicionarCompras?: (itens: PedidoCompra[]) => Promise<() => void>
+  // null: o pedido não é sobre a despensa
+  registarGasto?: (texto: string) => Promise<{ resposta: string; desfazer?: () => void } | null>
 }
 
 // Mostra **negrito** sem interpretar HTML vindo da IA.
@@ -21,7 +23,7 @@ function comNegrito(texto: string): ReactNode[] {
   )
 }
 
-export function ChatPage({ uid, storage, pedir, contexto, aviso, adicionarCompras }: Props) {
+export function ChatPage({ uid, storage, pedir, contexto, aviso, adicionarCompras, registarGasto }: Props) {
   const [conversas, setConversas] = useState(() => lerConversas(storage, uid))
   const [ativa, setAtiva] = useState<string | null>(() => conversas[0]?.id ?? null)
   const [nomeIa, setNomeIa] = useState(() => lerNomeIa(storage, uid))
@@ -64,6 +66,12 @@ export function ChatPage({ uid, storage, pedir, contexto, aviso, adicionarCompra
     setAPensar(true)
     setDesfazer(null)
     try {
+      const gasto = registarGasto ? await registarGasto(limpo) : null
+      if (gasto) {
+        escreverEm(id, [...comPergunta, novaMensagem('assistant', gasto.resposta)])
+        if (gasto.desfazer) setDesfazer({ id, fazer: gasto.desfazer })
+        return
+      }
       if (adicionarCompras && pedeParaAdicionar(limpo)) {
         const itens = await lerPedidoCompra(limpo, pedir)
         if (!itens.length) {

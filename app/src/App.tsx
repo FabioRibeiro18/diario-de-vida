@@ -14,6 +14,7 @@ import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
+import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
@@ -289,6 +290,15 @@ export default function App() {
               ? 'A conversa fica neste computador: o modelo corre aqui e nada segue para serviços de IA externos.'
               : 'A conversa usa o modelo deste computador. Se falhar, as mensagens e os totais de hoje seguem para um serviço de IA externo.'}
             contexto={() => contextoDoDia(store.getDay(dataLocal(new Date())))}
+            registarGasto={lista ? async (texto) => {
+              await lista.carregar()
+              const antes = lista.obter()
+              const r = registarGastoNaDespensa(antes, texto, dataLocal(new Date()).slice(0, 7), () => ({ id: crypto.randomUUID(), agora: Date.now() }))
+              if (!r) return null
+              if (!r.alterou) return { resposta: r.resposta }
+              lista.alterar(() => r.lista)
+              return { resposta: r.resposta, desfazer: () => lista.alterar(() => antes) }
+            } : undefined}
             adicionarCompras={lista ? async (itens) => {
               // traz primeiro a lista da conta, para não escrever por cima de alterações de outro computador
               await lista.carregar()
