@@ -28,7 +28,8 @@ export type ItemLista = { id: string; name: string; qty: string; cat: string; st
 export type Produto = { name: string; qty: string; cat: string; store: string; vezes: number; at: number; link?: string }
 export type Compra = { id: string; date: string; amount: number; store: string; note: string; at: number }
 export type Mes = { items: ItemLista[]; buys: Compra[] }
-export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number }
+// qtd é o que há em casa; ao chegar a minimo (0, se não houver) o produto vai para a lista
+export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number; qtd?: number; minimo?: number }
 export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[] }
 
 export const LISTA_VAZIA: Lista = { months: {}, updatedAt: 0 }
@@ -142,7 +143,17 @@ function sincronizarComprado(lista: Lista, item: ItemLista, comprado: boolean, a
   const despensa = lista.despensa ?? []
   const k = normalizar(item.name)
   if (despensa.some((x) => normalizar(x.name) === k)) {
-    return { ...lista, despensa: despensa.map((x) => (normalizar(x.name) === k ? { ...x, tem: comprado } : x)) }
+    // "2" na lista conta como 2 unidades; "1 kg" ou vazio conta como 1
+    const unidades = /^\d+$/.test(item.qty) ? Number(item.qty) : 1
+    return {
+      ...lista,
+      despensa: despensa.map((x) => {
+        if (normalizar(x.name) !== k) return x
+        if (x.qtd === undefined) return { ...x, tem: comprado }
+        const qtd = Math.max(0, x.qtd + (comprado ? unidades : -unidades))
+        return { ...x, qtd, tem: qtd > 0 }
+      }),
+    }
   }
   if (!comprado) return lista
   return { ...lista, despensa: [...despensa, { id: `d-${item.id}`, name: item.name, cat: item.cat, tem: true, at: agora }] }
@@ -153,7 +164,7 @@ export function estaNaLista(lista: Lista, chave: string, nome: string): boolean 
   return mesDe(lista, chave).items.some((x) => !x.done && normalizar(x.name) === k)
 }
 
-export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo: Novo, tem = true): { lista: Lista; repetido: string | null } {
+export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo: Novo, tem = true, contagem: { qtd?: number; minimo?: number } = {}): { lista: Lista; repetido: string | null } {
   const limpo = nome.replace(/\s+/g, ' ').trim().slice(0, 60)
   if (!limpo) return { lista, repetido: null }
   const despensa = lista.despensa ?? []
@@ -161,8 +172,42 @@ export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo:
   if (existente) return { lista, repetido: existente.name }
   const conhecido = produtosConhecidos(lista).find((p) => normalizar(p.name) === normalizar(limpo))
   const categoria = CATEGORIAS.some((c) => c.id === cat) ? cat : conhecido?.cat ?? adivinharCategoria(limpo)
-  return { lista: { ...lista, despensa: [...despensa, { id: novo.id, name: limpo, cat: categoria, tem, at: novo.agora }] }, repetido: null }
+  const item: ItemDespensa = { id: novo.id, name: limpo, cat: categoria, tem, at: novo.agora, ...(contagem.minimo !== undefined ? { minimo: contagem.minimo } : {}) }
+  const comItem = { ...lista, despensa: [...despensa, item] }
+  if (contagem.qtd === undefined) return { lista: comItem, repetido: null }
+  return { lista: definirQuantidade(comItem, novo.id, contagem.qtd, chaveDoMes(novo.agora), novo).lista, repetido: null }
 }
+
+const chaveDoMes = (agora: number) => {
+  const d = new Date(agora)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+export const estaAAcabar = (x: ItemDespensa) => x.qtd !== undefined && x.qtd > 0 && x.qtd <= (x.minimo ?? 0)
+
+// Baixar até ao mínimo põe o produto na lista, sem o repetir. Subir não o tira: pode ser para comprar mais.
+export function definirQuantidade(lista: Lista, id: string, valor: number, chave: string, novo: Novo): { lista: Lista; foiParaLista: boolean } {
+  const item = lista.despensa?.find((x) => x.id === id)
+  if (!item) return { lista, foiParaLista: false }
+  const qtd = Math.max(0, Math.floor(valor))
+  const alterada = { ...lista, despensa: (lista.despensa ?? []).map((x) => (x.id === id ? { ...x, qtd, tem: qtd > 0 } : x)) }
+  const baixou = item.qtd === undefined || qtd < item.qtd
+  if (!baixou || qtd > (item.minimo ?? 0) || estaNaLista(alterada, chave, item.name)) return { lista: alterada, foiParaLista: false }
+  return { lista: porNaLista(alterada, id, chave, novo), foiParaLista: true }
+}
+
+// Definir um mínimo acima do que há também pede para comprar. Vazio volta a só avisar ao acabar.
+export function definirMinimo(lista: Lista, id: string, minimo: number | undefined, chave: string, novo: Novo): { lista: Lista; foiParaLista: boolean } {
+  const item = lista.despensa?.find((x) => x.id === id)
+  if (!item) return { lista, foiParaLista: false }
+  const { minimo: _antigo, ...resto } = item
+  const atualizado: ItemDespensa = minimo === undefined ? resto : { ...resto, minimo: Math.max(0, Math.floor(minimo)) }
+  const alterada = { ...lista, despensa: (lista.despensa ?? []).map((x) => (x.id === id ? atualizado : x)) }
+  if (atualizado.qtd === undefined || atualizado.qtd > (atualizado.minimo ?? 0) || estaNaLista(alterada, chave, item.name)) return { lista: alterada, foiParaLista: false }
+  return { lista: porNaLista(alterada, id, chave, novo), foiParaLista: true }
+}
+
+export const porComprar = (lista: Lista, chave: string) => mesDe(lista, chave).items.filter((x) => !x.done).length
 
 export function removerDespensa(lista: Lista, id: string): Lista {
   return { ...lista, despensa: (lista.despensa ?? []).filter((x) => x.id !== id) }
@@ -177,7 +222,9 @@ export function porNaLista(lista: Lista, id: string, chave: string, novo: Novo):
 export function marcarDespensa(lista: Lista, id: string, tem: boolean, chave: string, novo: Novo): Lista {
   const item = lista.despensa?.find((x) => x.id === id)
   if (!item) return lista
-  const alterada = { ...lista, despensa: (lista.despensa ?? []).map((x) => (x.id === id ? { ...x, tem } : x)) }
+  // com contagem, acabar é ficar a zero e voltar a haver é ter pelo menos um
+  const qtd = item.qtd === undefined ? undefined : tem ? Math.max(item.qtd, 1) : 0
+  const alterada = { ...lista, despensa: (lista.despensa ?? []).map((x) => (x.id === id ? { ...x, tem, ...(qtd === undefined ? {} : { qtd }) } : x)) }
   if (!tem) return porNaLista(alterada, id, chave, novo)
   const mes = mesDe(alterada, chave)
   const k = normalizar(item.name)
@@ -288,7 +335,16 @@ export function validarLista(v: unknown): Lista | null {
   }
   const validos = Array.isArray(produtos) ? produtos.filter((p) => p && typeof p.name === 'string') : undefined
   const naDespensa = Array.isArray(despensa)
-    ? despensa.filter((x) => x && typeof x.name === 'string' && typeof x.id === 'string').map((x) => ({ ...x, cat: CATEGORIAS.some((c) => c.id === x.cat) ? x.cat : 'outros', tem: x.tem !== false }))
+    ? despensa.filter((x) => x && typeof x.name === 'string' && typeof x.id === 'string').map((x) => {
+      const { qtd, minimo, ...resto } = x
+      return {
+        ...resto,
+        cat: CATEGORIAS.some((c) => c.id === x.cat) ? x.cat : 'outros',
+        tem: x.tem !== false,
+        ...(Number(qtd) >= 0 && qtd !== undefined && qtd !== null ? { qtd: Number(qtd) } : {}),
+        ...(Number(minimo) >= 0 && minimo !== undefined && minimo !== null ? { minimo: Number(minimo) } : {}),
+      }
+    })
     : undefined
   return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}) }
 }

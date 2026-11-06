@@ -1,4 +1,4 @@
-import { adicionarDespensa, estaNaLista, marcarDespensa } from './lista'
+import { adicionarDespensa, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -177,6 +177,19 @@ describe('ComprasPage', () => {
     render(<ComprasPage store={store} hoje="2026-11-05" copiar={copiar} guardarFicheiro={guardarFicheiro} uid="u" armazem={memoria()} pedirLocal={pedirLocal} lerPagina={lerPagina} />)
     return { user: userEvent.setup(), copiar, store, guardarFicheiro, pedirLocal, lerPagina }
   }
+
+  it('ao baixar até ao mínimo no ecrã, vai para a lista', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Produto da despensa' }), 'Papel')
+    await user.type(screen.getByRole('textbox', { name: 'Quantidade em casa' }), '2')
+    await user.type(screen.getByRole('textbox', { name: 'Mínimo' }), '1{Enter}')
+    expect(screen.queryByText('Na lista de compras')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Menos um de Papel' }))
+    expect(screen.getByText('Na lista de compras')).toBeInTheDocument()
+    expect(screen.getByText('A acabar')).toBeInTheDocument()
+    expect(store.obter().months['2026-11'].items[0].name).toBe('Papel')
+  })
 
   it('na despensa, o que acaba vai para a lista e Anular repõe', async () => {
     const { user, store } = montar()
@@ -409,5 +422,73 @@ describe('despensa', () => {
 
   it('a despensa sobrevive a guardar e voltar a ler', () => {
     expect(validarLista(JSON.parse(JSON.stringify(base)))?.despensa?.[0].name).toBe('Leite')
+  })
+})
+
+describe('quantidades da despensa', () => {
+  const CH = '2026-11'
+  const n = (id = 'n') => ({ id, agora: new Date(2026, 10, 6).getTime() })
+  const base = adicionarDespensa(LISTA_VAZIA, 'Papel', 'casa', { id: 'd', agora: new Date(2026, 10, 6).getTime() }, true, { qtd: 4, minimo: 2 }).lista
+  const item = (l: typeof base) => l.despensa![0]
+
+  it('acima do mínimo não vai para a lista', () => {
+    const r = definirQuantidade(base, 'd', 3, CH, n())
+    expect(r.foiParaLista).toBe(false)
+    expect(estaNaLista(r.lista, CH, 'Papel')).toBe(false)
+    expect(estaAAcabar(item(r.lista))).toBe(false)
+  })
+
+  it('ao chegar ao mínimo vai sozinho para a lista, uma só vez', () => {
+    const r = definirQuantidade(base, 'd', 2, CH, n())
+    expect(r.foiParaLista).toBe(true)
+    expect(estaNaLista(r.lista, CH, 'Papel')).toBe(true)
+    expect(estaAAcabar(item(r.lista))).toBe(true)
+    expect(item(r.lista).tem).toBe(true)
+    const outra = definirQuantidade(r.lista, 'd', 1, CH, n('m'))
+    expect(outra.foiParaLista).toBe(false)
+    expect(porComprar(outra.lista, CH)).toBe(1)
+  })
+
+  it('sem mínimo vai ao chegar a zero, e zero é não ter', () => {
+    const semMinimo = adicionarDespensa(LISTA_VAZIA, 'Sal', 'auto', n('s'), true, { qtd: 1 }).lista
+    expect(estaNaLista(semMinimo, CH, 'Sal')).toBe(false)
+    const r = definirQuantidade(semMinimo, 's', 0, CH, n())
+    expect(r.foiParaLista).toBe(true)
+    expect(item(r.lista).tem).toBe(false)
+  })
+
+  it('subir a quantidade não dispara nem tira da lista', () => {
+    const baixo = definirQuantidade(base, 'd', 1, CH, n()).lista
+    const r = definirQuantidade(baixo, 'd', 2, CH, n('m'))
+    expect(r.foiParaLista).toBe(false)
+    expect(estaNaLista(r.lista, CH, 'Papel')).toBe(true)
+  })
+
+  it('definir um mínimo acima do que há põe na lista', () => {
+    const r = definirMinimo(base, 'd', 5, CH, n())
+    expect(r.foiParaLista).toBe(true)
+    expect(definirMinimo(base, 'd', undefined, CH, n()).lista.despensa![0].minimo).toBeUndefined()
+  })
+
+  it('comprar soma à quantidade, e desfazer retira', () => {
+    const baixo = definirQuantidade(base, 'd', 2, CH, n('i')).lista
+    const comQtd = { ...baixo, months: { [CH]: { ...baixo.months[CH], items: baixo.months[CH].items.map((x) => ({ ...x, qty: '6' })) } } }
+    const comprado = alternarItem(comQtd, CH, 'i', 9)
+    expect(item(comprado).qtd).toBe(8)
+    expect(porComprar(comprado, CH)).toBe(0)
+    expect(item(alternarItem(comprado, CH, 'i', 10)).qtd).toBe(2)
+  })
+
+  it('acabou põe a zero; voltou a haver fica com pelo menos um', () => {
+    const acabou = marcarDespensa(base, 'd', false, CH, n())
+    expect(item(acabou)).toMatchObject({ qtd: 0, tem: false })
+    expect(item(marcarDespensa(acabou, 'd', true, CH, n('m')))).toMatchObject({ qtd: 1, tem: true })
+  })
+
+  it('valores inválidos ao ler são ignorados', () => {
+    const lido = validarLista({ months: {}, despensa: [{ id: 'a', name: 'A', cat: 'casa', tem: true, at: 1, qtd: 'x', minimo: -1 }, { id: 'b', name: 'B', cat: 'casa', tem: true, at: 1, qtd: 3, minimo: 1 }] })
+    expect(lido?.despensa?.[0].qtd).toBeUndefined()
+    expect(lido?.despensa?.[0].minimo).toBeUndefined()
+    expect(lido?.despensa?.[1]).toMatchObject({ qtd: 3, minimo: 1 })
   })
 })

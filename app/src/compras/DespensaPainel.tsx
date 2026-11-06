@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react'
 import {
   CATEGORIAS,
   adicionarDespensa,
+  definirMinimo,
+  definirQuantidade,
+  estaAAcabar,
   estaNaLista,
   marcarDespensa,
   normalizar,
@@ -24,8 +27,36 @@ type Props = {
 
 const novo = () => ({ id: crypto.randomUUID(), agora: Date.now() })
 
+function lerInteiro(texto: string): number | undefined {
+  const t = texto.trim()
+  return /^\d+$/.test(t) ? Number(t) : undefined
+}
+
+// Só grava ao sair do campo; o que não for um número inteiro volta ao valor anterior
+function CampoInteiro({ rotulo, valor, onMudar }: { rotulo: string; valor: number | undefined; onMudar: (n: number | undefined) => void }) {
+  const [texto, setTexto] = useState<string | null>(null)
+  return (
+    <input
+      className="campo-inteiro"
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={rotulo}
+      value={texto ?? (valor === undefined ? '' : String(valor))}
+      onChange={(e) => setTexto(e.target.value)}
+      onBlur={() => {
+        if (texto === null) return
+        const n = lerInteiro(texto)
+        if (n !== valor && (n !== undefined || !texto.trim())) onMudar(n)
+        setTexto(null)
+      }}
+    />
+  )
+}
+
 export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer }: Props) {
   const [nome, setNome] = useState('')
+  const [qtd, setQtd] = useState('')
+  const [minimo, setMinimo] = useState('')
   const [cat, setCat] = useState('auto')
   const itens = lista.despensa ?? []
   const naoTenho = itens.filter((x) => !x.tem)
@@ -36,10 +67,12 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer }: Pr
   function adicionar(e: FormEvent) {
     e.preventDefault()
     if (!nome.trim()) return
-    const r = adicionarDespensa(lista, nome, cat, novo())
+    const r = adicionarDespensa(lista, nome, cat, novo(), true, { qtd: lerInteiro(qtd), minimo: lerInteiro(minimo) })
     store.alterar(() => r.lista)
     onAviso(r.repetido ? `«${r.repetido}» já está na despensa.` : '')
     setNome('')
+    setQtd('')
+    setMinimo('')
     setCat('auto')
   }
 
@@ -48,21 +81,39 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer }: Pr
     comDesfazer(texto, () => store.alterar((l) => marcarDespensa(l, x.id, tem, chave, novo())))
   }
 
+  // Só há Anular quando a alteração também mexeu na lista de compras
+  function aplicar(x: ItemDespensa, f: (l: Lista) => { lista: Lista; foiParaLista: boolean }) {
+    const r = f(lista)
+    if (r.foiParaLista) comDesfazer(`${x.name} chegou ao mínimo e foi para a lista de compras`, () => store.alterar(() => r.lista))
+    else store.alterar(() => r.lista)
+  }
+
   const linha = (x: ItemDespensa) => (
-    <li key={x.id}>
+    <li key={x.id} className="linha-despensa">
       <label className="opcao item-nome">
         <input type="checkbox" checked={x.tem} aria-label={`Tenho ${x.name}`} onChange={(e) => marcar(x, e.target.checked)} />
         {x.name}
       </label>
-      {x.tem ? null : estaNaLista(lista, chave, x.name)
-        ? <small>Na lista de compras</small>
-        : <button type="button" className="sugestao" onClick={() => comDesfazer(`${x.name} foi para a lista de compras`, () => store.alterar((l) => porNaLista(l, x.id, chave, novo())))}>Pôr na lista</button>}
+      <div className="contagem">
+        <button type="button" className="sugestao" aria-label={`Menos um de ${x.name}`} disabled={!x.qtd} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) - 1, chave, novo()))}>−</button>
+        <CampoInteiro key={`q-${x.qtd}`} rotulo={`Quantidade de ${x.name}`} valor={x.qtd} onMudar={(n) => { if (n !== undefined) aplicar(x, (l) => definirQuantidade(l, x.id, n, chave, novo())) }} />
+        <button type="button" className="sugestao" aria-label={`Mais um de ${x.name}`} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) + 1, chave, novo()))}>+</button>
+        <label className="minimo">Mínimo <CampoInteiro key={`m-${x.minimo}`} rotulo={`Mínimo de ${x.name}`} valor={x.minimo} onMudar={(n) => aplicar(x, (l) => definirMinimo(l, x.id, n, chave, novo()))} /></label>
+      </div>
+      <div className="estado-despensa">
+        {estaAAcabar(x) ? <small><strong>A acabar</strong></small> : null}
+        {!x.tem || estaAAcabar(x)
+          ? estaNaLista(lista, chave, x.name)
+            ? <small>Na lista de compras</small>
+            : <button type="button" className="sugestao" onClick={() => comDesfazer(`${x.name} foi para a lista de compras`, () => store.alterar((l) => porNaLista(l, x.id, chave, novo())))}>Pôr na lista</button>
+          : null}
+      </div>
       <button type="button" className="remover" aria-label={`Retirar ${x.name} da despensa`} onClick={() => comDesfazer(`Retirado da despensa: ${x.name}`, () => store.alterar((l) => removerDespensa(l, x.id)))}>×</button>
     </li>
   )
 
-  const grupos = (lista2: ItemDespensa[]) => CATEGORIAS.map((c) => {
-    const doGrupo = lista2.filter((x) => x.cat === c.id)
+  const grupos = (doEstado: ItemDespensa[]) => CATEGORIAS.map((c) => {
+    const doGrupo = doEstado.filter((x) => x.cat === c.id)
     return doGrupo.length ? (
       <div key={c.id} className="grupo-lista">
         <h4>{c.nome}</h4>
@@ -76,14 +127,17 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer }: Pr
       <main className="dia-principal">
         <section className="cartao">
           <div className="momento-topo"><h3>Tenho ({tenho.length})</h3></div>
-          <form className="form-lista-curta form-despensa" onSubmit={adicionar}>
+          <form className="form-despensa" onSubmit={adicionar}>
             <input name="despensa" autoComplete="off" aria-label="Produto da despensa" placeholder="O que tens em casa…" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input name="qtd-despensa" inputMode="numeric" autoComplete="off" aria-label="Quantidade em casa" placeholder="Qtd." value={qtd} onChange={(e) => setQtd(e.target.value)} />
+            <input name="minimo-despensa" inputMode="numeric" autoComplete="off" aria-label="Mínimo" placeholder="Mínimo" value={minimo} onChange={(e) => setMinimo(e.target.value)} />
             <select name="categoria-despensa" aria-label="Categoria do produto" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="auto">Automático</option>
               {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
             <button type="submit" className="secundario">Adicionar</button>
           </form>
+          <p className="detalhe">Quando a quantidade baixa até ao mínimo, o produto vai sozinho para a lista de compras deste mês. Sem mínimo, vai quando chega a zero. Comprar na lista soma à quantidade.</p>
           {sugestoes.length ? (
             <div className="sugestoes" role="group" aria-label="Produtos já comprados">
               {sugestoes.map((p) => (
@@ -97,7 +151,6 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer }: Pr
       <aside className="dia-lateral coluna-larga" aria-label="O que falta em casa">
         <section className="cartao">
           <div className="momento-topo"><h3>Não tenho ({naoTenho.length})</h3></div>
-          <p className="detalhe">Desmarca um produto quando acabar e ele vai para a lista de compras deste mês. Quando o marcares como comprado, volta para aqui.</p>
           {naoTenho.length ? grupos(naoTenho) : <p className="vazio lista-vazia">Não falta nada.</p>}
         </section>
       </aside>

@@ -1,11 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { LoginForm } from './auth/LoginForm'
 import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
 import { validarPessoais } from './calendario/calendario'
 import { ComprasPage } from './compras/ComprasPage'
 import { ArranqueCard } from './conta/ArranqueCard'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
-import { criarListaStore, importarLinhas, mesDe, repor } from './compras/lista'
+import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
@@ -78,6 +78,10 @@ export default function App() {
   )
 
   const lista = useMemo(() => (uid ? criarListaStore(remoteLista(uid), window.localStorage, uid) : null), [uid])
+  // o número ao lado de Casa tem de estar certo mesmo antes de se abrir a secção
+  const subscreverLista = useCallback((f: () => void) => lista?.subscrever(f) ?? (() => {}), [lista])
+  const numeroPorComprar = useSyncExternalStore(subscreverLista, () => (lista ? porComprar(lista.obter(), hoje.slice(0, 7)) : 0))
+  useEffect(() => { void lista?.carregar() }, [lista])
   const configCalendario = useMemo(() => async (): Promise<ConfigCalendario> => {
     const { data, error } = await supabase.from('diario_perfil').select('config').eq('user_id', uid ?? '').maybeSingle()
     if (error) throw new Error(error.message)
@@ -201,7 +205,7 @@ export default function App() {
         <h1 className="marca">Diário de Vida</h1>
         {SEPARADORES.filter((s) => s.id !== 'ranking' && s.id !== 'conta' || (s.id === 'ranking' && podeVerRanking)).map((s) => (
           <Fragment key={s.id}>
-            <button type="button" className="lateral-item" aria-current={pagina === s.id && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' ? pagina === 'financas' : undefined} onClick={() => abrir(s.id)}>{s.nome}</button>
+            <button type="button" className="lateral-item" aria-current={pagina === s.id && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' ? pagina === 'financas' : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
           </Fragment>
         ))}
