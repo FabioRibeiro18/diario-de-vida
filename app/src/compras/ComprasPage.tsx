@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
+import { DespensaPainel } from './DespensaPainel'
 import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,
@@ -22,6 +23,7 @@ import {
   repor,
   textoDaLista,
   trazerDoMesAnterior,
+  type ItemDespensa,
   type ListaStore,
   type Mes,
 } from './lista'
@@ -112,7 +114,7 @@ function FormPreco({ nome, link, onLink, onLerAgora, onManual }: {
     </div>
   )
 }
-type Desfazer = { texto: string; chave: string; mes: Mes }
+type Desfazer = { texto: string; chave: string; mes: Mes; despensa?: ItemDespensa[] }
 
 function novo() {
   return { id: crypto.randomUUID(), agora: Date.now() }
@@ -192,6 +194,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const aLerPaginas = useRef(false)
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
+  const [painel, setPainel] = useState<'lista' | 'despensa'>('lista')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
 
@@ -274,7 +277,14 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   }
 
   function comDesfazer(texto: string, alteracao: () => void) {
-    setDesfazer({ texto, chave, mes })
+    setDesfazer({ texto, chave, mes, despensa: lista.despensa })
+    setAviso('')
+    alteracao()
+  }
+
+  // A despensa trabalha sempre com a lista do mês em curso
+  function comDesfazerDespensa(texto: string, alteracao: () => void) {
+    setDesfazer({ texto, chave: mesAtual, mes: mesDe(lista, mesAtual), despensa: lista.despensa })
     setAviso('')
     alteracao()
   }
@@ -355,13 +365,18 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   return (
     <div className="pagina">
       <div className="dia-topo">
-        <h2 className="titulo-pagina">Lista de compras</h2>
-        <div className="dia-nav">
+        <h2 className="titulo-pagina">Casa</h2>
+        {painel === 'lista' ? <div className="dia-nav">
           <button type="button" className="secundario" aria-label="Mês anterior" onClick={() => mudarMes(-1)}>‹</button>
           <strong className="relatorio-mes">{titulo}</strong>
           <button type="button" className="secundario" aria-label="Mês seguinte" onClick={() => mudarMes(1)}>›</button>
-        </div>
+        </div> : null}
         <span role="status" className="estado">{store.estado() === 'porEnviar' ? '📴 Guardada neste computador. Envio quando houver ligação' : store.estado() === 'aGuardar' ? '⟳ A guardar…' : '☁ Guardada na conta'}</span>
+      </div>
+
+      <div className="registar" role="group" aria-label="Partes de Casa">
+        <button type="button" className="separador" aria-pressed={painel === 'lista'} onClick={() => setPainel('lista')}>Lista de compras</button>
+        <button type="button" className="separador" aria-pressed={painel === 'despensa'} onClick={() => setPainel('despensa')}>Despensa</button>
       </div>
 
       <div aria-live="polite" className="refeicoes-aviso">
@@ -372,7 +387,10 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
               type="button"
               className="secundario"
               onClick={() => {
-                store.alterar((l) => repor(l, desfazer.chave, desfazer.mes))
+                store.alterar((l) => {
+                  const reposta = repor(l, desfazer.chave, desfazer.mes)
+                  return l.despensa ? { ...reposta, despensa: desfazer.despensa ?? [] } : reposta
+                })
                 setDesfazer(null)
               }}
             >Anular</button>
@@ -380,7 +398,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
         ) : aviso ? <span>{aviso}</span> : null}
       </div>
 
-      <div className="dia-colunas">
+      {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} /> : null}
+
+      <div className="dia-colunas" hidden={painel !== 'lista'}>
         <main className="dia-principal">
         <section className="cartao">
           <div className="momento-topo">

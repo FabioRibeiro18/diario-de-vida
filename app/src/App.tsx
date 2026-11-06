@@ -37,7 +37,7 @@ const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'passadeira', nome: 'Passadeira' },
   { id: 'estatisticas', nome: 'Estatísticas' },
   { id: 'financas', nome: 'Finanças' },
-  { id: 'compras', nome: 'Compras' },
+  { id: 'compras', nome: 'Casa' },
   { id: 'calendario', nome: 'Calendário' },
   { id: 'chat', nome: 'Chat IA' },
   { id: 'ranking', nome: 'Treino de cada um' },

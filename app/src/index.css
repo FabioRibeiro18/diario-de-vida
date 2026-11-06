@@ -185,6 +185,7 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .faixa small { font-size: 13px; color: var(--suave); }
 .realce { color: var(--acento); }
 .dia-colunas { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.dia-colunas[hidden] { display: none; }
 .dia-principal { flex: 999 1 440px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .dia-lateral { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .registar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -226,6 +227,7 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .barras .barra { margin-top: 4px; }
 .form-lista-curta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .form-lista-curta input { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.form-despensa { grid-template-columns: minmax(0, 1fr) auto auto; }
 .cartao .acoes:first-of-type { margin-top: 10px; }
 .botao-secundario { display: inline-flex; align-items: center; padding: 10px 16px; font-size: 14px; font-weight: 500; color: var(--texto); border: 1px solid var(--borda); border-radius: 6px; cursor: pointer; }
 .botao-secundario:hover { background: var(--borda); }

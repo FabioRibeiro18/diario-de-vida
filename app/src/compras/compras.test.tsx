@@ -1,3 +1,4 @@
+import { adicionarDespensa, estaNaLista, marcarDespensa } from './lista'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -176,6 +177,18 @@ describe('ComprasPage', () => {
     render(<ComprasPage store={store} hoje="2026-11-05" copiar={copiar} guardarFicheiro={guardarFicheiro} uid="u" armazem={memoria()} pedirLocal={pedirLocal} lerPagina={lerPagina} />)
     return { user: userEvent.setup(), copiar, store, guardarFicheiro, pedirLocal, lerPagina }
   }
+
+  it('na despensa, o que acaba vai para a lista e Anular repõe', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Produto da despensa' }), 'Leite{Enter}')
+    await user.click(screen.getByRole('checkbox', { name: 'Tenho Leite' }))
+    expect(screen.getByText('Na lista de compras')).toBeInTheDocument()
+    expect(store.obter().months['2026-11'].items[0].name).toBe('Leite')
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    expect(store.obter().despensa?.[0].tem).toBe(true)
+    expect(store.obter().months['2026-11']).toBeUndefined()
+  })
 
   it('oferece os produtos habituais, com loja, e volta a usá-los', async () => {
     const { user } = montar()
@@ -359,5 +372,42 @@ describe('preço lido da página', () => {
     expect(aoLer.mock.calls[0][1]).toMatchObject({ centimos: null, mes: '2026-11', data: '2026-11-05' })
     const recusa = await lerProduto(produtos[0], '2026-11', '2026-11-05', vi.fn().mockRejectedValue(new Error('403')), vi.fn())
     expect(recusa).toMatchObject({ centimos: null })
+  })
+})
+
+describe('despensa', () => {
+  const n = { id: 'n', agora: 5 }
+  const base = adicionarDespensa(LISTA_VAZIA, 'Leite', 'auto', { id: 'd1', agora: 1 }).lista
+
+  it('não repete produtos e adivinha a categoria', () => {
+    const r = adicionarDespensa(base, ' leite ', 'auto', n)
+    expect(r.repetido).toBe('Leite')
+    expect(base.despensa?.[0]).toMatchObject({ name: 'Leite', cat: 'frescos', tem: true })
+  })
+
+  it('o que acaba vai para a lista do mês e, se voltar a haver, sai dela', () => {
+    const acabou = marcarDespensa(base, 'd1', false, '2026-11', n)
+    expect(acabou.despensa?.[0].tem).toBe(false)
+    expect(estaNaLista(acabou, '2026-11', 'leite')).toBe(true)
+    const voltou = marcarDespensa(acabou, 'd1', true, '2026-11', { id: 'x', agora: 6 })
+    expect(voltou.despensa?.[0].tem).toBe(true)
+    expect(estaNaLista(voltou, '2026-11', 'Leite')).toBe(false)
+  })
+
+  it('o que se compra passa a estar em casa, e desmarcar volta atrás', () => {
+    const acabou = marcarDespensa(base, 'd1', false, '2026-11', n)
+    const comprado = alternarItem(acabou, '2026-11', 'n', 9)
+    expect(comprado.despensa?.[0].tem).toBe(true)
+    expect(alternarItem(comprado, '2026-11', 'n', 10).despensa?.[0].tem).toBe(false)
+  })
+
+  it('o que se compra e não estava na despensa entra nela', () => {
+    const r = adicionarItem(LISTA_VAZIA, '2026-11', 'Arroz', '', 'auto', n)
+    const comprado = alternarItem(r.lista, '2026-11', 'n', 9)
+    expect(comprado.despensa).toEqual([{ id: 'd-n', name: 'Arroz', cat: 'mercearia', tem: true, at: 9 }])
+  })
+
+  it('a despensa sobrevive a guardar e voltar a ler', () => {
+    expect(validarLista(JSON.parse(JSON.stringify(base)))?.despensa?.[0].name).toBe('Leite')
   })
 })
