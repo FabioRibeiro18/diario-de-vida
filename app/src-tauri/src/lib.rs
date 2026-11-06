@@ -48,6 +48,7 @@ pub fn run() {
             ollama::ollama_chat,
             paginas::ler_pagina_produto,
             paginas::ler_cotacao,
+            paginas::ler_historico_acao,
             paginas::ler_cambio
         ])
         .plugin(tauri_plugin_notification::init())

@@ -10,6 +10,8 @@ import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, resumoPeriodo } from './estatisticas'
 import { CertificadosPage } from './CertificadosPage'
 import { avisosConta, dataParaAlvo, depoisDeImposto, estimarCarteira, limitarTaxaBase, normalizarCertificados, premioDoAno, projetar, proximoVencimento, valorEm, type Certificados } from './certificados'
+import { crescimentoAnual, lerHistoricoDaPagina, lerHistoricos, mediaDaCarteira, resumirAcao, simbolosDigrin } from './historicoAcoes'
+import { retornosDaMedia } from './cenarios'
 import { OrcamentoView } from './OrcamentoView'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, cifrarFinancas, criarSincro, decifrarFinancas, gerarChave, juntarFinancas, limparChave, type RemoteFinancas } from './sincroFinancas'
@@ -33,7 +35,7 @@ import {
   type Orcamento,
 } from './orcamento'
 
-vi.mock('../lib/sistema', () => ({ abrirExterno: vi.fn(), lerCotacao: vi.fn().mockRejectedValue(new Error('sem rede')), lerCambio: vi.fn().mockRejectedValue(new Error('sem rede')) }))
+vi.mock('../lib/sistema', () => ({ abrirExterno: vi.fn(), lerCotacao: vi.fn().mockRejectedValue(new Error('sem rede')), lerHistoricoAcao: vi.fn().mockRejectedValue(new Error('sem rede')), lerCambio: vi.fn().mockRejectedValue(new Error('sem rede')) }))
 
 const mov = (id: string, data: string, centimos: number, categoria: string): Movimento => ({ id, data, descricao: '', comerciante: id, centimos, categoria, origem: 'manual' })
 const ESTADO: EstadoFinancas = {
@@ -856,5 +858,80 @@ describe('estimativa dos investimentos', () => {
     await user.clear(c)
     await user.type(c, 'Viagem{Enter}')
     expect(screen.getByRole('heading', { name: 'Viagem' })).toBeInTheDocument()
+  })
+})
+
+describe('crescimento histórico', () => {
+  const serie = (inicio: number, meses: number, porAno: number) => Array.from({ length: meses + 1 }, (_, i) => {
+    const d = new Date(2026 - Math.ceil(meses / 12), 10 - (Math.ceil(meses / 12) * 12 - meses) * -1 + i, 1)
+    return { mes: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, valor: inicio * Math.pow(1 + porAno / 100, i / 12) }
+  })
+
+  it('lê a tabela, com milhares, euros e dólares', () => {
+    const html = '<script>November 2000 $9 $9</script><p>Monthly</p><table><tr><th>Date</th><th>Adjusted price</th><th>Real price</th></tr><tr><td>November 2026</td><td>$1,263.27</td><td>$263.27</td></tr><tr><td>October 2026</td><td>€240.35</td><td>€240.35</td></tr><tr><td>May 1997</td><td>$0.08</td><td>$18</td></tr></table>'
+    expect(lerHistoricoDaPagina(html)).toEqual([{ mes: '1997-05', valor: 0.08 }, { mes: '2026-10', valor: 240.35 }, { mes: '2026-11', valor: 1263.27 }])
+    expect(lerHistoricoDaPagina('<p>Nada</p>')).toEqual([])
+  })
+
+  it('calcula a média anual e só com o período completo', () => {
+    const s = serie(100, 120, 10)
+    expect(crescimentoAnual(s, 10)).toBeCloseTo(10, 5)
+    expect(crescimentoAnual(s, 5)).toBeCloseTo(10, 5)
+    expect(crescimentoAnual(s, null)).toBeCloseTo(10, 5)
+    expect(crescimentoAnual(serie(100, 24, 10), 5)).toBeNull()
+    expect(crescimentoAnual(serie(100, 6, 10), null)).toBeNull()
+  })
+
+  it('exclui pouco histórico e dados duvidosos, mas mostra o que puder', () => {
+    expect(resumirAcao(serie(100, 120, 10))).toMatchObject({ suspeito: false, anosCenario: 10 })
+    expect(resumirAcao(serie(100, 120, 10))?.cenario).toBeCloseTo(10, 5)
+    const curta = resumirAcao(serie(100, 24, 10))
+    expect(curta?.cenario).toBeNull()
+    expect(curta?.a1).toBeCloseTo(10, 5)
+    const comErro = serie(100, 120, 10)
+    comErro[60] = { ...comErro[60], valor: comErro[60].valor * 50 }
+    const r = resumirAcao(comErro)
+    expect(r).toMatchObject({ suspeito: true, cenario: null, inicio: null, a10: null })
+    expect(r?.a1).toBeCloseTo(10, 5)
+    const antigo = [{ mes: '1997-01', valor: 1000000 }, { mes: '1997-02', valor: 1 }, ...serie(100, 120, 10)]
+    expect(resumirAcao(antigo)).toMatchObject({ inicio: null, suspeito: false })
+    expect(resumirAcao(antigo)?.cenario).toBeCloseTo(10, 5)
+  })
+
+  it('escolhe o símbolo de cada bolsa', () => {
+    expect(simbolosDigrin({ ticker: 'AMZN', simbolo: 'AMZN:NASDAQ' })).toEqual(['AMZN'])
+    expect(simbolosDigrin({ ticker: 'VWCE', simbolo: 'VWCE:AMS' })).toEqual(['VWCE.DE', 'VWCE.AS'])
+    expect(simbolosDigrin({ ticker: 'XPTO' })).toEqual(['XPTO', 'XPTO.DE'])
+    expect(simbolosDigrin({ ticker: '' })).toEqual([])
+  })
+
+  it('uma ação que falha não impede as outras', async () => {
+    const inv = (ticker: string) => ({ id: ticker, nome: ticker, ticker, pctObjetivo: 0, qtd: 1, preco: 1, precoData: '' })
+    const pagina = 'Adjusted price November 2026 $200 $200 November 2024 $100 $100 October 2024 $99 $99'
+    const r = await lerHistoricos([inv('MAU'), inv('BOM')], async (s) => { if (s.startsWith('MAU')) throw new Error('falhou'); return pagina })
+    expect(r.falhas).toEqual(['MAU'])
+    expect(Object.keys(r.porTicker)).toEqual(['BOM'])
+  })
+
+  const resumo = (cenario: number | null) => ({ desde: '2010-01', inicio: 1, a10: 1, a5: 1, a1: 1, cenario, suspeito: false, anosCenario: 10 })
+  it('a média pesa pelo valor e diz o que ficou de fora', () => {
+    const h = { mes: '2026-11', lidoEm: '2026-11-06', porTicker: { A: resumo(10), B: resumo(20), C: resumo(null) } }
+    const m = mediaDaCarteira([{ ticker: 'A', total: 300 }, { ticker: 'B', total: 100 }, { ticker: 'C', total: 100 }, { ticker: '', total: 900, foraDaCarteira: true }], h)
+    expect(m?.pct).toBeCloseTo(12.5, 5)
+    expect(m?.excluidas).toEqual(['C'])
+    expect(m?.cobertura).toBeCloseTo(80, 5)
+    expect(mediaDaCarteira([{ ticker: 'C', total: 100 }], h)).toBeNull()
+    expect(mediaDaCarteira([], undefined)).toBeNull()
+  })
+
+  it('o cenário médio segue a média até escreveres outro', () => {
+    expect(retornosDaMedia(12.34)).toEqual([9.3, 12.3, 15.3])
+    const orc = { ...ORCAMENTO_VAZIO, historicoAcoes: { mes: '2026-11', lidoEm: '2026-11-06', porTicker: { A: resumo(10) } }, investimentos: [{ id: 'i', nome: 'A', ticker: 'A', pctObjetivo: 100, qtd: 1, preco: 100000, precoData: '', cotacaoEm: '2026-11-06' }] }
+    const { unmount } = render(<OrcamentoView parte="investimentos" estado={ESTADO} orc={orc} hoje="2026-11-06" onMudar={vi.fn()} />)
+    expect(screen.getByLabelText('Cenário médio (% ao ano)')).toHaveValue('10')
+    expect(screen.getByText(/Média pesada da carteira: \+10% ao ano/)).toBeInTheDocument()
+    unmount()
+    render(<OrcamentoView parte="investimentos" estado={ESTADO} orc={{ ...orc, estimativa: { reforcoMensal: 0, anos: 5, retornos: [1, 2, 3] } }} hoje="2026-11-06" onMudar={vi.fn()} />)
+    expect(screen.getByLabelText('Cenário médio (% ao ano)')).toHaveValue('2')
   })
 })

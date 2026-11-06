@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { abrirExterno, lerCambio, lerCotacao } from '../lib/sistema'
+import { abrirExterno, lerCambio, lerCotacao, lerHistoricoAcao } from '../lib/sistema'
+import { ESTIMATIVA_INICIAL } from './certificados'
+import { retornosDaMedia } from './cenarios'
+import { lerHistoricos, mediaDaCarteira } from './historicoAcoes'
+import { HistoricoAcoesTabela } from './HistoricoAcoesTabela'
 import { buscarCotacoes, precisamCotacao } from './cotacoes'
 import { EstimativaInvestimentos } from './EstimativaInvestimentos'
 import { Seccao } from './Seccao'
@@ -191,6 +195,24 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
   const [vistaCompras, setVistaCompras] = useState<VistaCompras>('qtd')
   const [cotacoes, setCotacoes] = useState('')
   const [aLerCotacoes, setALerCotacoes] = useState(false)
+  const [aLerHistorico, setALerHistorico] = useState(false)
+  const [estadoHistorico, setEstadoHistorico] = useState('')
+  const historicoTentado = useRef('')
+
+  async function atualizarHistorico() {
+    const lista = orcAtual.current.investimentos.filter((i) => i.ticker.trim())
+    if (!lista.length) return
+    setALerHistorico(true)
+    setEstadoHistorico('A ler o histórico…')
+    const { porTicker, falhas } = await lerHistoricos(lista, lerHistoricoAcao)
+    if (!montado.current) return
+    if (Object.keys(porTicker).length) {
+      const antes = orcAtual.current.historicoAcoes?.porTicker ?? {}
+      onMudar({ ...orcAtual.current, historicoAcoes: { mes: hoje.slice(0, 7), lidoEm: hoje, porTicker: { ...antes, ...porTicker } } })
+    }
+    setALerHistorico(false)
+    setEstadoHistorico(falhas.length ? `Sem histórico: ${falhas.join(', ')}.` : '')
+  }
   // o resultado chega mais tarde: aplica-se sobre o que estiver na altura
   const orcAtual = useRef(orc)
   const montado = useRef(true)
@@ -215,6 +237,15 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
     setCotacoes(falhas.length ? `Sem cotação, ficou o preço anterior: ${falhas.join(', ')}.` : 'Cotações atualizadas.')
   }
 
+  // uma vez por mês, na página dos investimentos
+  useEffect(() => {
+    if (parte !== 'investimentos' || historicoTentado.current === hoje.slice(0, 7) || orc.historicoAcoes?.mes === hoje.slice(0, 7)) return
+    if (!orc.investimentos.some((i) => i.ticker.trim())) return
+    historicoTentado.current = hoje.slice(0, 7)
+    void atualizarHistorico()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [parte, hoje, orc.investimentos, orc.historicoAcoes?.mes])
+
   // uma vez por dia, quando se abrem os investimentos
   useEffect(() => {
     if (!verInvestimentos || tentadoEm.current === hoje) return
@@ -228,6 +259,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
   const meses = evolucao(estado, orc)
   const objetivos = estadoObjetivos(orc, meses)
   const inv = estadoInvestimentos(orc)
+  const mediaHistorica = mediaDaCarteira(inv.linhas, orc.historicoAcoes)
   const comCambio = orc.investimentos.find((i) => i.precoOrigem?.cambio)
   const totais = totaisGerais(orc, meses)
   const somaPct = orc.objetivos.reduce((s, o) => s + o.pct, 0)
@@ -481,7 +513,8 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
         </div>
         {cotacoes ? <p className="detalhe" role="status">{cotacoes}</p> : null}
         {orc.investimentos.length ? <Seccao id="inv-evolucao" titulo="Evolução da carteira"><EvolucaoCarteira pontos={orc.historicoCarteira ?? []} /></Seccao> : null}
-        {parte === 'investimentos' ? <Seccao id="inv-estimativa" titulo="Estimativa para o futuro"><EstimativaInvestimentos carteira={inv.carteira} estimativa={orc.estimativa} onMudar={(estimativa) => onMudar({ ...orc, estimativa })} /></Seccao> : null}
+        {parte === 'investimentos' ? <Seccao id="inv-estimativa" titulo="Estimativa para o futuro"><EstimativaInvestimentos carteira={inv.carteira} estimativa={orc.estimativa} media={mediaHistorica?.pct} onMudar={(estimativa) => onMudar({ ...orc, estimativa })} /></Seccao> : null}
+        {parte === 'investimentos' ? <Seccao id="inv-historico" titulo="Crescimento histórico de cada ação"><HistoricoAcoesTabela tickers={orc.investimentos.filter((i) => i.ticker.trim()).map((i) => i.ticker)} historico={orc.historicoAcoes} media={mediaHistorica} estado={estadoHistorico} aLer={aLerHistorico} onLer={() => void atualizarHistorico()} onUsarMedia={(m) => onMudar({ ...orc, estimativa: { ...(orc.estimativa ?? ESTIMATIVA_INICIAL), retornos: retornosDaMedia(m) } })} /></Seccao> : null}
         {parte === 'investimentos' && !orc.investimentos.length ? <p className="vazio">Ainda não há investimentos. Adiciona um aqui, ou importa o Budget em Finanças, no separador Orçamento.</p> : null}
         <dl className="resumo-bloco">
           <div><dt>Valor total</dt><dd>{euros(inv.total)}</dd></div>

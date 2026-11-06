@@ -1,5 +1,6 @@
 import { unzipSync } from 'fflate'
 import { normalizarCertificados, normalizarEstimativa, valorTotal, type Certificados, type Estimativa } from './certificados'
+import { normalizarHistorico, type HistoricoAcoes } from './historicoAcoes'
 import { mesesComDados, resumirMes, type EstadoFinancas } from './movimentos'
 
 // A lógica do ficheiro Budget: o que sobra do mês vai, em parte, para a poupança,
@@ -25,6 +26,7 @@ export type Orcamento = {
   historicoCarteira?: PontoCarteira[]
   certificados?: Certificados
   estimativa?: Estimativa
+  historicoAcoes?: HistoricoAcoes
   cobrancas: Cobranca[]
   desejos: Desejo[]
 }
@@ -51,6 +53,7 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
     pctPoupanca: o.pctPoupanca === undefined ? 80 : numero(o.pctPoupanca),
     historico: lista(o.historico, (x) => ({ mes: texto(x.mes), entradas: numero(x.entradas), despesas: numero(x.despesas), poupanca: numero(x.poupanca) })),
     ...(normalizarCertificados(o.certificados) ? { certificados: normalizarCertificados(o.certificados) } : {}),
+    ...(normalizarHistorico(o.historicoAcoes) ? { historicoAcoes: normalizarHistorico(o.historicoAcoes) } : {}),
     ...(normalizarEstimativa(o.estimativa) ? { estimativa: normalizarEstimativa(o.estimativa) } : {}),
     ...(Array.isArray(o.historicoCarteira) ? { historicoCarteira: lista(o.historicoCarteira, (x) => ({ data: texto(x.data), total: numero(x.total), carteira: numero(x.carteira) })) } : {}),
     objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),

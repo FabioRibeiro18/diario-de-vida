@@ -47,6 +47,21 @@ pub async fn ler_cotacao(simbolo: String) -> Result<String, String> {
     ler(url, "en").await
 }
 
+// Tabela mensal de preços de uma ação. O símbolo só tem letras, números, ponto e hífen.
+#[tauri::command]
+pub async fn ler_historico_acao(simbolo: String) -> Result<String, String> {
+    let valido = (1..=14).contains(&simbolo.len())
+        && simbolo
+            .chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '.' || c == '-');
+    if !valido {
+        return Err("Símbolo inválido.".into());
+    }
+    let url = Url::parse(&format!("https://www.digrin.com/stocks/detail/{simbolo}/price"))
+        .map_err(|_| "Símbolo inválido.".to_string())?;
+    ler(url, "en").await
+}
+
 #[tauri::command]
 pub async fn ler_cambio() -> Result<String, String> {
     let url = Url::parse("https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml")
@@ -118,6 +133,21 @@ mod testes {
         assert!(html.contains("(AMZN)") && html.contains("N6SYTe"));
         let xml = tauri::async_runtime::block_on(ler_cambio()).unwrap();
         assert!(xml.contains("USD"));
+    }
+
+    // usa a internet: cargo test --lib paginas -- --ignored
+    #[test]
+    #[ignore]
+    fn le_historico_real() {
+        let html = tauri::async_runtime::block_on(ler_historico_acao("VWCE.DE".into())).unwrap();
+        assert!(html.contains("Adjusted price"));
+    }
+
+    #[test]
+    fn historico_recusa_simbolos_estranhos() {
+        for mau in ["", "a/b", "AMZN/../x", "AMZN?x=1", "amzn", "ABCDEFGHIJKLMNOP"] {
+            assert!(tauri::async_runtime::block_on(ler_historico_acao(mau.into())).is_err(), "{mau}");
+        }
     }
 
     #[test]

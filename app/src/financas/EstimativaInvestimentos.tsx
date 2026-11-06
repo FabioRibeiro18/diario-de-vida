@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { ESTIMATIVA_INICIAL, depoisDeImposto, estimarCarteira, type Estimativa } from './certificados'
+import { retornosDaMedia } from './cenarios'
 import { GraficoFuturo } from './GraficoFuturo'
 
 function Campo({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {
@@ -23,8 +24,9 @@ function Campo({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMu
   )
 }
 
-export function EstimativaInvestimentos({ carteira, estimativa, onMudar }: { carteira: number; estimativa?: Estimativa; onMudar: (e: Estimativa) => void }) {
-  const e = estimativa ?? ESTIMATIVA_INICIAL
+export function EstimativaInvestimentos({ carteira, estimativa, media, onMudar }: { carteira: number; estimativa?: Estimativa; media?: number | null; onMudar: (e: Estimativa) => void }) {
+  // enquanto não mudares nada, o cenário médio segue o histórico da tua carteira
+  const e = estimativa ?? (media != null ? { ...ESTIMATIVA_INICIAL, retornos: retornosDaMedia(media) } : ESTIMATIVA_INICIAL)
   const linhas = estimarCarteira(carteira, e)
   const fim = linhas[linhas.length - 1]
   const retorno = (i: number, n: number) => onMudar({ ...e, retornos: e.retornos.map((r, j) => (j === i ? Math.max(-50, Math.min(50, n)) : r)) })
@@ -53,7 +55,7 @@ export function EstimativaInvestimentos({ carteira, estimativa, onMudar }: { car
           </tbody>
         </table>
       </div>
-      <p className="detalhe">Os retornos são exemplos que podes mudar, não previsões: as ações não rendem o mesmo todos os anos e podem perder valor. O cálculo parte da carteira de hoje, sem os Certificados de Aforro. A coluna após imposto usa 28 % sobre o ganho total, como se vendesses tudo nesse ano, sem comissões nem dividendos. Só faz contas; não é uma recomendação de investimento.</p>
+      <p className="detalhe">Os retornos podem ser mudados e não são previsões: as ações não rendem o mesmo todos os anos e podem perder valor. O cálculo parte da carteira de hoje, sem os Certificados de Aforro. A coluna após imposto usa 28 % sobre o ganho total, como se vendesses tudo nesse ano, sem comissões nem dividendos. Só faz contas; não é uma recomendação de investimento.</p>
     </>
   )
 }

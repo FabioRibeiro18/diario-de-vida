@@ -45,6 +45,7 @@ export const cofreFinancas: Cofre = {
 
 export const lerPaginaProduto = (url: string) => invoke<string>('ler_pagina_produto', { url })
 export const lerCotacao = (simbolo: string) => invoke<string>('ler_cotacao', { simbolo })
+export const lerHistoricoAcao = (simbolo: string) => invoke<string>('ler_historico_acao', { simbolo })
 export const lerCambio = () => invoke<string>('ler_cambio')
 
 export const arranqueAtivo = () => invoke<boolean>('arranque_ativo')
