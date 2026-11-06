@@ -1,4 +1,5 @@
 mod cofre;
+mod google;
 mod ollama;
 mod paginas;
 
@@ -47,6 +48,12 @@ pub fn run() {
             ollama::ollama_modelos,
             ollama::ollama_chat,
             paginas::ler_pagina_produto,
+            google::google_estado,
+            google::google_ligar,
+            google::google_desligar,
+            google::google_eventos,
+            google::google_criar_evento,
+            google::google_apagar_evento,
             paginas::ler_cotacao,
             paginas::ler_historico_acao,
             paginas::ler_cambio

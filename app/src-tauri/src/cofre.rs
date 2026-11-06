@@ -74,6 +74,40 @@ mod dpapi {
     }
 }
 
+// Credenciais do Google: noutra pasta, para os comandos da janela não lhes conseguirem chegar.
+fn caminho_google(app: &AppHandle, uid: &str) -> Result<PathBuf, String> {
+    if !uid_valido(uid) {
+        return Err("Conta inválida.".into());
+    }
+    let pasta = app.path().app_data_dir().map_err(|e| e.to_string())?.join("google");
+    fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+    Ok(pasta.join(format!("{uid}.dat")))
+}
+
+pub fn ler_google(app: &AppHandle, uid: &str) -> Result<Option<String>, String> {
+    let ficheiro = caminho_google(app, uid)?;
+    if !ficheiro.exists() {
+        return Ok(None);
+    }
+    let dados = dpapi::decifrar(&fs::read(&ficheiro).map_err(|e| e.to_string())?)?;
+    String::from_utf8(dados).map(Some).map_err(|e| e.to_string())
+}
+
+pub fn guardar_google(app: &AppHandle, uid: &str, dados: &str) -> Result<(), String> {
+    let ficheiro = caminho_google(app, uid)?;
+    let temporario = ficheiro.with_extension("tmp");
+    fs::write(&temporario, dpapi::cifrar(dados.as_bytes())?).map_err(|e| e.to_string())?;
+    fs::rename(&temporario, &ficheiro).map_err(|e| e.to_string())
+}
+
+pub fn apagar_google(app: &AppHandle, uid: &str) -> Result<(), String> {
+    let ficheiro = caminho_google(app, uid)?;
+    if ficheiro.exists() {
+        fs::remove_file(&ficheiro).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub fn financas_ler(app: AppHandle, uid: String) -> Result<Option<String>, String> {
     let ficheiro = caminho(&app, &uid)?;

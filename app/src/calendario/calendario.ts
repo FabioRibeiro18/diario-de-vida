@@ -1,7 +1,7 @@
 import { somarDias } from '../dados/resumoDia'
 import { lerPlano } from '../passadeira/passadeira'
 
-export type Evento = { tipo: 'treino' | 'pesagem' | 'pessoal'; id?: string; data: string; inicio: string; dataFim: string; fim: string; titulo: string; detalhes: string }
+export type Evento = { tipo: 'treino' | 'pesagem' | 'pessoal' | 'google'; id?: string; data: string; inicio: string; dataFim: string; fim: string; titulo: string; detalhes: string }
 export type Preferencias = { treino?: { hora?: unknown }; pesoSemana?: { enabled?: unknown; dia?: unknown; hora?: unknown } } | null
 
 function hora(v: unknown, reserva: string): string {

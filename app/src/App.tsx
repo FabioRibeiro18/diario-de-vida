@@ -9,7 +9,7 @@ import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './com
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
-import { abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
+import { googleCalendar, abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
@@ -97,6 +97,7 @@ export default function App() {
     const c = (data?.config ?? {}) as { treadmillPlan?: { text?: unknown }; reminders?: ConfigCalendario['preferencias']; eventosCalendario?: unknown }
     return { plano: typeof c.treadmillPlan?.text === 'string' ? c.treadmillPlan.text : null, preferencias: c.reminders ?? null, pessoais: validarPessoais(c.eventosCalendario) }
   }, [uid])
+  const googleApi = useMemo(() => (uid ? googleCalendar(uid) : undefined), [uid])
   const contaApi = useMemo<ContaApi>(() => ({
     async lerConfig() {
       const { data, error } = await supabase.from('diario_perfil').select('config').eq('user_id', uid ?? '').maybeSingle()
@@ -275,6 +276,7 @@ export default function App() {
           <CalendarioPage
             hoje={hoje}
             carregar={configCalendario}
+            google={googleApi}
             abrirExterno={abrirExterno}
             guardarFicheiro={guardarFicheiro}
             guardarPessoais={async (eventos) => {

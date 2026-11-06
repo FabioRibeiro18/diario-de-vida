@@ -1,3 +1,4 @@
+import type { ApiGoogle } from '../calendario/googleCalendar'
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
@@ -46,6 +47,14 @@ export const cofreFinancas: Cofre = {
 export const lerPaginaProduto = (url: string) => invoke<string>('ler_pagina_produto', { url })
 export const lerCotacao = (simbolo: string) => invoke<string>('ler_cotacao', { simbolo })
 export const lerHistoricoAcao = (simbolo: string) => invoke<string>('ler_historico_acao', { simbolo })
+export const googleCalendar = (uid: string): ApiGoogle => ({
+  estado: () => invoke<boolean>('google_estado', { uid }),
+  ligar: (clientId, clientSecret) => invoke<void>('google_ligar', { uid, clientId, clientSecret }),
+  desligar: () => invoke<void>('google_desligar', { uid }),
+  eventos: (de, ate) => invoke<string>('google_eventos', { uid, de, ate }),
+  criar: (titulo, inicio, fim, detalhes) => invoke<string>('google_criar_evento', { uid, titulo, inicio, fim, detalhes }),
+  apagar: (id) => invoke<void>('google_apagar_evento', { uid, id }),
+})
 export const lerCambio = () => invoke<string>('ler_cambio')
 
 export const arranqueAtivo = () => invoke<boolean>('arranque_ativo')
