@@ -1,5 +1,6 @@
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
+import { CertificadosPage } from './CertificadosPage'
 import { CopiaFinancas } from './CopiaFinancas'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { PartilhaFinancas } from './PartilhaFinancas'
@@ -403,6 +404,17 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         {erro ? <p role="alert" className="erro">{erro}</p> : null}
         <VistaSimples estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} />
         {copia}
+      </div>
+    )
+  }
+
+  if (parte === 'certificados') {
+    return (
+      <div className="pagina">
+        <h2 className="titulo-pagina">Certificados de Aforro</h2>
+        {erro ? <p role="alert" className="erro">{erro}</p> : null}
+        {erroPartilha ? <p role="alert" className="erro">{erroPartilha}</p> : null}
+        <CertificadosPage estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
       </div>
     )
   }

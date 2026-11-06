@@ -8,6 +8,8 @@ import { CopiaFinancas } from './CopiaFinancas'
 import { cifrarCopia, decifrarCopia } from './cifraCopia'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, resumoPeriodo } from './estatisticas'
+import { CertificadosPage } from './CertificadosPage'
+import { avisosConta, dataParaAlvo, depoisDeImposto, estimarCarteira, limitarTaxaBase, normalizarCertificados, premioDoAno, projetar, proximoVencimento, valorEm, type Certificados } from './certificados'
 import { OrcamentoView } from './OrcamentoView'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, cifrarFinancas, criarSincro, decifrarFinancas, gerarChave, juntarFinancas, limparChave, type RemoteFinancas } from './sincroFinancas'
@@ -16,6 +18,7 @@ import { normalizarEstado, type EstadoFinancas, type Movimento } from './movimen
 import {
   ORCAMENTO_VAZIO,
   normalizarOrcamento,
+  aplicarCertificados,
   registarCarteira,
   ritmoDoObjetivo,
   estadoInvestimentos,
@@ -697,5 +700,161 @@ describe('alterar os valores dos objetivos', () => {
     const meses = [{ mes: '2026-11', entradas: 100000, despesas: 0, diferenca: 100000, poupanca: 80000, origem: 'extrato' as const }]
     const o = { ...obj('A', 1000000, 50), meses: { '2026-11': 12300 } }
     expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [o] }, meses)[0].guardado).toBe(12300)
+  })
+})
+
+describe('Certificados de Aforro', () => {
+  it('prémios de permanência da Série F', () => {
+    expect([1, 2, 5, 6, 9, 10, 11, 12, 13, 14, 15].map(premioDoAno)).toEqual([0, 0.25, 0.25, 0.5, 0.5, 1, 1, 1.5, 1.5, 1.75, 1.75])
+    expect([limitarTaxaBase(3), limitarTaxaBase(-1), limitarTaxaBase(2.2)]).toEqual([2.5, 0, 2.2])
+  })
+
+  it('só conta trimestres completos e desconta 28 % de IRS', () => {
+    const s = { data: '2026-01-15', valor: 100000 }
+    expect(valorEm(s, '2026-01-14', 2.5)).toBe(0)
+    expect(valorEm(s, '2026-04-14', 2.5)).toBe(100000)
+    // 1000 € × 2,5 % / 4 = 6,25 € brutos; 4,50 € líquidos
+    expect(valorEm(s, '2026-04-15', 2.5)).toBe(100450)
+    expect(valorEm(s, '2026-07-15', 2.5)).toBe(100902)
+  })
+
+  it('os juros capitalizam e os prémios entram do 2.º ano em diante', () => {
+    const s = { data: '2026-01-01', valor: 1000000 }
+    const umAno = valorEm(s, '2027-01-01', 2.5)
+    const quintoTrimestre = valorEm(s, '2027-04-01', 2.5) - umAno
+    expect(quintoTrimestre).toBe(Math.round((umAno * 0.0275 / 4) * 0.72))
+  })
+
+  it('para ao fim de 15 anos', () => {
+    const s = { data: '2026-01-01', valor: 100000 }
+    expect(valorEm(s, '2041-01-01', 2.5)).toBe(valorEm(s, '2050-01-01', 2.5))
+    expect(proximoVencimento(s, '2041-01-01')).toBeNull()
+    expect(proximoVencimento(s, '2026-02-01')).toEqual({ data: '2026-04-01', ano: 1 })
+    expect(proximoVencimento(s, '2027-01-01')).toEqual({ data: '2027-04-01', ano: 2 })
+  })
+
+  it('dia que não existe no mês vence no dia 1 do mês seguinte', () => {
+    expect(proximoVencimento({ data: '2026-11-30' }, '2026-12-01')?.data).toBe('2027-03-01')
+    expect(proximoVencimento({ data: '2026-05-31' }, '2026-06-01')?.data).toBe('2026-08-31')
+  })
+
+  it('o juro de um dia que não existe chega no dia 1 do mês seguinte', () => {
+    const s = { data: '2026-11-30', valor: 100000 }
+    expect(valorEm(s, '2027-02-28', 2.5)).toBe(100000)
+    expect(valorEm(s, '2027-03-01', 2.5)).toBe(100450)
+    expect(valorEm(s, '2027-05-29', 2.5)).toBe(100450)
+    expect(valorEm(s, '2027-05-30', 2.5)).toBe(100902)
+  })
+
+  it('os vencimentos contados batem com as datas, em qualquer dia', () => {
+    for (const data of ['2024-01-31', '2024-02-29', '2025-08-31', '2026-03-15', '2026-12-30']) {
+      let d = data
+      let vistos = 0
+      for (let i = 0; i < 12; i += 1) {
+        const p = proximoVencimento({ data }, d)!
+        expect(valorEm({ data, valor: 1000000 }, p.data, 2.5)).toBeGreaterThan(valorEm({ data, valor: 1000000 }, d, 2.5))
+        d = p.data
+        vistos += 1
+      }
+      expect(vistos).toBe(12)
+    }
+  })
+
+  it('a estimativa soma reforços, cada um com o seu prazo', () => {
+    const l = projetar({ subscricoes: [{ id: 'a', data: '2026-01-01', valor: 100000 }], reforcoMensal: 10000, anos: 2, taxaBase: 2.5 }, '2026-11-06')
+    expect(l.map((x) => x.ano)).toEqual([0, 1, 2])
+    expect(l[0].capital).toBe(100000)
+    expect(l[1].capital).toBe(100000 + 12 * 10000)
+    expect(l[2].capital).toBe(100000 + 24 * 10000)
+    expect(l[2].juros).toBeGreaterThan(l[1].juros)
+    expect(l[2].juros).toBeLessThan(l[2].capital * 0.05)
+  })
+
+  it('diz quando chega ao alvo, ou que não chega', () => {
+    expect(dataParaAlvo(100000, 0, 50000, 2.5, '2026-11-06')).toBe('2026-11-06')
+    const d = dataParaAlvo(0, 10000, 120000, 2.5, '2026-11-06')!
+    expect(d >= '2027-10-01' && d <= '2027-12-01').toBe(true)
+    expect(dataParaAlvo(0, 0, 50000, 2.5, '2026-11-06')).toBeNull()
+  })
+
+  it('avisa dos limites e valida o que lê', () => {
+    expect(avisosConta([{ id: 'a', data: '2026-01-01', valor: 5000 }], '2026-11-06').join()).toMatch(/100 unidades/)
+    expect(avisosConta([{ id: 'a', data: '2026-01-01', valor: 500 }, { id: 'b', data: '2026-01-01', valor: 20000 }], '2026-11-06').join()).toMatch(/10 unidades/)
+    expect(avisosConta([{ id: 'a', data: '2026-01-01', valor: 20000 }], '2026-11-06')).toEqual([])
+    expect(normalizarCertificados({ taxaBase: 9, anos: 999, subscricoes: [{ id: 'a', data: 'x', valor: 1 }, { id: 'b', data: '2026-01-01', valor: 100 }] })).toEqual({ taxaBase: 2.5, anos: 40, reforcoMensal: 0, subscricoes: [{ id: 'b', data: '2026-01-01', valor: 100 }] })
+    expect(normalizarOrcamento({ certificados: { subscricoes: [] } })?.certificados?.taxaBase).toBe(2.5)
+  })
+
+  it('o valor nos Investimentos segue as subscrições; sem elas não mexe', () => {
+    const ca = { id: 'c', nome: 'Certificados', ticker: '', pctObjetivo: 0, qtd: 1, preco: 5000, precoData: '', foraDaCarteira: true }
+    const outra = { id: 'x', nome: 'X', ticker: 'X', pctObjetivo: 100, qtd: 1, preco: 900, precoData: '' }
+    const base = { ...ORCAMENTO_VAZIO, investimentos: [ca, outra] }
+    expect(aplicarCertificados(base, '2026-11-06')).toBe(base)
+    const certificados: Certificados = { taxaBase: 2.5, reforcoMensal: 0, anos: 5, subscricoes: [{ id: 's', data: '2026-10-01', valor: 20000 }] }
+    const r = aplicarCertificados({ ...base, certificados }, '2026-11-06')
+    expect(r.investimentos[0]).toMatchObject({ qtd: 1, preco: 20000 })
+    expect(r.investimentos[1].preco).toBe(900)
+  })
+
+  it('no ecrã: acrescenta uma subscrição e faz a estimativa', async () => {
+    function Com() {
+      const [orc, setOrc] = useState<Orcamento>({ ...ORCAMENTO_VAZIO, objetivos: [obj('Férias', 200000, 100)] })
+      return <CertificadosPage estado={{ movimentos: [], regras: {}, extra: [] }} orc={orc} hoje="2026-11-06" onMudar={setOrc} />
+    }
+    render(<Com />)
+    const user = userEvent.setup()
+    expect(screen.getByText(/Acrescenta uma subscrição ou um reforço/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Valor (€)'), 'abc')
+    await user.click(screen.getByRole('button', { name: 'Acrescentar subscrição' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/valor subscrito/)
+    await user.clear(screen.getByLabelText('Valor (€)'))
+    await user.type(screen.getByLabelText('Valor (€)'), '500')
+    await user.click(screen.getByRole('button', { name: 'Acrescentar subscrição' }))
+    expect(screen.getByRole('button', { name: 'Apagar subscrição de 06/11/2026' })).toBeInTheDocument()
+    const reforco = screen.getByLabelText('Reforço por mês (€)')
+    await user.clear(reforco)
+    await user.type(reforco, '100{Enter}')
+    expect(screen.getByRole('status')).toHaveTextContent(/Daqui a 10 anos/)
+    expect(screen.getByRole('img', { name: /Valor estimado ao fim de 10 anos/ })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Férias/ })).toHaveTextContent(/100,00/)
+  })
+})
+
+describe('estimativa dos investimentos', () => {
+  it('compõe por mês e soma reforços', () => {
+    const l = estimarCarteira(100000, { reforcoMensal: 0, anos: 1, retornos: [0, 10, 20] })
+    expect(l[1].valores).toEqual([100000, 110000, 120000])
+    const r = estimarCarteira(0, { reforcoMensal: 10000, anos: 2, retornos: [0, 0, 0] })
+    expect(r[2]).toEqual({ ano: 2, investido: 240000, valores: [240000, 240000, 240000] })
+  })
+  it('o imposto só incide sobre o ganho', () => {
+    expect(depoisDeImposto(150000, 100000)).toBe(136000)
+    expect(depoisDeImposto(90000, 100000)).toBe(90000)
+  })
+  it('as secções podem fechar-se e lembram-se', async () => {
+    const orc = { ...ORCAMENTO_VAZIO, investimentos: [{ id: 'i', nome: 'X', ticker: '', pctObjetivo: 100, qtd: 1, preco: 1000, precoData: '' }] }
+    const { container, unmount } = render(<OrcamentoView parte="investimentos" estado={ESTADO} orc={orc} hoje="2026-11-06" onMudar={vi.fn()} />)
+    const seccao = () => [...container.querySelectorAll('details')].find((d) => d.textContent?.startsWith('Posições'))!
+    expect(screen.getByRole('heading', { name: 'Estimativa para o futuro' })).toBeInTheDocument()
+    expect(seccao().open).toBe(true)
+    seccao().open = false
+    seccao().dispatchEvent(new Event('toggle'))
+    await waitFor(() => expect(window.localStorage.getItem('dv2:seccao:inv-posicoes')).toBe('0'))
+    unmount()
+    const novo = render(<OrcamentoView parte="investimentos" estado={ESTADO} orc={orc} hoje="2026-11-06" onMudar={vi.fn()} />)
+    expect([...novo.container.querySelectorAll('details')].find((d) => d.textContent?.startsWith('Posições'))!.open).toBe(false)
+    window.localStorage.removeItem('dv2:seccao:inv-posicoes')
+  })
+  it('o nome de um objetivo muda', async () => {
+    function Com() {
+      const [o, setO] = useState<Orcamento>({ ...ORCAMENTO_VAZIO, objetivos: [obj('Férias', 100000, 100)] })
+      return <OrcamentoView parte="objetivos" estado={{ movimentos: [], regras: {}, extra: [] }} orc={o} hoje="2026-11-06" onMudar={setO} />
+    }
+    render(<Com />)
+    const user = userEvent.setup()
+    const c = screen.getByRole('textbox', { name: 'Nome do objetivo Férias' })
+    await user.clear(c)
+    await user.type(c, 'Viagem{Enter}')
+    expect(screen.getByRole('heading', { name: 'Viagem' })).toBeInTheDocument()
   })
 })

@@ -1,8 +1,9 @@
-export type ParteFinancas = 'geral' | 'objetivos' | 'investimentos' | 'estatisticas'
+export type ParteFinancas = 'geral' | 'objetivos' | 'investimentos' | 'estatisticas' | 'certificados'
 
 const OPCOES: { id: Exclude<ParteFinancas, 'geral'>; nome: string }[] = [
   { id: 'objetivos', nome: 'Objetivos' },
   { id: 'investimentos', nome: 'Investimentos' },
+  { id: 'certificados', nome: 'Certificados de Aforro' },
   { id: 'estatisticas', nome: 'Gráficos e estatísticas' },
 ]
 

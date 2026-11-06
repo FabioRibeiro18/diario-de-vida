@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate'
+import { normalizarCertificados, normalizarEstimativa, valorTotal, type Certificados, type Estimativa } from './certificados'
 import { mesesComDados, resumirMes, type EstadoFinancas } from './movimentos'
 
 // A lógica do ficheiro Budget: o que sobra do mês vai, em parte, para a poupança,
@@ -22,6 +23,8 @@ export type Orcamento = {
   objetivos: Objetivo[]
   investimentos: Investimento[]
   historicoCarteira?: PontoCarteira[]
+  certificados?: Certificados
+  estimativa?: Estimativa
   cobrancas: Cobranca[]
   desejos: Desejo[]
 }
@@ -47,6 +50,8 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
   return {
     pctPoupanca: o.pctPoupanca === undefined ? 80 : numero(o.pctPoupanca),
     historico: lista(o.historico, (x) => ({ mes: texto(x.mes), entradas: numero(x.entradas), despesas: numero(x.despesas), poupanca: numero(x.poupanca) })),
+    ...(normalizarCertificados(o.certificados) ? { certificados: normalizarCertificados(o.certificados) } : {}),
+    ...(normalizarEstimativa(o.estimativa) ? { estimativa: normalizarEstimativa(o.estimativa) } : {}),
     ...(Array.isArray(o.historicoCarteira) ? { historicoCarteira: lista(o.historicoCarteira, (x) => ({ data: texto(x.data), total: numero(x.total), carteira: numero(x.carteira) })) } : {}),
     objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),
     investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(numero(x.precoMedio) > 0 ? { precoMedio: numero(x.precoMedio) } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
@@ -120,8 +125,17 @@ export function ritmoDoObjetivo(o: EstadoObjetivo, hoje: string): { porMes: numb
   return { porMes, meses, atrasado: o.porMes < porMes }
 }
 
+// Com subscrições, o valor dos certificados nos Investimentos passa a ser o calculado. Sem elas, fica o que lá está.
+export function aplicarCertificados(orc: Orcamento, hoje: string): Orcamento {
+  const subs = orc.certificados?.subscricoes
+  if (!subs?.length) return orc
+  const valor = valorTotal(subs, hoje, orc.certificados!.taxaBase)
+  return { ...orc, investimentos: orc.investimentos.map((i) => (i.foraDaCarteira ? { ...i, qtd: 1, preco: valor, precoData: hoje } : i)) }
+}
+
 // Um ponto por dia: guarda o valor da carteira depois de ler as cotações
-export function registarCarteira(orc: Orcamento, hoje: string): Orcamento {
+export function registarCarteira(orc0: Orcamento, hoje: string): Orcamento {
+  const orc = aplicarCertificados(orc0, hoje)
   const { total, carteira } = estadoInvestimentos(orc)
   const anteriores = (orc.historicoCarteira ?? []).filter((p) => p.data !== hoje)
   return { ...orc, historicoCarteira: [...anteriores, { data: hoje, total, carteira }].sort((a, b) => a.data.localeCompare(b.data)).slice(-1500) }

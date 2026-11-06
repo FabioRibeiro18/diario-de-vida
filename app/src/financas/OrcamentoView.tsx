@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { abrirExterno, lerCambio, lerCotacao } from '../lib/sistema'
 import { buscarCotacoes, precisamCotacao } from './cotacoes'
+import { EstimativaInvestimentos } from './EstimativaInvestimentos'
+import { Seccao } from './Seccao'
 import {
   estadoInvestimentos,
   registarCarteira,
@@ -109,6 +111,24 @@ export function EvolucaoCarteira({ pontos }: { pontos: PontoCarteira[] }) {
       </svg>
       <div className="evolucao-limites"><small>Mínimo {euros(min)}</small><small>Máximo {euros(max)}</small></div>
     </figure>
+  )
+}
+
+function CampoTexto({ rotulo, valor, onMudar }: { rotulo: string; valor: string; onMudar: (s: string) => void }) {
+  const [texto, setTexto] = useState<string | null>(null)
+  return (
+    <input
+      autoComplete="off"
+      aria-label={rotulo}
+      value={texto ?? valor}
+      onChange={(e) => setTexto(e.target.value)}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }}
+      onBlur={() => {
+        const limpo = (texto ?? '').replace(/\s+/g, ' ').trim().slice(0, 60)
+        if (texto !== null && limpo && limpo !== valor) onMudar(limpo)
+        setTexto(null)
+      }}
+    />
   )
 }
 
@@ -393,6 +413,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
               </dl>
               {editarObjetivos ? (
                 <div className="campos-orcamento">
+                  <label>Nome<CampoTexto rotulo={`Nome do objetivo ${o.nome}`} valor={o.nome} onMudar={(nome) => mudarObjetivo(o.id, { nome })} /></label>
                   <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
                   <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
@@ -459,7 +480,8 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
           </div>
         </div>
         {cotacoes ? <p className="detalhe" role="status">{cotacoes}</p> : null}
-        {orc.investimentos.length ? <EvolucaoCarteira pontos={orc.historicoCarteira ?? []} /> : null}
+        {orc.investimentos.length ? <Seccao id="inv-evolucao" titulo="Evolução da carteira"><EvolucaoCarteira pontos={orc.historicoCarteira ?? []} /></Seccao> : null}
+        {parte === 'investimentos' ? <Seccao id="inv-estimativa" titulo="Estimativa para o futuro"><EstimativaInvestimentos carteira={inv.carteira} estimativa={orc.estimativa} onMudar={(estimativa) => onMudar({ ...orc, estimativa })} /></Seccao> : null}
         {parte === 'investimentos' && !orc.investimentos.length ? <p className="vazio">Ainda não há investimentos. Adiciona um aqui, ou importa o Budget em Finanças, no separador Orçamento.</p> : null}
         <dl className="resumo-bloco">
           <div><dt>Valor total</dt><dd>{euros(inv.total)}</dd></div>
@@ -504,7 +526,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
 
         {inv.linhas.length ? (
           <>
-            <h4>Repartição atual e objetivo</h4>
+            <Seccao id="inv-reparticao" titulo="Repartição atual e objetivo">
             <div className="legenda" aria-hidden="true"><span><i className="cor-entradas" /> Atual</span><span><i className="marca-objetivo" /> Objetivo</span></div>
             <ul className="comparacao-inv">
               {porOrdem.map((i) => (
@@ -518,7 +540,9 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                 </li>
               ))}
             </ul>
+            </Seccao>
 
+            <Seccao id="inv-posicoes" titulo="Posições">
             <div className="tabela-rolar">
               <table className="tabela-orcamento">
                 <thead><tr><th scope="col">Investimento</th><th scope="col">Quantidade</th><th scope="col">Preço</th><th scope="col">Preço médio</th><th scope="col">Valor</th><th scope="col">Ganho ou perda</th><th scope="col">% atual</th><th scope="col">% objetivo</th><th scope="col">Até ao objetivo</th></tr></thead>
@@ -552,12 +576,12 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
               </table>
             </div>
             <p className="detalhe">Com símbolo, o preço vem do Google Finance uma vez por dia, com atraso possível, e os dólares passam a euros ao câmbio do BCE, que sai uma vez por dia e pode diferir do da tua corretora. Sem símbolo, fica o preço que escreveres. Passa o rato sobre o preço para ver a origem. O ganho ou perda compara o preço de hoje com o preço médio que indicaste, sem contar dividendos nem comissões.</p>
+            </Seccao>
           </>
         ) : null}
 
         {compras.length ? (
-          <>
-            <h4>Compras por mês</h4>
+          <Seccao id="inv-compras" titulo="Compras por mês">
             <div className="barras-area barras-simples" role="img" aria-label="Valor das compras por mês. Os valores estão na tabela abaixo.">
               {compras.map((c) => (
                 <div className="barras-grupo" key={c.mes} title={`${nomeMes(c.mes)}: ${euros(c.valor)}`}>
@@ -591,12 +615,12 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
               </table>
             </div>
             <p className="detalhe">O valor por mês usa o preço guardado para esse investimento, como na folha, e não o preço pago na altura.</p>
-          </>
+          </Seccao>
         ) : null}
 
         {inv.linhas.length ? (
+          <Seccao id="inv-repartir" titulo="Repartir um valor">
           <div className="repartir">
-            <h4>Repartir um valor</h4>
             <label className="orcamento-pct">Valor a repartir (€)
               <input inputMode="decimal" autoComplete="off" aria-label="Valor a repartir" value={aInvestir} onChange={(e) => setAInvestir(e.target.value)} />
             </label>
@@ -607,6 +631,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
             ) : null}
             <small className="detalhe">Só faz contas com as percentagens que definiste. Não é uma recomendação de investimento.</small>
           </div>
+          </Seccao>
         ) : null}
 
       </section> : null}
