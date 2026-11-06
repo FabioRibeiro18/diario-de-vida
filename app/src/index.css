@@ -420,3 +420,4 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .tabela-movimentos select { max-width: 200px; padding: 4px 6px; font-size: 13px; }
 .tabela-movimentos th[scope="row"] { min-width: 240px; max-width: 420px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tabela-movimentos td:first-child, .tabela-movimentos td:nth-child(3) { white-space: nowrap; }
+.rotulo-pausa { align-self: center; margin-right: 6px; font-size: 13px; color: var(--suave); }

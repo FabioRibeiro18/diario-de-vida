@@ -273,6 +273,7 @@ export default function App() {
           <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage
+            uid={session.user.id}
             store={store}
             hoje={hoje}
             carregarPlano={plano}

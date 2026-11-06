@@ -14,6 +14,8 @@ import {
   estadoDaSessao,
   estatisticas,
   gerarPlano,
+  guardarDiasPausa,
+  lerDiasPausa,
   lerPlano,
   lerTreino,
   ritmo,
@@ -26,6 +28,7 @@ import {
 } from './passadeira'
 
 type Props = {
+  uid?: string
   store: DayStore
   hoje: string
   carregarPlano: () => Promise<string | null>
@@ -145,7 +148,11 @@ function FormTreino({ data, inicial, peso, onGuardar, onApagar, onMover }: {
   )
 }
 
-export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir }: Props) {
+// Pela ordem da semana portuguesa; o número é o de Date.getDay()
+const DIAS_SEMANA = [{ n: 1, nome: 'Seg' }, { n: 2, nome: 'Ter' }, { n: 3, nome: 'Qua' }, { n: 4, nome: 'Qui' }, { n: 5, nome: 'Sex' }, { n: 6, nome: 'Sáb' }, { n: 0, nome: 'Dom' }]
+
+export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir, uid = 'local' }: Props) {
+  const [diasPausa, setDiasPausa] = useState(() => lerDiasPausa(window.localStorage, uid))
   useSyncExternalStore(store.subscribe, store.version)
   const [data, setData] = useState(hoje)
   // A app pode ficar aberta junto ao relógio de um dia para o outro: quem estava em «hoje» acompanha a data.
@@ -289,7 +296,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
             <div className="momento-topo">
               <h3>Plano</h3>
               {historico && !proposta ? (
-                <button type="button" className="secundario" onClick={() => { setErroPlano(''); setProposta(gerarPlano(historico, dias, hoje)) }}>Gerar plano com o histórico</button>
+                <button type="button" className="secundario" onClick={() => { setErroPlano(''); setProposta(gerarPlano(historico, dias, hoje, diasPausa)) }}>Gerar plano com o histórico</button>
               ) : null}
             </div>
             {historico ? (
@@ -298,6 +305,30 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
                 {' '}Últimas sessões: {formatarNumero(Math.round(historico.minutosRecentes))} min, {formatarNumero(historico.kmRecentes)} km, {formatarNumero(historico.velocidadeRecente)} km/h.
               </p>
             ) : <p className="detalhe">Regista um treino com tempo e distância para poder gerar um plano.</p>}
+            {historico ? (
+              <>
+                <div className="navegacao" role="group" aria-label="Dias de pausa">
+                  <span className="rotulo-pausa">Dias de pausa</span>
+                  {DIAS_SEMANA.map((d) => (
+                    <button
+                      type="button"
+                      key={d.n}
+                      className="separador"
+                      aria-pressed={diasPausa.includes(d.n)}
+                      disabled={!diasPausa.includes(d.n) && diasPausa.length >= 6}
+                      onClick={() => {
+                        const novos = diasPausa.includes(d.n) ? diasPausa.filter((x) => x !== d.n) : [...diasPausa, d.n]
+                        setDiasPausa(novos)
+                        guardarDiasPausa(window.localStorage, uid, novos)
+                        // uma proposta aberta acompanha a escolha
+                        if (proposta) setProposta(gerarPlano(historico, dias, hoje, novos))
+                      }}
+                    >{d.nome}</button>
+                  ))}
+                </div>
+                <p className="detalhe">{diasPausa.length ? `Treinos nos outros ${7 - diasPausa.length} ${7 - diasPausa.length === 1 ? 'dia' : 'dias'}.` : 'Sem dias escolhidos, o plano segue o ritmo do teu histórico.'} Vale para o próximo plano que gerares; o plano guardado só muda quando aceitares o novo.</p>
+              </>
+            ) : null}
             {proposta ? (
               <div className="proposta-plano">
                 <h4>Proposta para os próximos 7 dias</h4>

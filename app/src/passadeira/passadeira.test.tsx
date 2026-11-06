@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createDayStore, type DayData, type RemoteDay } from '../dados/dayStore'
 import { PassadeiraPage } from './PassadeiraPage'
-import { analisarHistorico, bateuRecorde, gerarPlano, calorias, concluirSessao, estadoDaSessao, estatisticas, lerPlano, ritmo, treinoParaPatch, ultimoPeso, validarTreino, velocidade } from './passadeira'
+import { guardarDiasPausa, lerDiasPausa, analisarHistorico, bateuRecorde, gerarPlano, calorias, concluirSessao, estadoDaSessao, estatisticas, lerPlano, ritmo, treinoParaPatch, ultimoPeso, validarTreino, velocidade } from './passadeira'
 
 const HOJE = '2026-11-05'
 const dia = (data: string, treadmillTime: string, treadmillDistance: string) => ({ data, dados: { treadmillTime, treadmillDistance } })
@@ -164,6 +164,29 @@ describe('plano a partir do histórico', () => {
     expect(treinos.length).toBeGreaterThanOrEqual(3)
     expect(treinos[1].minutos).toBe((treinos[0].minutos as number) + 1)
     for (const s of treinos) expect(velocidade(s.minutos as number, s.distancia as number)).toBeCloseTo(h.velocidadeRecente, 1)
+  })
+
+  it('respeita os dias de pausa escolhidos e treina nos outros', () => {
+    const h = analisarHistorico(dias, '2026-11-06')
+    if (!h) throw new Error('sem histórico')
+    // 2026-11-06 é sexta; pausa à quarta (3) e ao domingo (0)
+    const lidas = lerPlano(gerarPlano(h, dias, '2026-11-06', [3, 0]), '2026-11-06')
+    expect(lidas.filter((s) => s.descanso).map((s) => s.data)).toEqual(['2026-11-08', '2026-11-11'])
+    const treinos = lidas.filter((s) => !s.descanso)
+    expect(treinos).toHaveLength(5)
+    expect(treinos[4].minutos).toBe((treinos[0].minutos as number) + 4)
+  })
+
+  it('guarda os dias de pausa e recusa lixo', () => {
+    const d = new Map<string, string>()
+    const s = { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => void d.set(k, v) }
+    expect(lerDiasPausa(s, 'u')).toEqual([])
+    guardarDiasPausa(s, 'u', [3, 0])
+    expect(lerDiasPausa(s, 'u')).toEqual([3, 0])
+    d.set('dv2:u:dias-pausa', '[9,"x",2]')
+    expect(lerDiasPausa(s, 'u')).toEqual([2])
+    d.set('dv2:u:dias-pausa', 'lixo')
+    expect(lerDiasPausa(s, 'u')).toEqual([])
   })
 
   it('começa amanhã se hoje já houve treino', () => {

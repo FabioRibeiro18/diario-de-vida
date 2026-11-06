@@ -256,8 +256,31 @@ export function analisarHistorico(dias: DiaDatado[], hoje: string): Historico | 
 
 const PADROES: Record<number, number[]> = { 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] }
 
+// Dias da semana: 0 = domingo, 6 = sábado
+const diaDaSemana = (data: string) => {
+  const [a, m, d] = data.split('-').map(Number)
+  return new Date(a, m - 1, d).getDay()
+}
+
+type Armazem = { getItem(k: string): string | null; setItem(k: string, v: string): void }
+const chavePausas = (uid: string) => `dv2:${uid}:dias-pausa`
+
+export function lerDiasPausa(s: Armazem, uid: string): number[] {
+  try {
+    const v = JSON.parse(s.getItem(chavePausas(uid)) ?? '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x >= 0 && x <= 6) : []
+  } catch {
+    return []
+  }
+}
+
+export function guardarDiasPausa(s: Armazem, uid: string, dias: number[]): void {
+  try { s.setItem(chavePausas(uid), JSON.stringify(dias)) } catch { /* fica só nesta sessão */ }
+}
+
 // Sete dias: mantém a velocidade real das últimas sessões e acrescenta 1 minuto por sessão.
-export function gerarPlano(h: Historico, dias: DiaDatado[], hoje: string): string {
+// Com dias de pausa escolhidos, treina em todos os outros; sem escolha, segue o ritmo do histórico.
+export function gerarPlano(h: Historico, dias: DiaDatado[], hoje: string, diasPausa: number[] = []): string {
   const deHoje = dias.find((d) => d.data === hoje)?.dados
   const inicio = treinou(deHoje) ? somarDias(hoje, 1) : hoje
   const padrao = PADROES[Math.min(6, Math.max(3, h.porSemana))]
@@ -266,7 +289,8 @@ export function gerarPlano(h: Historico, dias: DiaDatado[], hoje: string): strin
   const linhas: string[] = []
   for (let i = 0; i < 7; i += 1) {
     const data = somarDias(inicio, i)
-    if (!padrao.includes(i)) {
+    const pausa = diasPausa.length ? diasPausa.includes(diaDaSemana(data)) : !padrao.includes(i)
+    if (pausa) {
       linhas.push(`${data}: Descanso`)
       continue
     }
