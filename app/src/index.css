@@ -415,3 +415,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .mes-dia small { font-size: 11px; color: var(--suave); }
 .botao-categoria { padding: 0; font: inherit; font-weight: 500; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--borda); }
 .botao-categoria:hover, .botao-categoria[aria-pressed="true"] { color: var(--acento); text-decoration-color: currentColor; }
+.filtros-movimentos { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.filtros-movimentos select, .filtros-movimentos input { width: 100%; min-width: 0; padding: 8px 10px; font-size: 14px; }
+.tabela-movimentos select { max-width: 200px; padding: 4px 6px; font-size: 13px; }
+.tabela-movimentos th[scope="row"] { min-width: 240px; max-width: 420px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.tabela-movimentos td:first-child, .tabela-movimentos td:nth-child(3) { white-space: nowrap; }

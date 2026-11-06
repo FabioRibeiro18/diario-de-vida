@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import { TodosMovimentos } from './TodosMovimentos'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -11,7 +13,12 @@ import {
   categoriasDe,
   chaveComerciante,
   chavePrincipal,
+  SEM_CATEGORIA,
   classificar,
+  classificarSoEste,
+  filtrarMovimentos,
+  quantosIguais,
+  type FiltroMovimentos,
   exportarAssociacoes,
   importarAssociacoes,
   importarExtrato,
@@ -411,5 +418,80 @@ describe('FinancasPage', () => {
     await user.upload(await inputPdf(), ficheiro)
     await screen.findByText(/Saldos verificados/)
     expect(document.querySelector('.movimento img')).toBeNull()
+  })
+})
+
+describe('todos os movimentos', () => {
+  const m = (id: string, data: string, centimos: number, categoria: string | null, comerciante = id, origem: 'regra' | 'ia' | 'manual' | null = categoria ? 'regra' : null): Movimento => ({ id, data, descricao: `${comerciante} desc`, comerciante, centimos, categoria, origem })
+  const base = {
+    regras: { 'loja a': 'Compras' },
+    extra: [],
+    movimentos: [
+      m('1', '2026-09-01', -1000, 'Compras', 'LOJA A'),
+      m('2', '2026-10-01', -2000, 'Compras', 'LOJA A'),
+      m('3', '2026-10-02', -3000, 'Lazer', 'CINEMA', 'manual'),
+      m('4', '2026-10-03', -4000, 'Transferência interna', 'SEPA INST X'),
+      m('5', '2026-10-04', -500, null, 'SEM NOME'),
+      m('6', '2026-10-05', 90000, 'Rendimento', 'EMPRESA'),
+      m('7', '2025-12-01', -700, 'Compras', 'LOJA A', 'manual'),
+    ],
+  } as EstadoFinancas
+  const f = (p: Partial<FiltroMovimentos>): FiltroMovimentos => ({ tipo: 'despesa', categoria: '', periodo: '', texto: '', ...p })
+
+  it('filtra por tipo, categoria, período e texto, os mais recentes primeiro', () => {
+    expect(filtrarMovimentos(base, f({})).map((x) => x.id)).toEqual(['5', '4', '3', '2', '1', '7'])
+    expect(filtrarMovimentos(base, f({ tipo: 'entrada' })).map((x) => x.id)).toEqual(['6'])
+    expect(filtrarMovimentos(base, f({ tipo: '' }))).toHaveLength(7)
+    expect(filtrarMovimentos(base, f({ categoria: 'Compras' })).map((x) => x.id)).toEqual(['2', '1', '7'])
+    expect(filtrarMovimentos(base, f({ categoria: 'Transferência interna' })).map((x) => x.id)).toEqual(['4'])
+    expect(filtrarMovimentos(base, f({ categoria: SEM_CATEGORIA })).map((x) => x.id)).toEqual(['5'])
+    expect(filtrarMovimentos(base, f({ periodo: '2026-10' }))).toHaveLength(4)
+    expect(filtrarMovimentos(base, f({ periodo: '2025' })).map((x) => x.id)).toEqual(['7'])
+    expect(filtrarMovimentos(base, f({ texto: 'cinéma' })).map((x) => x.id)).toEqual(['3'])
+  })
+
+  it('mudar um movimento não mexe nos outros nem nas associações', () => {
+    const r = classificarSoEste(base, '1', 'Lazer')
+    expect(r.movimentos.find((x) => x.id === '1')).toMatchObject({ categoria: 'Lazer', origem: 'manual' })
+    expect(r.movimentos.find((x) => x.id === '2')?.categoria).toBe('Compras')
+    expect(r.regras).toBe(base.regras)
+  })
+
+  it('conta os iguais sem incluir os escolhidos à mão', () => {
+    expect(quantosIguais(base, '1')).toBe(1)
+    expect(quantosIguais(base, '3')).toBe(0)
+    expect(quantosIguais(base, 'nada')).toBe(0)
+  })
+
+  function montar() {
+    let atual = base
+    function Com() {
+      const [e, setE] = useState(base)
+      return <TodosMovimentos estado={e} onMudar={(n) => { atual = n; setE(n) }} />
+    }
+    render(<Com />)
+    return { user: userEvent.setup(), estado: () => atual }
+  }
+
+  it('no ecrã: filtra por categoria, com contagem e total', async () => {
+    const { user } = montar()
+    expect(screen.getByRole('status')).toHaveTextContent('6 movimentos')
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'Compras')
+    expect(screen.getByRole('status')).toHaveTextContent(/3 movimentos · 37,00/)
+    expect(screen.queryByText('CINEMA desc')).toBeNull()
+    expect(screen.getAllByText('LOJA A desc')).toHaveLength(3)
+  })
+
+  it('no ecrã: corrige, aplica aos iguais e anula', async () => {
+    const { user, estado } = montar()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Categoria de LOJA A em 2026-10-01' }), 'Lazer')
+    expect(estado().movimentos.find((x) => x.id === '2')).toMatchObject({ categoria: 'Lazer', origem: 'manual' })
+    expect(estado().movimentos.find((x) => x.id === '1')?.categoria).toBe('Compras')
+    await user.click(screen.getByRole('button', { name: 'Aplicar a mais 1 igual' }))
+    expect(estado().movimentos.find((x) => x.id === '1')?.categoria).toBe('Lazer')
+    expect(estado().movimentos.find((x) => x.id === '7')?.categoria).toBe('Compras')
+    expect(estado().regras.loja).toBe('Lazer')
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    expect(estado()).toBe(base)
   })
 })

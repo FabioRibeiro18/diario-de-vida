@@ -114,6 +114,33 @@ export function importarExtrato(estado: EstadoFinancas, extrato: ExtratoLido): {
   }
 }
 
+export type FiltroMovimentos = { tipo: Tipo | ''; categoria: string; periodo: string; texto: string }
+
+// Inclui as categorias neutras: é aqui que se confirma o que ficou de fora das contas
+export function filtrarMovimentos(estado: EstadoFinancas, f: FiltroMovimentos): Movimento[] {
+  const texto = normalizar(f.texto.trim())
+  return estado.movimentos
+    .filter((m) => (!f.tipo || tipoDe(m.centimos) === f.tipo)
+      && (!f.categoria || (m.categoria ?? SEM_CATEGORIA) === f.categoria)
+      && (!f.periodo || m.data.startsWith(f.periodo))
+      && (!texto || normalizar(m.descricao).includes(texto) || normalizar(m.comerciante).includes(texto)))
+    .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id))
+}
+
+// Muda só este movimento, sem criar associação nem mexer noutros
+export function classificarSoEste(estado: EstadoFinancas, id: string, categoria: string): EstadoFinancas {
+  return { ...estado, movimentos: estado.movimentos.map((m) => (m.id === id ? { ...m, categoria, origem: 'manual' as const } : m)) }
+}
+
+// Quantos mudariam se a escolha valesse para os iguais (os escolhidos à mão ficam como estão)
+export function quantosIguais(estado: EstadoFinancas, id: string): number {
+  const alvo = estado.movimentos.find((m) => m.id === id)
+  const chave = alvo ? chavePrincipal(alvo.comerciante) : ''
+  if (!alvo || !chave) return 0
+  const tipo = tipoDe(alvo.centimos)
+  return estado.movimentos.filter((m) => m.id !== id && m.origem !== 'manual' && tipoDe(m.centimos) === tipo && chavePrincipal(m.comerciante) === chave).length
+}
+
 // A escolha manual grava a associação e aplica-se aos restantes do mesmo comerciante
 // e do mesmo sentido, sem mexer noutras escolhas manuais.
 export function classificar(estado: EstadoFinancas, id: string, categoria: string): EstadoFinancas {

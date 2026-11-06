@@ -6,6 +6,7 @@ import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, criarSincro, juntarFinancas, type RemoteFinancas } from './sincroFinancas'
 import { OrcamentoView } from './OrcamentoView'
+import { TodosMovimentos } from './TodosMovimentos'
 import { VistaSimples } from './VistaSimples'
 import { ORCAMENTO_VAZIO } from './orcamento'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
@@ -49,7 +50,7 @@ type Props = {
   copiar?: (texto: string) => Promise<void>
 }
 
-type Vista = 'despesas' | 'entradas' | 'associacoes' | 'orcamento'
+type Vista = 'despesas' | 'entradas' | 'movimentos' | 'associacoes' | 'orcamento'
 
 const FORMATO_MES = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
@@ -465,7 +466,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       {erro ? <p role="alert" className="erro">{erro}</p> : null}
       {aviso ? <p role="status" className="detalhe">{aviso}</p> : null}
 
-      {resumo && vista !== 'orcamento' ? (
+      {resumo && vista !== 'orcamento' && vista !== 'movimentos' ? (
         <section className="faixa" aria-label="Resumo do mês">
           <div><span>Entradas</span><strong>{formatarEuros(resumo.entradas.total)}</strong></div>
           <div><span>Despesas</span><strong>{formatarEuros(resumo.despesas.total)}</strong></div>
@@ -478,6 +479,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         {botaoSimples}
         {resumo ? separador('despesas', 'Despesas') : null}
         {resumo ? separador('entradas', 'Entradas') : null}
+        {atual.movimentos.length ? separador('movimentos', 'Todos os movimentos') : null}
         {resumo || associacoes.length ? separador('associacoes', `Associações (${associacoes.length})`) : null}
         {separador('orcamento', 'Orçamento')}
       </div>
@@ -487,6 +489,8 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         <OrcamentoView estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
       ) : null}
       {vista === 'orcamento' ? copia : null}
+
+      {vista === 'movimentos' ? <TodosMovimentos estado={atual} onMudar={atualizar} /> : null}
 
       {vista === 'despesas' && resumo ? (
         <>
