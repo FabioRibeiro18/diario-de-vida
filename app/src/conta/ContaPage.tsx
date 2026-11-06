@@ -189,7 +189,7 @@ export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) 
 
         <section className="cartao">
           <h3>Os teus dados</h3>
-          <p className="detalhe">Descarrega uma cópia de todos os registos, no formato da app antiga.</p>
+          <p className="detalhe">Descarrega uma cópia dos teus registos do dia a dia. As Finanças ficam fora desta cópia, cifradas neste computador.</p>
           <div className="acoes"><button type="button" className="secundario" onClick={() => void exportar()}>Exportar cópia (JSON)</button></div>
           <p role="status" className="detalhe">{mensagemExportar}</p>
         </section>

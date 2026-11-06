@@ -1,3 +1,5 @@
+import type { Orcamento } from './orcamento'
+import { normalizarOrcamento } from './orcamento'
 import type { PedirIa } from '../ia/ia'
 import { extrairJson } from '../ia/ia'
 import { nomeComerciante, type ExtratoLido } from './extratoBpi'
@@ -27,7 +29,7 @@ export type Movimento = {
   origem: 'regra' | 'ia' | 'manual' | null
 }
 
-export type EstadoFinancas = { movimentos: Movimento[]; regras: Record<string, string>; extra: string[] }
+export type EstadoFinancas = { movimentos: Movimento[]; regras: Record<string, string>; extra: string[]; orcamento?: Orcamento }
 
 export const ESTADO_VAZIO: EstadoFinancas = { movimentos: [], regras: {}, extra: [] }
 
@@ -269,6 +271,18 @@ export async function sugerirCategorias(estado: EstadoFinancas, pedirLocal: Pedi
 }
 
 // Volta a pedir sugestões: as escolhas manuais e as associações ficam como estão.
+// O modelo pode demorar: as sugestões entram sobre o estado mais recente e nunca por cima do que entretanto foi escolhido.
+export function aplicarSugestoes(atual: EstadoFinancas, sugerido: EstadoFinancas): EstadoFinancas {
+  const porId = new Map(sugerido.movimentos.filter((m) => m.origem === 'ia' && m.categoria).map((m) => [m.id, m]))
+  return {
+    ...atual,
+    movimentos: atual.movimentos.map((m) => {
+      const s = porId.get(m.id)
+      return s && !m.categoria ? { ...m, categoria: s.categoria, origem: 'ia' as const } : m
+    }),
+  }
+}
+
 export function limparSugestoes(estado: EstadoFinancas): EstadoFinancas {
   return { ...estado, movimentos: estado.movimentos.map((m) => (m.origem === 'ia' ? { ...m, categoria: null, origem: null } : m)) }
 }
@@ -353,7 +367,8 @@ export function normalizarEstado(texto: string): EstadoFinancas {
     // Uma entrada numa categoria de despesa era uma devolução.
     return tipo === 'entrada' ? { ...m, categoria: 'Reembolso', origem: 'manual' as const } : { ...m, categoria: null, origem: null }
   })
-  return { movimentos, regras, extra }
+  const orcamento = normalizarOrcamento((v as { orcamento?: unknown }).orcamento)
+  return { movimentos, regras, extra, ...(orcamento ? { orcamento } : {}) }
 }
 
 // Cofre: ficheiro cifrado com a conta do Windows, gerido pela parte nativa do programa.

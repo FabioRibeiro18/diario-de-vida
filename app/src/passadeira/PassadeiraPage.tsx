@@ -1,15 +1,19 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { DayStore } from '../dados/dayStore'
+import type { PedirIa } from '../ia/ia'
+import { pedirConselho } from './treinador'
 import { formatarNumero, paraNumero } from '../dados/pesoSono'
 import { formatarData, somarDias } from '../dados/resumoDia'
 import {
   TREINO_VAZIO,
+  analisarHistorico,
   bateuRecorde,
   calorias,
   concluirSessao,
   descricaoSessao,
   estadoDaSessao,
   estatisticas,
+  gerarPlano,
   lerPlano,
   lerTreino,
   ritmo,
@@ -25,6 +29,8 @@ type Props = {
   store: DayStore
   hoje: string
   carregarPlano: () => Promise<string | null>
+  guardarPlano: (texto: string) => Promise<void>
+  pedir?: PedirIa
 }
 
 const ROTULO_ESTADO: Record<EstadoSessao, string> = {
@@ -37,16 +43,47 @@ const ROTULO_ESTADO: Record<EstadoSessao, string> = {
 
 const INICIO = '2000-01-01'
 
-function FormTreino({ inicial, peso, onGuardar, onApagar }: {
+// O que foi escrito e ainda não foi guardado sobrevive a mudar de dia ou de secção.
+function chaveRascunho(data: string) {
+  return `dv2:rascunho-treino:${data}`
+}
+
+function lerRascunho(data: string): Treino | null {
+  try {
+    const v = JSON.parse(window.sessionStorage.getItem(chaveRascunho(data)) ?? 'null') as Partial<Treino> | null
+    return v ? { tempo: String(v.tempo ?? ''), distancia: String(v.distancia ?? ''), inclinacao: String(v.inclinacao ?? '') } : null
+  } catch {
+    return null
+  }
+}
+
+function gravarRascunho(data: string, t: Treino | null) {
+  try {
+    if (t) window.sessionStorage.setItem(chaveRascunho(data), JSON.stringify(t))
+    else window.sessionStorage.removeItem(chaveRascunho(data))
+  } catch {
+    // sem rascunho, o formulário continua a funcionar
+  }
+}
+
+function FormTreino({ data, inicial, peso, onGuardar, onApagar, onMover }: {
+  data: string
   inicial: Treino
   peso: number
   onGuardar: (t: Treino) => void
   onApagar: () => void
+  onMover: () => void
 }) {
-  const [t, setT] = useState(inicial)
+  const [t, setTreino] = useState(() => lerRascunho(data) ?? inicial)
   const [erro, setErro] = useState('')
   const [confirmar, setConfirmar] = useState(false)
   const tem = !!(inicial.tempo || inicial.distancia || inicial.inclinacao)
+  const porGuardar = t.tempo !== inicial.tempo || t.distancia !== inicial.distancia || t.inclinacao !== inicial.inclinacao
+
+  function setT(novo: Treino) {
+    setTreino(novo)
+    gravarRascunho(data, novo)
+  }
 
   const min = paraNumero(t.tempo) ?? 0
   const km = paraNumero(t.distancia) ?? 0
@@ -57,7 +94,9 @@ function FormTreino({ inicial, peso, onGuardar, onApagar }: {
     e.preventDefault()
     const problema = validarTreino(t)
     setErro(problema ?? '')
-    if (!problema) onGuardar(t)
+    if (problema) return
+    gravarRascunho(data, null)
+    onGuardar(t)
   }
 
   return (
@@ -73,13 +112,31 @@ function FormTreino({ inicial, peso, onGuardar, onApagar }: {
         <div><dt>Calorias</dt><dd>{kcal ? `${Math.round(kcal)} kcal` : '—'}</dd></div>
       </dl>
       {erro ? <p role="alert" className="erro campo-inteiro">{erro}</p> : null}
+      {porGuardar ? (
+        <p className="detalhe campo-inteiro aviso-rascunho">
+          Por guardar.{' '}
+          <button
+            type="button"
+            className="ligacao"
+            onClick={() => {
+              gravarRascunho(data, null)
+              setTreino(inicial)
+              setErro('')
+            }}
+          >Descartar</button>
+        </p>
+      ) : null}
       <button type="submit" className="campo-inteiro">Guardar treino</button>
+      {tem && !porGuardar ? <button type="button" className="secundario campo-inteiro" onClick={onMover}>Mover para o dia anterior</button> : null}
       {tem ? (
         <button
           type="button"
           className="secundario campo-inteiro"
           onClick={() => {
-            if (confirmar) onApagar()
+            if (confirmar) {
+              gravarRascunho(data, null)
+              onApagar()
+            }
             setConfirmar(!confirmar)
           }}
         >{confirmar ? 'Confirmar: apagar treino' : 'Apagar treino'}</button>
@@ -88,11 +145,22 @@ function FormTreino({ inicial, peso, onGuardar, onApagar }: {
   )
 }
 
-export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
+export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir }: Props) {
   useSyncExternalStore(store.subscribe, store.version)
   const [data, setData] = useState(hoje)
+  // A app pode ficar aberta junto ao relógio de um dia para o outro: quem estava em «hoje» acompanha a data.
+  const [hojeAnterior, setHojeAnterior] = useState(hoje)
+  if (hoje !== hojeAnterior) {
+    setHojeAnterior(hoje)
+    if (data === hojeAnterior) setData(hoje)
+  }
   const [aviso, setAviso] = useState('')
   const [plano, setPlano] = useState<string | null>(null)
+  const [proposta, setProposta] = useState<string | null>(null)
+  const [erroPlano, setErroPlano] = useState('')
+  const [aGuardarPlano, setAGuardarPlano] = useState(false)
+  const [conselho, setConselho] = useState('')
+  const [aPensar, setAPensar] = useState(false)
 
   useEffect(() => {
     void store.refresh(INICIO, hoje)
@@ -111,12 +179,58 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
   const stats = estatisticas(dias, hoje)
   const atual = lerTreino(store.getDay(data))
   const sessoes = plano ? lerPlano(plano, hoje) : []
+  const historico = analisarHistorico(dias, hoje)
+  const sessaoHoje = sessoes.find((s) => s.data === hoje)
+  const estadoHoje = sessaoHoje ? estadoDaSessao(sessaoHoje, store.getDay(hoje), hoje) : null
+  const patchHoje = sessaoHoje && estadoHoje === 'hoje' ? concluirSessao(sessaoHoje) : null
+  const sessoesProposta = proposta ? lerPlano(proposta, hoje) : []
   const anteriores = dias.filter((d) => lerTreino(d.dados).tempo || lerTreino(d.dados).distancia).slice(-10).reverse()
 
   function guardar(t: Treino) {
     const km = paraNumero(t.distancia) ?? 0
     setAviso(bateuRecorde(dias, data, km) ? `🏆 Novo recorde de distância: ${formatarNumero(km)} km!` : '')
     store.update(data, treinoParaPatch(t))
+  }
+
+  function mover() {
+    const anterior = somarDias(data, -1)
+    const destino = lerTreino(store.getDay(anterior))
+    if (destino.tempo || destino.distancia || destino.inclinacao) {
+      setAviso(`${formatarData(anterior)} já tem um treino. Apaga-o primeiro se quiseres substituí-lo.`)
+      return
+    }
+    store.update(anterior, treinoParaPatch(atual))
+    store.update(data, TREINO_VAZIO)
+    setAviso(`Treino movido para ${formatarData(anterior)}.`)
+    setData(anterior)
+  }
+
+  async function aconselhar() {
+    if (!pedir || !historico) return
+    setAPensar(true)
+    setConselho('')
+    try {
+      setConselho(await pedirConselho(historico, sessaoHoje, pedir))
+    } catch (e) {
+      setConselho(e instanceof Error ? e.message : 'O treinador não respondeu. Tenta de novo.')
+    } finally {
+      setAPensar(false)
+    }
+  }
+
+  async function usarProposta() {
+    if (!proposta) return
+    setAGuardarPlano(true)
+    setErroPlano('')
+    try {
+      await guardarPlano(proposta)
+      setPlano(proposta)
+      setProposta(null)
+    } catch {
+      setErroPlano('Não foi possível guardar o plano. Verifica a internet e tenta de novo. O plano anterior não foi alterado.')
+    } finally {
+      setAGuardarPlano(false)
+    }
   }
 
   return (
@@ -144,12 +258,22 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
         <div><span>Melhor velocidade</span><strong className="realce">{formatarNumero(stats.melhorVelocidade)} <small>km/h</small></strong></div>
       </section>
 
+      <section className="plano-hoje" aria-label="Plano de hoje">
+        <div>
+          <span>Plano de hoje</span>
+          <strong>{sessaoHoje ? (sessaoHoje.descanso ? 'Descanso' : descricaoSessao(sessaoHoje)) : 'Sem plano para hoje'}</strong>
+        </div>
+        {estadoHoje === 'feito' ? <small className="estado-sessao estado-feito">{ROTULO_ESTADO.feito}</small> : null}
+        {patchHoje ? <button type="button" className="secundario" onClick={() => store.update(hoje, patchHoje)}>Registar como feito</button> : null}
+      </section>
+
       <div className="dia-colunas">
         <main className="dia-principal">
           <section className="cartao">
             <h3>{data === hoje ? 'Treino de hoje' : formatarData(data)}</h3>
             <FormTreino
               key={`${data}|${atual.tempo}|${atual.distancia}|${atual.inclinacao}`}
+              data={data}
               inicial={atual}
               peso={ultimoPeso(dias)}
               onGuardar={guardar}
@@ -157,12 +281,41 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
                 setAviso('')
                 store.update(data, TREINO_VAZIO)
               }}
+              onMover={mover}
             />
           </section>
 
           <section className="cartao">
-            <h3>Plano</h3>
-            {sessoes.length === 0 ? <p className="vazio">Sem plano para estes dias. Os planos são criados na app antiga.</p> : (
+            <div className="momento-topo">
+              <h3>Plano</h3>
+              {historico && !proposta ? (
+                <button type="button" className="secundario" onClick={() => { setErroPlano(''); setProposta(gerarPlano(historico, dias, hoje)) }}>Gerar plano com o histórico</button>
+              ) : null}
+            </div>
+            {historico ? (
+              <p className="detalhe">
+                {historico.sessoes} {historico.sessoes === 1 ? 'sessão' : 'sessões'} no total, a {formatarNumero(historico.velocidadeMedia)} km/h de média.
+                {' '}Últimas sessões: {formatarNumero(Math.round(historico.minutosRecentes))} min, {formatarNumero(historico.kmRecentes)} km, {formatarNumero(historico.velocidadeRecente)} km/h.
+              </p>
+            ) : <p className="detalhe">Regista um treino com tempo e distância para poder gerar um plano.</p>}
+            {proposta ? (
+              <div className="proposta-plano">
+                <h4>Proposta para os próximos 7 dias</h4>
+                <ul className="lista-linhas">
+                  {sessoesProposta.map((s) => (
+                    <li className="sessao" key={s.data}>
+                      <div className="item-nome"><span>{formatarData(s.data)}</span><small>{descricaoSessao(s)}</small></div>
+                    </li>
+                  ))}
+                </ul>
+                {erroPlano ? <p role="alert" className="erro">{erroPlano}</p> : null}
+                <div className="acoes">
+                  <button type="button" disabled={aGuardarPlano} onClick={() => void usarProposta()}>{plano ? 'Substituir o plano atual' : 'Usar este plano'}</button>
+                  <button type="button" className="secundario" onClick={() => setProposta(null)}>Cancelar</button>
+                </div>
+              </div>
+            ) : null}
+            {sessoes.length === 0 ? <p className="vazio">Sem plano para estes dias.</p> : (
               <ul className="lista-linhas">
                 {sessoes.map((s) => {
                   const estado = estadoDaSessao(s, store.getDay(s.data), hoje)
@@ -187,6 +340,14 @@ export function PassadeiraPage({ store, hoje, carregarPlano }: Props) {
         </main>
 
         <aside className="dia-lateral" aria-label="Últimos treinos">
+          {pedir && historico ? (
+            <section className="cartao treinador">
+              <h3>Treinador</h3>
+              <button type="button" className="secundario" disabled={aPensar} onClick={() => void aconselhar()}>{aPensar ? 'A pensar…' : 'Pedir conselho'}</button>
+              <p role="status" className="detalhe conselho">{conselho}</p>
+              <small className="detalhe">Conselho geral com base nos teus números. Não substitui um profissional de saúde.</small>
+            </section>
+          ) : null}
           <section className="cartao">
             <h3>Últimos treinos</h3>
             {anteriores.length === 0 ? <p className="vazio">Sem treinos registados.</p> : (

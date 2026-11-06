@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, minutosDeAlmoco, novoExercicio, paraMinutos, saidaIdeal } from './trabalho'
+import { bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, minutosDeAlmoco, paraMinutos, saidaIdeal } from './trabalho'
 
 describe('dia de trabalho', () => {
   it('usa 60 min de almoço sem horas de almoço completas', () => {
@@ -62,16 +62,5 @@ describe('formatos', () => {
     expect(formatarSaldo(90)).toBe('+1h30m')
     expect(formatarSaldo(-60)).toBe('-1h')
     expect(formatarSaldo(0)).toBe('+0h')
-  })
-})
-
-describe('novoExercicio', () => {
-  it('cria no formato da app antiga e escolhe o ícone', () => {
-    expect(novoExercicio(' Yoga matinal ', '30', 'Leve')).toEqual({ name: 'Yoga matinal', duration: 30, intensity: 'Leve', icon: '🧘' })
-  })
-
-  it('ignora nome vazio e minutos inválidos', () => {
-    expect(novoExercicio('  ', '30', 'Leve')).toBeNull()
-    expect(novoExercicio('Boxe', 'x', 'Leve')).toMatchObject({ duration: 0, icon: '🏃' })
   })
 })

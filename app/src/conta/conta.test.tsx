@@ -1,3 +1,4 @@
+import { ArranqueCard } from './ArranqueCard'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -177,5 +178,26 @@ describe('ContaPage', () => {
     const api: ContaApi = { lerConfig: async () => { throw new Error('x') }, gravarPerfil: vi.fn(), alterarPalavraPasse: vi.fn(), guardarFicheiro: vi.fn() }
     render(<ContaPage store={store} hoje={HOJE} email="a@b.pt" horaAgora={() => '08:00'} api={api} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('internet')
+  })
+})
+
+describe('ArranqueCard', () => {
+  it('mostra o estado e altera-o', async () => {
+    const definir = vi.fn(async () => {})
+    render(<ArranqueCard ler={async () => false} definir={definir} />)
+    const caixa = await screen.findByRole('checkbox', { name: /Abrir com o Windows/ })
+    await waitFor(() => expect(caixa).toBeEnabled())
+    await userEvent.setup().click(caixa)
+    expect(definir).toHaveBeenCalledWith(true)
+    await waitFor(() => expect(caixa).toBeChecked())
+  })
+
+  it('não muda se falhar', async () => {
+    render(<ArranqueCard ler={async () => false} definir={vi.fn().mockRejectedValue(new Error('x'))} />)
+    const caixa = await screen.findByRole('checkbox', { name: /Abrir com o Windows/ })
+    await waitFor(() => expect(caixa).toBeEnabled())
+    await userEvent.setup().click(caixa)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nada mudou')
+    expect(caixa).not.toBeChecked()
   })
 })

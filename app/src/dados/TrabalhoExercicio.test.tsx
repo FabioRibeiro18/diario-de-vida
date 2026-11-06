@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { ExercicioCard } from './ExercicioCard'
 import { TrabalhoCard } from './TrabalhoCard'
 import type { DayData } from './dayStore'
 
@@ -38,37 +37,16 @@ describe('TrabalhoCard', () => {
     expect(guardado).toHaveBeenCalledWith({ workStart: '09:15' })
   })
 
-  it('mantém um humor antigo que já não está na lista', () => {
-    montar({ workMood: 'Humor antigo' })
-    expect(screen.getByLabelText('Como correu')).toHaveValue('Humor antigo')
+  it('já não pede Como correu nem Foco, e não mexe no que estava gravado', async () => {
+    const { guardado } = montar({ workMood: 'Antigo', workFocus: 7, workStart: '09:00' })
+    expect(screen.queryByLabelText('Como correu')).toBeNull()
+    expect(screen.queryByLabelText(/Foco/)).toBeNull()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Guardar trabalho' }))
+    expect(guardado).not.toHaveBeenCalled()
   })
 
   it('avisa quando a saída é anterior à entrada', () => {
     montar({ workStart: '18:00', workEnd: '09:00' })
     expect(screen.getByText(/não conta para o banco de horas/)).toBeInTheDocument()
-  })
-})
-
-describe('ExercicioCard', () => {
-  const montar = (dia: DayData) => comEstado(dia, (p) => <ExercicioCard {...p} />)
-
-  it('adiciona e limpa o formulário', async () => {
-    const { guardado } = montar({})
-    const user = userEvent.setup()
-    await user.type(screen.getByLabelText('Exercício'), 'Corrida')
-    await user.type(screen.getByLabelText('Minutos'), '30')
-    await user.click(screen.getByRole('button', { name: 'Adicionar exercício' }))
-    expect(guardado).toHaveBeenCalledWith({ exercises: [{ name: 'Corrida', duration: 30, intensity: 'Moderado', icon: '🏃' }] })
-    expect(screen.getByLabelText('Exercício')).toHaveValue('')
-  })
-
-  it('remove e anula com os campos originais', async () => {
-    const item = { name: 'Yoga', duration: 20, extra: 1 }
-    const { guardado } = montar({ exercises: [item] })
-    const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Remover Yoga' }))
-    expect(guardado).toHaveBeenLastCalledWith({ exercises: [] })
-    await user.click(screen.getByRole('button', { name: 'Anular' }))
-    expect(guardado).toHaveBeenLastCalledWith({ exercises: [item] })
   })
 })

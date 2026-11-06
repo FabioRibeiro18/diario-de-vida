@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CalendarioPage } from './CalendarioPage'
-import { fimDoEvento, gerarIcs, recolherEventos, urlGoogle } from './calendario'
+import { fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, validarPessoais } from './calendario'
 
 const HOJE = '2026-11-05' // quinta-feira
 
@@ -65,7 +65,7 @@ describe('CalendarioPage', () => {
     const abrir = vi.fn(async () => {})
     const guardar = vi.fn()
     const carregar = vi.fn(async () => ({ plano: '2026-11-05: 30 min', preferencias: null }))
-    render(<CalendarioPage hoje={HOJE} carregar={carregar} abrirExterno={abrir} guardarFicheiro={guardar} />)
+    render(<CalendarioPage hoje={HOJE} carregar={carregar} abrirExterno={abrir} guardarFicheiro={guardar} guardarPessoais={vi.fn()} />)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: /ao Google Calendar/ }))
     expect(abrir.mock.calls[0]).toEqual([expect.stringContaining('calendar.google.com')])
@@ -74,12 +74,57 @@ describe('CalendarioPage', () => {
   })
 
   it('explica falhas e ausência de eventos', async () => {
-    render(<CalendarioPage hoje={HOJE} carregar={vi.fn().mockRejectedValue(new Error('x'))} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} />)
+    render(<CalendarioPage hoje={HOJE} carregar={vi.fn().mockRejectedValue(new Error('x'))} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} guardarPessoais={vi.fn()} />)
     expect(await screen.findByRole('alert')).toHaveTextContent('internet')
   })
 
   it('mostra quando não há eventos', async () => {
-    render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null })} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} />)
+    render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null })} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} guardarPessoais={vi.fn()} />)
     expect(await screen.findByText(/Ainda não há eventos/)).toBeInTheDocument()
+  })
+
+  it('cria e apaga um evento, e guarda na conta', async () => {
+    const guardar = vi.fn(async () => {})
+    render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null })} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} guardarPessoais={guardar} />)
+    const user = userEvent.setup()
+    await user.type(await screen.findByLabelText('Título'), 'Consulta')
+    await user.click(screen.getByRole('button', { name: 'Criar evento' }))
+    expect(await screen.findByText('Consulta')).toBeInTheDocument()
+    expect(guardar).toHaveBeenCalledTimes(1)
+    await user.click(screen.getByRole('button', { name: 'Apagar Consulta' }))
+    expect(await screen.findByText(/Ainda não há eventos/)).toBeInTheDocument()
+  })
+
+  it('não cria sem título e avisa se não conseguir guardar', async () => {
+    const guardar = vi.fn().mockRejectedValue(new Error('rede'))
+    render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null })} abrirExterno={vi.fn()} guardarFicheiro={vi.fn()} guardarPessoais={guardar} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Criar evento' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('título')
+    await user.type(screen.getByLabelText('Título'), 'Consulta')
+    await user.click(screen.getByRole('button', { name: 'Criar evento' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('internet')
+    expect(screen.getByLabelText('Título')).toHaveValue('Consulta')
+  })
+})
+
+describe('eventos pessoais', () => {
+  const evento = { id: 'a', titulo: 'Dentista', data: '2026-11-06', inicio: '10:00', minutos: 30, notas: '' }
+
+  it('entram na lista e no ficheiro, sem os passados', () => {
+    const r = recolherEventos(null, null, HOJE, [evento, { ...evento, id: 'b', data: '2026-11-01' }])
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ tipo: 'pessoal', fim: '10:30' })
+    expect(gerarIcs(r, new Date())).toContain('UID:dv-pessoal-a@')
+  })
+
+  it('valida o que é escrito e o que vem da conta', () => {
+    const base = { titulo: 'X', data: HOJE, inicio: '10:00', minutos: '30', notas: '' }
+    expect(novoEventoPessoal(base, HOJE, 'i')).toHaveProperty('evento')
+    expect(novoEventoPessoal({ ...base, titulo: ' ' }, HOJE, 'i')).toHaveProperty('erro')
+    expect(novoEventoPessoal({ ...base, data: '2026-11-01' }, HOJE, 'i')).toHaveProperty('erro')
+    expect(novoEventoPessoal({ ...base, minutos: '0' }, HOJE, 'i')).toHaveProperty('erro')
+    expect(validarPessoais([evento, { id: 1 }, null])).toEqual([evento])
+    expect(validarPessoais('x')).toEqual([])
   })
 })

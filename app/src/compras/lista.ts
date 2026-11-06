@@ -1,5 +1,5 @@
 export const LOJAS = [
-  { id: 'normal', nome: 'Normal' },
+  { id: 'normal', nome: 'Sem indicar' },
   { id: 'continente', nome: 'Continente' },
   { id: 'mercadona', nome: 'Mercadona' },
 ]
@@ -24,10 +24,11 @@ const PALAVRAS: [string, string[]][] = [
   ['frescos', ['leite', 'iogurte', 'queijo', 'manteiga', 'ovos', 'ovo', 'frango', 'carne', 'peixe', 'fruta', 'maca', 'banana', 'tomate', 'alface', 'cebola', 'batata', 'cenoura', 'legumes', 'salada', 'sumo', 'agua']],
 ]
 
-export type ItemLista = { id: string; name: string; qty: string; cat: string; done: boolean; at: number; doneAt: number }
+export type ItemLista = { id: string; name: string; qty: string; cat: string; store?: string; done: boolean; at: number; doneAt: number }
+export type Produto = { name: string; qty: string; cat: string; store: string; vezes: number; at: number; link?: string }
 export type Compra = { id: string; date: string; amount: number; store: string; note: string; at: number }
 export type Mes = { items: ItemLista[]; buys: Compra[] }
-export type Lista = { months: Record<string, Mes>; updatedAt: number }
+export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[] }
 
 export const LISTA_VAZIA: Lista = { months: {}, updatedAt: 0 }
 export const MES_VAZIO: Mes = { items: [], buys: [] }
@@ -71,7 +72,42 @@ function comMes(lista: Lista, chave: string, mes: Mes): Lista {
 
 export type Novo = { id: string; agora: number }
 
-export function adicionarItem(lista: Lista, chave: string, nome: string, qty: string, cat: string, novo: Novo): { lista: Lista; repetido: string | null } {
+// Junta o que está guardado com o que já passou pelas listas, porque os itens retirados desaparecem dos meses.
+export function produtosConhecidos(lista: Lista): Produto[] {
+  const porNome = new Map((lista.produtos ?? []).map((p) => [normalizar(p.name), p]))
+  for (const mes of Object.values(lista.months)) {
+    for (const x of mes.items) {
+      const k = normalizar(x.name)
+      if (!porNome.has(k)) porNome.set(k, { name: x.name, qty: x.qty, cat: x.cat, store: x.store ?? '', vezes: 1, at: x.at })
+    }
+  }
+  return [...porNome.values()].sort((a, b) => b.vezes - a.vezes || b.at - a.at)
+}
+
+export function produtosHabituais(lista: Lista, chave: string, maximo = 12): Produto[] {
+  const pendentes = new Set(mesDe(lista, chave).items.filter((x) => !x.done).map((x) => normalizar(x.name)))
+  return produtosConhecidos(lista).filter((p) => !pendentes.has(normalizar(p.name))).slice(0, maximo)
+}
+
+function lembrarProduto(lista: Lista, item: ItemLista): Lista {
+  const k = normalizar(item.name)
+  const conhecidos = produtosConhecidos(lista)
+  const antes = conhecidos.find((p) => normalizar(p.name) === k)
+  const produto: Produto = { name: item.name, qty: item.qty || antes?.qty || '', cat: item.cat, store: item.store || antes?.store || '', vezes: (antes?.vezes ?? 0) + 1, at: item.at, ...(antes?.link ? { link: antes.link } : {}) }
+  return { ...lista, produtos: [produto, ...conhecidos.filter((p) => normalizar(p.name) !== k)] }
+}
+
+export function definirLink(lista: Lista, nome: string, link: string): Lista {
+  const k = normalizar(nome)
+  const produtos = produtosConhecidos(lista).map((p) => {
+    if (normalizar(p.name) !== k) return p
+    const { link: _antigo, ...resto } = p
+    return link ? { ...resto, link } : resto
+  })
+  return { ...lista, produtos }
+}
+
+export function adicionarItem(lista: Lista, chave: string, nome: string, qty: string, cat: string, novo: Novo, loja = ''): { lista: Lista; repetido: string | null } {
   const limpo = nome.replace(/\s+/g, ' ').trim().slice(0, 60)
   if (!limpo) return { lista, repetido: null }
   const quantidade = qty.replace(/\s+/g, ' ').trim().slice(0, 14)
@@ -81,9 +117,11 @@ export function adicionarItem(lista: Lista, chave: string, nome: string, qty: st
     const items = mes.items.map((x) => (x === existente && quantidade && !x.qty ? { ...x, qty: quantidade } : x))
     return { lista: comMes(lista, chave, { ...mes, items }), repetido: existente.name }
   }
-  const categoria = CATEGORIAS.some((c) => c.id === cat) ? cat : adivinharCategoria(limpo)
-  const item: ItemLista = { id: novo.id, name: limpo, qty: quantidade, cat: categoria, done: false, at: novo.agora, doneAt: 0 }
-  return { lista: comMes(lista, chave, { ...mes, items: [...mes.items, item] }), repetido: null }
+  const conhecido = produtosConhecidos(lista).find((p) => normalizar(p.name) === normalizar(limpo))
+  const categoria = CATEGORIAS.some((c) => c.id === cat) ? cat : conhecido?.cat ?? adivinharCategoria(limpo)
+  const store = loja.replace(/\s+/g, ' ').trim().slice(0, 30) || conhecido?.store || ''
+  const item: ItemLista = { id: novo.id, name: limpo, qty: quantidade || conhecido?.qty || '', cat: categoria, store, done: false, at: novo.agora, doneAt: 0 }
+  return { lista: comMes(lembrarProduto(lista, item), chave, { ...mes, items: [...mes.items, item] }), repetido: null }
 }
 
 export function alternarItem(lista: Lista, chave: string, id: string, agora: number): Lista {
@@ -139,15 +177,54 @@ export function textoDaLista(mes: Mes, titulo: string): string {
   for (const c of CATEGORIAS) {
     const itens = pendentes.filter((x) => x.cat === c.id)
     if (!itens.length) continue
-    linhas.push(c.nome, ...itens.map((x) => `• ${x.name}${x.qty ? ` (${x.qty})` : ''}`), '')
+    linhas.push(c.nome, ...itens.map((x) => `• ${x.name}${x.qty ? ` (${x.qty})` : ''}${x.store ? ` · ${x.store}` : ''}`), '')
   }
   return linhas.join('\n').trim()
+}
+
+export type LinhaImportada = { nome: string; qty: string; loja: string; cat: string }
+
+// Lê o texto exportado ou uma lista escrita à mão: uma por linha, ou separada por vírgulas.
+// Formato de cada produto: Nome (quantidade) · Loja. A quantidade e a loja são opcionais.
+export function lerTextoLista(texto: string): LinhaImportada[] {
+  const r: LinhaImportada[] = []
+  let cat = 'auto'
+  for (const bruta of texto.split(/\r?\n/)) {
+    const linha = bruta.trim()
+    if (!linha || /^lista de compras\b/i.test(linha)) continue
+    const grupo = CATEGORIAS.find((c) => normalizar(c.nome) === normalizar(linha.replace(/:$/, '')))
+    if (grupo) {
+      cat = grupo.id
+      continue
+    }
+    const comMarca = /^([-*•]|\d+[.)])\s+/.test(linha)
+    const limpa = linha.replace(/^([-*•]|\d+[.)])\s+/, '')
+    for (const parte of comMarca ? [limpa] : limpa.split(',')) {
+      const m = parte.trim().match(/^(.*?)(?:\s*\(([^)]*)\))?(?:\s*·\s*(.+))?$/)
+      const nome = m?.[1].trim() ?? ''
+      if (nome) r.push({ nome, qty: m?.[2]?.trim() ?? '', loja: m?.[3]?.trim() ?? '', cat })
+    }
+  }
+  return r
+}
+
+export function importarLinhas(lista: Lista, chave: string, linhas: LinhaImportada[], novo: () => Novo): { lista: Lista; adicionados: number; repetidos: number } {
+  let atual = lista
+  let adicionados = 0
+  let repetidos = 0
+  for (const l of linhas) {
+    const r = adicionarItem(atual, chave, l.nome, l.qty, l.cat, novo(), l.loja)
+    atual = r.lista
+    if (r.repetido) repetidos += 1
+    else adicionados += 1
+  }
+  return { lista: atual, adicionados, repetidos }
 }
 
 // Só aceita o que tem a forma esperada: os dados vêm da nuvem ou de uma cópia local.
 export function validarLista(v: unknown): Lista | null {
   if (!v || typeof v !== 'object') return null
-  const { months, updatedAt } = v as Partial<Lista>
+  const { months, updatedAt, produtos } = v as Partial<Lista>
   if (!months || typeof months !== 'object') return null
   const limpos: Record<string, Mes> = {}
   for (const [k, m] of Object.entries(months)) {
@@ -157,7 +234,8 @@ export function validarLista(v: unknown): Lista | null {
       buys: Array.isArray(m.buys) ? m.buys.filter((b) => b && typeof b.id === 'string' && Number(b.amount) > 0) : [],
     }
   }
-  return { months: limpos, updatedAt: Number(updatedAt) || 0 }
+  const validos = Array.isArray(produtos) ? produtos.filter((p) => p && typeof p.name === 'string') : undefined
+  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}) }
 }
 
 // ── Guardar na conta ──

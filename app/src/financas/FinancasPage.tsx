@@ -1,3 +1,7 @@
+import type { ParteFinancas } from './SubmenuFinancas'
+import { dataLocal } from '../dados/resumoDia'
+import { OrcamentoView } from './OrcamentoView'
+import { ORCAMENTO_VAZIO } from './orcamento'
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { formatarData } from '../dados/resumoDia'
@@ -6,6 +10,7 @@ import { ExtratoInvalido, lerExtratoBpi, type ItemTexto } from './extratoBpi'
 import {
   ESTADO_VAZIO,
   adicionarCategoria,
+  aplicarSugestoes,
   alterarAssociacao,
   carregarEstado,
   categoriasDe,
@@ -32,10 +37,11 @@ type Props = {
   armazemAntigo: { getItem(k: string): string | null; removeItem(k: string): void }
   lerPdf: (f: File) => Promise<ItemTexto[][]>
   pedirLocal: PedirIa
+  parte?: ParteFinancas
   guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
 }
 
-type Vista = 'despesas' | 'entradas' | 'associacoes'
+type Vista = 'despesas' | 'entradas' | 'associacoes' | 'orcamento'
 
 const FORMATO_MES = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
@@ -128,11 +134,12 @@ function Lado({ estado, dados, titulo, ocupado, onClassificar, onSugerir }: {
   )
 }
 
-export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro }: Props) {
+export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro, parte = 'geral' }: Props) {
   const [estado, setEstado] = useState<EstadoFinancas | null>(null)
   const [erroCofre, setErroCofre] = useState(false)
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null)
   const [vista, setVista] = useState<Vista>('despesas')
+  const [hoje] = useState(() => dataLocal(new Date()))
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -140,6 +147,10 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
   const campo = useRef<HTMLInputElement>(null)
   const campoAssociacoes = useRef<HTMLInputElement>(null)
   const fila = useRef<Promise<void>>(Promise.resolve())
+  const maisRecente = useRef<EstadoFinancas | null>(null)
+  useEffect(() => {
+    maisRecente.current = estado
+  }, [estado])
 
   useEffect(() => {
     let ativo = true
@@ -156,6 +167,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
 
   // As gravações seguem por ordem, para uma mais antiga nunca ficar por cima de uma recente.
   function atualizar(novo: EstadoFinancas) {
+    maisRecente.current = novo
     setEstado(novo)
     const dados = JSON.stringify(novo)
     fila.current = fila.current.then(() => cofre.guardar(uid, dados)).catch((e: unknown) => {
@@ -182,32 +194,49 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
   const associacoes = listarAssociacoes(atual)
   const nRever = resumo ? resumo.despesas.porRever.length + resumo.entradas.porRever.length : 0
 
-  async function importar(ficheiro: File) {
+  // Um extrato inválido não impede os outros: nunca entra nada de um ficheiro que não bata certo.
+  async function importar(ficheiros: File[]) {
+    if (!ficheiros.length) return
     setErro('')
     setAviso('')
     setOcupado(true)
     try {
-      const r = importarExtrato(atual, lerExtratoBpi(await lerPdf(ficheiro)))
-      atualizar(r.estado)
+      let corrente = atual
+      let novos = 0
+      let repetidos = 0
+      const falhas: string[] = []
+      for (const ficheiro of ficheiros) {
+        try {
+          const r = importarExtrato(corrente, lerExtratoBpi(await lerPdf(ficheiro)))
+          corrente = r.estado
+          novos += r.novos
+          repetidos += r.repetidos
+        } catch (e) {
+          console.error('Importar extrato:', e)
+          const motivo = e instanceof ExtratoInvalido ? e.message : 'Não foi possível ler este PDF. Confirma que é um extrato do BPI, em texto e sem palavra-passe.'
+          falhas.push(ficheiros.length > 1 ? `${ficheiro.name}: ${motivo}` : motivo)
+        }
+      }
+      if (falhas.length) setErro(falhas.join(' '))
+      if (falhas.length === ficheiros.length) return
+      atualizar(corrente)
       setMesEscolhido(null)
       let sugeridos = 0
       let semIa = false
       try {
-        const s = await sugerirCategorias(r.estado, pedirLocal)
+        const s = await sugerirCategorias(corrente, pedirLocal)
         sugeridos = s.sugeridos
-        atualizar(s.estado)
+        atualizar(aplicarSugestoes(maisRecente.current ?? corrente, s.estado))
       } catch (e) {
         semIa = true
         console.error('Sugestões de categorias:', e)
       }
+      const lidos = ficheiros.length - falhas.length
       setAviso(
-        `Saldos verificados. ${r.novos} movimentos novos e ${r.repetidos} já importados.`
+        `${ficheiros.length > 1 ? `${lidos} de ${ficheiros.length} extratos importados. ` : ''}Saldos verificados. ${novos} movimentos novos e ${repetidos} já importados.`
         + (sugeridos ? ` O modelo local sugeriu a categoria de ${sugeridos}.` : '')
         + (semIa ? ' O modelo local não respondeu, por isso escolhe as categorias à mão.' : ''),
       )
-    } catch (e) {
-      setErro(e instanceof ExtratoInvalido ? e.message : 'Não foi possível ler este PDF. Confirma que é um extrato do BPI, sem palavra-passe.')
-      console.error('Importar extrato:', e)
     } finally {
       setOcupado(false)
       if (campo.current) campo.current.value = ''
@@ -222,7 +251,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     atualizar(limpo)
     try {
       const s = await sugerirCategorias(limpo, pedirLocal)
-      atualizar(s.estado)
+      atualizar(aplicarSugestoes(maisRecente.current ?? limpo, s.estado))
       setAviso(`O modelo local sugeriu a categoria de ${s.sugeridos} movimentos. Os restantes ficam para escolheres.`)
     } catch (e) {
       console.error('Sugestões de categorias:', e)
@@ -246,14 +275,12 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
   }
 
   function escolher(e: ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]
-    if (f) void importar(f)
+    void importar([...(e.target.files ?? [])])
   }
 
   function largar(e: DragEvent) {
     e.preventDefault()
-    const f = e.dataTransfer.files[0]
-    if (f) void importar(f)
+    void importar([...e.dataTransfer.files])
   }
 
   function exportar() {
@@ -282,6 +309,16 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     <button type="button" key={id} className="separador" aria-pressed={vista === id} onClick={() => setVista(id)}>{nome}</button>
   )
 
+  if (parte !== 'geral') {
+    return (
+      <div className="pagina">
+        <h2 className="titulo-pagina">{parte === 'objetivos' ? 'Objetivos' : 'Investimentos'}</h2>
+        {erro ? <p role="alert" className="erro">{erro}</p> : null}
+        <OrcamentoView key={parte} parte={parte} estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
+      </div>
+    )
+  }
+
   return (
     <div className="pagina">
       <div className="dia-topo">
@@ -298,17 +335,17 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       <section className="cartao zona-importar" onDragOver={(e) => e.preventDefault()} onDrop={largar}>
         <div>
           <h3>Importar extrato do BPI</h3>
-          <p className="detalhe">Larga aqui o PDF ou escolhe o ficheiro. Os movimentos ficam cifrados, só neste computador.</p>
+          <p className="detalhe">Larga aqui os PDF ou escolhe um ou vários. Os movimentos ficam cifrados, só neste computador.</p>
         </div>
         <label className={`botao-ficheiro${ocupado ? ' ocupado' : ''}`}>
           {ocupado ? 'A importar…' : 'Escolher PDF'}
-          <input ref={campo} className="so-leitor" type="file" accept="application/pdf,.pdf" disabled={ocupado} onChange={escolher} />
+          <input ref={campo} className="so-leitor" type="file" accept="application/pdf,.pdf" multiple disabled={ocupado} onChange={escolher} />
         </label>
       </section>
       {erro ? <p role="alert" className="erro">{erro}</p> : null}
       {aviso ? <p role="status" className="detalhe">{aviso}</p> : null}
 
-      {resumo ? (
+      {resumo && vista !== 'orcamento' ? (
         <section className="faixa" aria-label="Resumo do mês">
           <div><span>Entradas</span><strong>{formatarEuros(resumo.entradas.total)}</strong></div>
           <div><span>Despesas</span><strong>{formatarEuros(resumo.despesas.total)}</strong></div>
@@ -317,13 +354,17 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         </section>
       ) : null}
 
-      {resumo || associacoes.length ? (
-        <div className="navegacao" role="group" aria-label="Vista">
-          {separador('despesas', 'Despesas')}
-          {separador('entradas', 'Entradas')}
-          {separador('associacoes', `Associações (${associacoes.length})`)}
-        </div>
-      ) : <p className="vazio">Ainda não importaste nenhum extrato.</p>}
+      <div className="navegacao" role="group" aria-label="Vista">
+        {resumo ? separador('despesas', 'Despesas') : null}
+        {resumo ? separador('entradas', 'Entradas') : null}
+        {resumo || associacoes.length ? separador('associacoes', `Associações (${associacoes.length})`) : null}
+        {separador('orcamento', 'Orçamento')}
+      </div>
+      {!resumo && !associacoes.length ? <p className="vazio">Ainda não importaste nenhum extrato.</p> : null}
+
+      {vista === 'orcamento' ? (
+        <OrcamentoView estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
+      ) : null}
 
       {vista === 'despesas' && resumo ? (
         <>

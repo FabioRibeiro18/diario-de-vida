@@ -1,7 +1,7 @@
 import { somarDias } from '../dados/resumoDia'
 import { lerPlano } from '../passadeira/passadeira'
 
-export type Evento = { tipo: 'treino' | 'pesagem'; data: string; inicio: string; dataFim: string; fim: string; titulo: string; detalhes: string }
+export type Evento = { tipo: 'treino' | 'pesagem' | 'pessoal'; id?: string; data: string; inicio: string; dataFim: string; fim: string; titulo: string; detalhes: string }
 export type Preferencias = { treino?: { hora?: unknown }; pesoSemana?: { enabled?: unknown; dia?: unknown; hora?: unknown } } | null
 
 function hora(v: unknown, reserva: string): string {
@@ -17,13 +17,37 @@ export function fimDoEvento(data: string, inicio: string, minutos: number): { da
   }
 }
 
+const virgula = (n: number) => String(n).replace('.', ',')
+
 function diaDaSemana(data: string): number {
   const [a, m, d] = data.split('-').map(Number)
   return new Date(a, m - 1, d).getDay()
 }
 
-export function recolherEventos(plano: string | null, prefs: Preferencias, hoje: string): Evento[] {
+export type EventoPessoal = { id: string; titulo: string; data: string; inicio: string; minutos: number; notas: string }
+
+export function validarPessoais(v: unknown): EventoPessoal[] {
+  if (!Array.isArray(v)) return []
+  return v.filter((e): e is EventoPessoal => !!e && typeof e.id === 'string' && typeof e.titulo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(String(e.data)) && /^\d{2}:\d{2}$/.test(String(e.inicio)))
+}
+
+export function novoEventoPessoal(c: { titulo: string; data: string; inicio: string; minutos: string; notas: string }, hoje: string, id: string): { evento: EventoPessoal } | { erro: string } {
+  const titulo = c.titulo.replace(/\s+/g, ' ').trim()
+  if (!titulo) return { erro: 'Escreve o título do evento.' }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data) || c.data < hoje) return { erro: 'Escolhe uma data de hoje em diante.' }
+  if (!/^\d{2}:\d{2}$/.test(c.inicio)) return { erro: 'Escolhe a hora do evento.' }
+  const minutos = Number(c.minutos)
+  if (!Number.isInteger(minutos) || minutos < 5 || minutos > 1440) return { erro: 'A duração deve estar entre 5 e 1440 minutos.' }
+  return { evento: { id, titulo, data: c.data, inicio: c.inicio, minutos, notas: c.notas.trim() } }
+}
+
+export function recolherEventos(plano: string | null, prefs: Preferencias, hoje: string, pessoais: EventoPessoal[] = []): Evento[] {
   const eventos: Evento[] = []
+  for (const e of pessoais) {
+    if (e.data < hoje) continue
+    const fim = fimDoEvento(e.data, e.inicio, e.minutos)
+    eventos.push({ tipo: 'pessoal', id: e.id, data: e.data, inicio: e.inicio, dataFim: fim.data, fim: fim.hora, titulo: e.titulo, detalhes: e.notas })
+  }
   const horaTreino = hora(prefs?.treino?.hora, '18:00')
   for (const s of plano ? lerPlano(plano, hoje) : []) {
     if (s.data < hoje || s.descanso) continue
@@ -34,8 +58,8 @@ export function recolherEventos(plano: string | null, prefs: Preferencias, hoje:
       inicio: horaTreino,
       dataFim: fim.data,
       fim: fim.hora,
-      titulo: s.distancia ? `Treino · ${s.distancia} km` : 'Treino',
-      detalhes: [s.distancia ? `${s.distancia} km` : '', s.minutos ? `${s.minutos} min` : '', 'Plano semanal do Diário de Vida'].filter(Boolean).join(' · '),
+      titulo: s.distancia ? `Treino · ${virgula(s.distancia)} km` : 'Treino',
+      detalhes: [s.distancia ? `${virgula(s.distancia)} km` : '', s.minutos ? `${s.minutos} min` : '', 'Plano semanal do Diário de Vida'].filter(Boolean).join(' · '),
     })
   }
   const peso = prefs?.pesoSemana
@@ -49,7 +73,7 @@ export function recolherEventos(plano: string | null, prefs: Preferencias, hoje:
       eventos.push({ tipo: 'pesagem', data, inicio: horaPeso, dataFim: fim.data, fim: fim.hora, titulo: 'Pesagem semanal', detalhes: 'Registo do peso no Diário de Vida' })
     }
   }
-  return eventos.sort((a, b) => `${a.data}${a.inicio}`.localeCompare(`${b.data}${b.inicio}`)).slice(0, 12)
+  return eventos.sort((a, b) => `${a.data}${a.inicio}`.localeCompare(`${b.data}${b.inicio}`)).slice(0, 30)
 }
 
 function digitos(s: string): string {
@@ -104,7 +128,7 @@ export function gerarIcs(eventos: Evento[], agora: Date): string {
   for (const e of eventos) {
     linhas.push(
       'BEGIN:VEVENT',
-      `UID:dv-${e.tipo}-${e.data}@diariodevida.local`,
+      `UID:dv-${e.tipo}-${e.id ?? e.data}@diariodevida.local`,
       `DTSTAMP:${carimbo}`,
       `DTSTART;TZID=Europe/Lisbon:${digitos(e.data)}T${digitos(e.inicio)}00`,
       `DTEND;TZID=Europe/Lisbon:${digitos(e.dataFim)}T${digitos(e.fim)}00`,

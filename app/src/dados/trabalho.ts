@@ -6,14 +6,6 @@ export const BANCO_INICIO = '2026-03-04'
 const JORNADA_MIN = 480
 const ALMOCO_PADRAO_MIN = 60
 
-export const HUMORES_TRABALHO = [
-  '😫 Muito stressante',
-  '😕 Difícil mas gerível',
-  '😐 Normal',
-  '😊 Produtivo e positivo',
-  '🚀 Excelente, fluí muito',
-]
-
 export function paraMinutos(t: unknown): number | null {
   if (typeof t !== 'string' || !t.includes(':')) return null
   const partes = t.split(':').map(Number)
@@ -71,22 +63,3 @@ export function formatarSaldo(min: number): string {
 }
 
 // ── Exercício ──
-
-const ICONES: Record<string, string> = {
-  correr: '🏃',
-  caminhada: '🚶',
-  ciclismo: '🚴',
-  natação: '🏊',
-  yoga: '🧘',
-  musculação: '💪',
-  alongamento: '🤸',
-}
-
-export const INTENSIDADES = ['Leve', 'Moderado', 'Intenso']
-
-export function novoExercicio(nome: string, minutos: string, intensidade: string): Record<string, unknown> | null {
-  const limpo = nome.trim()
-  if (!limpo) return null
-  const icon = Object.entries(ICONES).find(([k]) => limpo.toLowerCase().includes(k))?.[1] ?? '🏃'
-  return { name: limpo, duration: Math.max(0, Number.parseInt(minutos, 10) || 0), intensity: intensidade, icon }
-}

@@ -1,8 +1,10 @@
+import { lerPedidoCompra } from './comprasChat'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { KeyValue } from '../dados/dayStore'
 import { ChatPage } from './ChatPage'
+import { lerConversas } from './conversas'
 import { calcularCalorias, carregarChat, contextoDoDia, extrairJson, guardarChat, mensagemErroIa, montarPromptChat, type MensagemChat, type PedirIa } from './ia'
 
 function memoria(): KeyValue {
@@ -93,7 +95,7 @@ describe('ChatPage', () => {
     const { user, campo } = montar(pedir)
     await user.type(campo, 'Bom dia{Enter}')
     expect(await screen.findByText('Olá')).toBeInTheDocument()
-    expect(screen.getByText('Bom dia')).toBeInTheDocument()
+    expect(screen.getByText('Bom dia', { selector: '.chat-msg' })).toBeInTheDocument()
     expect(document.querySelector('.chat-log img')).toBeNull()
     expect(campo).toHaveValue('')
     expect(pedir.mock.calls[0][0].userPrompt).toContain('ctx')
@@ -111,17 +113,93 @@ describe('ChatPage', () => {
     const { user, campo } = montar(vi.fn().mockRejectedValue(new Error('Limite diário.')))
     await user.type(campo, 'Oi{Enter}')
     expect(await screen.findByText(/Limite diário/)).toBeInTheDocument()
-    expect(screen.getByText('Oi')).toBeInTheDocument()
+    expect(screen.getByText('Oi', { selector: '.chat-msg' })).toBeInTheDocument()
   })
 
-  it('limpar pede confirmação', async () => {
+  it('a conversa antiga passa para a lista e apagar pede confirmação', async () => {
     const s = memoria()
     guardarChat(s, 'u', [{ role: 'user', text: 'Antiga', at: 1 }])
     const { user } = montar(vi.fn(), s)
-    await user.click(screen.getByRole('button', { name: 'Limpar conversa' }))
-    expect(screen.getByText('Antiga')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Confirmar limpeza' }))
+    expect(screen.getByRole('button', { name: 'Antiga' })).toHaveAttribute('aria-current', 'true')
+    await user.click(screen.getByRole('button', { name: 'Apagar conversa' }))
+    expect(screen.getAllByText('Antiga').length).toBeGreaterThan(0)
+    await user.click(screen.getByRole('button', { name: 'Confirmar: apagar' }))
     await waitFor(() => expect(screen.queryByText('Antiga')).toBeNull())
-    expect(carregarChat(s, 'u')).toEqual([])
+    expect(lerConversas(s, 'u')).toEqual([])
+  })
+
+  it('guarda várias conversas e retoma-as', async () => {
+    const pedir = vi.fn().mockResolvedValue('Resposta')
+    const { user, campo, storage } = montar(pedir)
+    await user.type(campo, 'Primeira pergunta{Enter}')
+    await screen.findByText('Resposta')
+    await user.click(screen.getByRole('button', { name: 'Nova conversa' }))
+    expect(screen.queryByText('Resposta')).toBeNull()
+    await user.type(campo, 'Segunda pergunta{Enter}')
+    await screen.findByText('Resposta')
+    expect(pedir.mock.calls[1][0].userPrompt).not.toContain('Primeira pergunta')
+    await user.click(screen.getByRole('button', { name: 'Primeira pergunta' }))
+    expect(screen.queryByText('Segunda pergunta', { selector: '.chat-msg' })).toBeNull()
+    expect(screen.getByText('Primeira pergunta', { selector: '.chat-msg' })).toBeInTheDocument()
+    expect(lerConversas(storage, 'u').map((c) => c.titulo)).toEqual(['Segunda pergunta', 'Primeira pergunta'])
+  })
+
+  it('a resposta fica na conversa certa se mudares a meio', async () => {
+    let responder: (t: string) => void = () => {}
+    const pedir = vi.fn(() => new Promise<string>((r) => { responder = r }))
+    const { user, campo, storage } = montar(pedir)
+    await user.type(campo, 'Lenta{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Nova conversa' }))
+    responder('Chegou')
+    await waitFor(() => expect(lerConversas(storage, 'u')[0].mensagens).toHaveLength(2))
+    expect(screen.queryByText('Chegou')).toBeNull()
+  })
+
+  it('dá um nome à IA e diz-lho no pedido', async () => {
+    const pedir = vi.fn().mockResolvedValue('Olá')
+    const { user, campo } = montar(pedir)
+    await user.click(screen.getByRole('button', { name: 'Dar nome' }))
+    await user.type(screen.getByRole('textbox', { name: 'Nome da IA' }), 'Nora')
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(screen.getByRole('heading', { name: 'Nora' })).toBeInTheDocument()
+    await user.type(campo, 'Oi{Enter}')
+    await screen.findByText('Olá')
+    expect(pedir.mock.calls[0][0].systemPrompt).toContain('Chamas-te Nora.')
+  })
+
+  it('adiciona à lista quando lhe pedem, com Anular, e não conversa nesse caso', async () => {
+    const anular = vi.fn()
+    const adicionar = vi.fn(async () => anular)
+    const pedir = vi.fn().mockResolvedValue('{"itens":[{"nome":"leite","qty":"2","loja":"Continente"},{"nome":"caviar"}]}')
+    render(<ChatPage uid="u" storage={memoria()} pedir={pedir} contexto={() => 'ctx'} aviso="" adicionarCompras={adicionar} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Mensagem' }), 'adiciona 2 de leite à lista do Continente{Enter}')
+    expect(await screen.findByText(/Adicionei à lista de compras: leite \(2\) · Continente\./)).toBeInTheDocument()
+    expect(adicionar).toHaveBeenCalledWith([{ nome: 'leite', qty: '2', loja: 'Continente' }])
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    expect(anular).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText(/Anulei/)).toBeInTheDocument()
+  })
+
+  it('descarta produtos, lojas e quantidades que não estão no pedido', async () => {
+    const pedir = vi.fn().mockResolvedValue('{"itens":[{"nome":"leite","qty":"2","loja":"Continente"},{"nome":"pão","qty":"1","loja":"Mercadona"},{"nome":"iogurtes","qty":"3","loja":"Lidl"}]}')
+    expect(await lerPedidoCompra('acrescenta à lista 3 iogurtes, pão da Mercadona', pedir)).toEqual([
+      { nome: 'pão', qty: '', loja: 'Mercadona' },
+      { nome: 'iogurtes', qty: '3', loja: '' },
+    ])
+  })
+
+  it('não mexe na lista se não perceber o pedido, e conversa quando não é um pedido', async () => {
+    const adicionar = vi.fn(async () => vi.fn())
+    const pedir = vi.fn().mockResolvedValueOnce('{"itens":[{"nome":"caviar"}]}').mockResolvedValue('Resposta normal')
+    render(<ChatPage uid="u" storage={memoria()} pedir={pedir} contexto={() => 'ctx'} aviso="" adicionarCompras={adicionar} />)
+    const user = userEvent.setup()
+    const campo = screen.getByRole('textbox', { name: 'Mensagem' })
+    await user.type(campo, 'adiciona coisas à lista{Enter}')
+    expect(await screen.findByText(/A lista não foi alterada/)).toBeInTheDocument()
+    expect(adicionar).not.toHaveBeenCalled()
+    await user.type(campo, 'como está o tempo{Enter}')
+    expect(await screen.findByText('Resposta normal')).toBeInTheDocument()
+    expect(adicionar).not.toHaveBeenCalled()
   })
 })

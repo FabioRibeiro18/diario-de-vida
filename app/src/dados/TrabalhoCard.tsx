@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
 import type { DiaDatado } from './pesoSono'
-import { HUMORES_TRABALHO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
+import { bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
 
 type Props = {
   dia: DayData
@@ -10,7 +10,7 @@ type Props = {
   onGuardar: (patch: DayData) => void
 }
 
-const CAMPOS = ['workStart', 'workEnd', 'lunchStart', 'lunchEnd', 'workMood', 'workFocus', 'workNotes'] as const
+const CAMPOS = ['workStart', 'workEnd', 'lunchStart', 'lunchEnd', 'workNotes'] as const
 type Campo = (typeof CAMPOS)[number]
 
 function lerCampo(dia: DayData, campo: Campo): string {
@@ -28,8 +28,6 @@ function FormTrabalho({ dia, horaAgora, onGuardar }: Omit<Props, 'todosOsDias'>)
     if (Object.keys(patch).length) onGuardar(patch)
   }
 
-  const humores = form.workMood && !HUMORES_TRABALHO.includes(form.workMood) ? [form.workMood, ...HUMORES_TRABALHO] : HUMORES_TRABALHO
-
   return (
     <form className="form-campos" onSubmit={submeter}>
       <div className="campo-hora">
@@ -42,14 +40,6 @@ function FormTrabalho({ dia, horaAgora, onGuardar }: Omit<Props, 'todosOsDias'>)
       </div>
       <label>Início do almoço<input name="almoco-inicio" type="time" autoComplete="off" value={form.lunchStart} onChange={(e) => mudar('lunchStart', e.target.value)} /></label>
       <label>Fim do almoço<input name="almoco-fim" type="time" autoComplete="off" value={form.lunchEnd} onChange={(e) => mudar('lunchEnd', e.target.value)} /></label>
-      <label>
-        Como correu
-        <select name="humor" value={form.workMood} onChange={(e) => mudar('workMood', e.target.value)}>
-          <option value="">Sem registo</option>
-          {humores.map((h) => <option key={h} value={h}>{h}</option>)}
-        </select>
-      </label>
-      <label>Foco (1 a 10)<input name="foco" type="number" min="1" max="10" autoComplete="off" value={form.workFocus} onChange={(e) => mudar('workFocus', e.target.value)} /></label>
       <label className="campo-inteiro">Notas<textarea name="notas" rows={3} autoComplete="off" value={form.workNotes} onChange={(e) => mudar('workNotes', e.target.value)} /></label>
       <button type="submit" className="secundario campo-inteiro">Guardar trabalho</button>
     </form>

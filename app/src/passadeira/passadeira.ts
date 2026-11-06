@@ -214,6 +214,70 @@ export function concluirSessao(s: SessaoPlano): DayData | null {
   return Object.keys(patch).length ? patch : null
 }
 
+// ── Gerar plano a partir do histórico ──
+
+export type Historico = {
+  sessoes: number
+  kmTotal: number
+  minutosTotal: number
+  velocidadeMedia: number
+  minutosRecentes: number
+  kmRecentes: number
+  velocidadeRecente: number
+  porSemana: number
+}
+
+const SESSOES_RECENTES = 8
+
+// Só conta sessões com tempo e distância: sem os dois não há velocidade.
+export function analisarHistorico(dias: DiaDatado[], hoje: string): Historico | null {
+  const validas = dias
+    .filter((d) => d.data <= hoje && num(d.dados.treadmillTime) > 0 && num(d.dados.treadmillDistance) > 0)
+    .sort((a, b) => a.data.localeCompare(b.data))
+  if (!validas.length) return null
+  const somar = (lista: DiaDatado[], campo: string) => lista.reduce((t, d) => t + num(d.dados[campo]), 0)
+  const recentes = validas.slice(-SESSOES_RECENTES)
+  const kmTotal = somar(validas, 'treadmillDistance')
+  const minutosTotal = somar(validas, 'treadmillTime')
+  const kmR = somar(recentes, 'treadmillDistance')
+  const minR = somar(recentes, 'treadmillTime')
+  const limite = somarDias(hoje, -28)
+  return {
+    sessoes: validas.length,
+    kmTotal,
+    minutosTotal,
+    velocidadeMedia: velocidade(minutosTotal, kmTotal),
+    minutosRecentes: minR / recentes.length,
+    kmRecentes: kmR / recentes.length,
+    velocidadeRecente: velocidade(minR, kmR),
+    porSemana: Math.round(validas.filter((d) => d.data > limite).length / 4),
+  }
+}
+
+const PADROES: Record<number, number[]> = { 3: [0, 2, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4], 6: [0, 1, 2, 3, 4, 5] }
+
+// Sete dias: mantém a velocidade real das últimas sessões e acrescenta 1 minuto por sessão.
+export function gerarPlano(h: Historico, dias: DiaDatado[], hoje: string): string {
+  const deHoje = dias.find((d) => d.data === hoje)?.dados
+  const inicio = treinou(deHoje) ? somarDias(hoje, 1) : hoje
+  const padrao = PADROES[Math.min(6, Math.max(3, h.porSemana))]
+  const base = Math.round(h.minutosRecentes)
+  let sessao = 0
+  const linhas: string[] = []
+  for (let i = 0; i < 7; i += 1) {
+    const data = somarDias(inicio, i)
+    if (!padrao.includes(i)) {
+      linhas.push(`${data}: Descanso`)
+      continue
+    }
+    const minutos = base + sessao
+    const km = (h.velocidadeRecente * minutos) / 60
+    linhas.push(`${data}: ${km.toFixed(2).replace('.', ',')} km, ${minutos} min, ${h.velocidadeRecente.toFixed(1).replace('.', ',')} km/h`)
+    sessao += 1
+  }
+  return linhas.join('\n')
+}
+
 export function hojeLocal(): string {
   return dataLocal(new Date())
 }

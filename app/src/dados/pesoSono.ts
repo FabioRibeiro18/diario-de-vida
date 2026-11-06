@@ -52,16 +52,6 @@ export function faltaParaObjetivo(peso: unknown, objetivo: unknown): string | nu
   return dif > 0 ? `Faltam ${formatarNumero(dif)} kg para o objetivo` : `${formatarNumero(-dif)} kg abaixo do objetivo`
 }
 
-export function ultimosPesos(historico: DiaDatado[], limite = 7): { data: string; peso: number }[] {
-  const out: { data: string; peso: number }[] = []
-  for (const h of historico) {
-    const peso = paraNumero(h.dados.weight)
-    if (peso) out.push({ data: h.data, peso })
-    if (out.length === limite) break
-  }
-  return out
-}
-
 const LIMITES: Record<'peso' | 'altura' | 'objetivo', [number, number, string]> = {
   peso: [20, 400, 'O peso deve estar entre 20 e 400 kg.'],
   altura: [50, 250, 'A altura deve estar entre 50 e 250 cm.'],

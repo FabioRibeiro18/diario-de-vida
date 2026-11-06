@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
+import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,
   LOJAS,
   adicionarItem,
   alternarItem,
+  definirLink,
   formatarEuros,
+  importarLinhas,
+  lerTextoLista,
   lerValor,
   limparComprados,
   mesDe,
+  normalizar,
+  produtosConhecidos,
+  produtosHabituais,
   registarCompra,
   removerCompra,
   removerItem,
@@ -18,10 +25,93 @@ import {
   type ListaStore,
   type Mes,
 } from './lista'
+import { estimarPrecos, guardarLidos, guardarPrecos, lerEmFalta, lerLidos, lerPrecos, lerProduto, validarLink, type PrecoLido } from './precos'
 
 const FORMATO = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
-type Props = { store: ListaStore; hoje: string; copiar: (texto: string) => Promise<void> }
+type Props = {
+  store: ListaStore
+  hoje: string
+  copiar: (texto: string) => Promise<void>
+  guardarFicheiro: (nome: string, conteudo: string, tipo?: string) => void
+  uid: string
+  armazem: { getItem(k: string): string | null; setItem(k: string, v: string): void }
+  pedirLocal: PedirIa
+  lerPagina: (url: string) => Promise<string>
+}
+
+// Em destaque antes do nome: um número simples lê-se como "2 ×", o resto (1 kg) fica como foi escrito.
+function Quantidade({ qty }: { qty: string }) {
+  if (!qty) return null
+  return <span className="quantidade">{/^\d+$/.test(qty) ? `${qty} ×` : qty}</span>
+}
+
+function textoLido(l: PrecoLido): string {
+  const [, m, d] = l.data.split('-')
+  const quando = `${Number(d)}/${Number(m)}`
+  if (l.centimos === null) return `Preço não encontrado · ${quando}`
+  return `${formatarEuros(l.centimos)} · ${l.origem === 'manual' ? 'escrito por ti' : l.loja} · ${quando}`
+}
+
+function FormPreco({ nome, link, onLink, onLerAgora, onManual }: {
+  nome: string
+  link: string
+  onLink: (link: string) => void
+  onLerAgora: (link: string) => Promise<boolean>
+  onManual: (centimos: number) => void
+}) {
+  const [endereco, setEndereco] = useState(link)
+  const [valor, setValor] = useState('')
+  const [erro, setErro] = useState('')
+  const [estado, setEstado] = useState('')
+
+  async function guardar(e: FormEvent) {
+    e.preventDefault()
+    if (!endereco.trim()) {
+      onLink('')
+      setErro('')
+      setEstado('Link retirado.')
+      return
+    }
+    const r = validarLink(endereco)
+    if ('erro' in r) {
+      setErro(r.erro)
+      return
+    }
+    setErro('')
+    setEstado('A ler o preço…')
+    const lido = await onLerAgora(r.link)
+    onLink(r.link)
+    setEstado(lido ? 'Preço lido.' : 'Não encontrei o preço nesta página.')
+  }
+
+  function escrever(e: FormEvent) {
+    e.preventDefault()
+    const c = lerValor(valor)
+    if (c === null) {
+      setErro('Escreve o preço, por exemplo 1,50.')
+      return
+    }
+    setErro('')
+    setValor('')
+    onManual(c)
+  }
+
+  return (
+    <div className="form-preco">
+      <form className="form-lista-curta" onSubmit={(e) => void guardar(e)}>
+        <input name="link" type="url" autoComplete="off" aria-label={`Link de ${nome}`} placeholder="https://… página do produto na loja" value={endereco} onChange={(e) => setEndereco(e.target.value)} />
+        <button type="submit" className="secundario">Guardar e ler</button>
+      </form>
+      <form className="form-lista-curta" onSubmit={escrever}>
+        <input name="preco" inputMode="decimal" autoComplete="off" aria-label={`Preço de ${nome}`} placeholder="Ou escreve o preço" value={valor} onChange={(e) => setValor(e.target.value)} />
+        <button type="submit" className="secundario">Guardar preço</button>
+      </form>
+      {erro ? <p role="alert" className="erro">{erro}</p> : null}
+      <small role="status">{estado}</small>
+    </div>
+  )
+}
 type Desfazer = { texto: string; chave: string; mes: Mes }
 
 function novo() {
@@ -85,13 +175,22 @@ function FormCompra({ chave, hoje, temComprados, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
   const [nome, setNome] = useState('')
   const [qty, setQty] = useState('')
   const [cat, setCat] = useState('auto')
+  const [loja, setLoja] = useState('')
+  const [aImportar, setAImportar] = useState(false)
+  const [textoImportar, setTextoImportar] = useState('')
+  const [precos, setPrecos] = useState(() => lerPrecos(armazem, uid))
+  const aEstimar = useRef(false)
+  const [lidos, setLidos] = useState(() => lerLidos(armazem, uid))
+  const [aEditarPreco, setAEditarPreco] = useState<string | null>(null)
+  const aLerPaginas = useRef(false)
+  const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
@@ -103,13 +202,66 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
     return () => window.removeEventListener('online', voltou)
   }, [store])
 
-  const chave = chaveDe(ano, mesN)
+  const mesAtual = hoje.slice(0, 7)
   const lista = store.obter()
+  const conhecidos = produtosConhecidos(lista)
+  const haProdutos = conhecidos.length > 0
+
+  // uma vez por mês, em segundo plano e só com o modelo local; se falhar, tenta quando a página voltar a abrir
+  useEffect(() => {
+    if (precos.mes === mesAtual || !haProdutos || aEstimar.current) return
+    aEstimar.current = true
+    estimarPrecos(produtosConhecidos(store.obter()), mesAtual, pedirLocal).then((p) => {
+      guardarPrecos(armazem, uid, p)
+      setPrecos(p)
+    }).catch(() => {
+      // sem modelo local, a lista funciona na mesma
+    }).finally(() => {
+      aEstimar.current = false
+    })
+  }, [precos.mes, mesAtual, haProdutos, store, pedirLocal, armazem, uid])
+
+  function gravarLido(nomeProduto: string, preco: PrecoLido) {
+    const novos = { ...lidosAtuais.current, [normalizar(nomeProduto)]: preco }
+    lidosAtuais.current = novos
+    guardarLidos(armazem, uid, novos)
+    setLidos(novos)
+  }
+
+  // uma vez por mês, para os produtos com link; uma falha fica assinalada em vez de um preço inventado
+  const comLink = conhecidos.flatMap((p) => (p.link ? [{ nome: p.name, link: p.link }] : []))
+  const chaveLinks = JSON.stringify(comLink)
+  useEffect(() => {
+    if (aLerPaginas.current) return
+    aLerPaginas.current = true
+    void lerEmFalta(JSON.parse(chaveLinks), lidosAtuais.current, mesAtual, hoje, lerPagina, pedirLocal, (nomeProduto, preco) => {
+      const novos = { ...lidosAtuais.current, [normalizar(nomeProduto)]: preco }
+      lidosAtuais.current = novos
+      guardarLidos(armazem, uid, novos)
+      setLidos(novos)
+    }).finally(() => {
+      aLerPaginas.current = false
+    })
+  }, [chaveLinks, mesAtual, hoje, lerPagina, pedirLocal, armazem, uid])
+
+  const chave = chaveDe(ano, mesN)
   const mes = mesDe(lista, chave)
   const titulo = FORMATO.format(new Date(ano, mesN, 1))
   const pendentes = mes.items.filter((x) => !x.done)
   const comprados = mes.items.filter((x) => x.done)
   const total = mes.buys.reduce((s, b) => s + b.amount, 0)
+  const habituais = produtosHabituais(lista, chave)
+  const lojas = [...new Set([...LOJAS.filter((l) => l.id !== 'normal').map((l) => l.nome), ...conhecidos.map((p) => p.store).filter(Boolean)])]
+  const lidoDe = (nomeProduto: string): PrecoLido | undefined => lidos[normalizar(nomeProduto)]
+  // um preço lido ou escrito vale mais do que a estimativa do modelo
+  const precoDe = (nomeProduto: string) => lidoDe(nomeProduto)?.centimos ?? precos.porProduto[normalizar(nomeProduto)]
+  const textoPreco = (nomeProduto: string) => {
+    const l = lidoDe(nomeProduto)
+    if (l) return textoLido(l)
+    const e = precos.porProduto[normalizar(nomeProduto)]
+    return e ? `≈ ${formatarEuros(e)}` : ''
+  }
+  const estimativa = pendentes.reduce((s, x) => s + (precoDe(x.name) ?? 0), 0)
   const anteriorD = new Date(ano, mesN - 1, 1)
   const anterior = chaveDe(anteriorD.getFullYear(), anteriorD.getMonth())
 
@@ -133,14 +285,46 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
       campoNome.current?.focus()
       return
     }
-    const r = adicionarItem(lista, chave, nome, qty, cat, novo())
+    const r = adicionarItem(lista, chave, nome, qty, cat, novo(), loja)
     store.alterar(() => r.lista)
     setAviso(r.repetido ? `«${r.repetido}» já está na lista.` : '')
     setDesfazer(null)
     setNome('')
     setQty('')
     setCat('auto')
+    setLoja('')
     campoNome.current?.focus()
+  }
+
+  function exportarLista() {
+    setDesfazer(null)
+    const texto = textoDaLista(mes, titulo)
+    if (!texto) {
+      setAviso('Não há nada por comprar para exportar.')
+      return
+    }
+    guardarFicheiro(`lista-de-compras-${chave}.txt`, texto, 'text/plain;charset=utf-8')
+    setAviso('Lista exportada.')
+  }
+
+  function importarTexto(e: FormEvent) {
+    e.preventDefault()
+    const linhas = lerTextoLista(textoImportar)
+    if (!linhas.length) {
+      setDesfazer(null)
+      setAviso('Não encontrei produtos nesse texto.')
+      return
+    }
+    const r = importarLinhas(lista, chave, linhas, novo)
+    const resumo = `${r.adicionados} ${r.adicionados === 1 ? 'produto adicionado' : 'produtos adicionados'}${r.repetidos ? `, ${r.repetidos} já na lista` : ''}`
+    comDesfazer(resumo, () => store.alterar(() => r.lista))
+    setTextoImportar('')
+    setAImportar(false)
+  }
+
+  async function lerFicheiro(ficheiro: File | undefined) {
+    if (!ficheiro) return
+    setTextoImportar(await ficheiro.text())
   }
 
   function trazer() {
@@ -199,16 +383,41 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
       <div className="dia-colunas">
         <main className="dia-principal">
         <section className="cartao">
-          <h3>Por comprar ({pendentes.length})</h3>
+          <div className="momento-topo">
+            <h3>Por comprar ({pendentes.length})</h3>
+            {estimativa > 0 ? <small title="Soma os preços lidos, os escritos por ti e as estimativas do modelo local">Total aproximado {formatarEuros(estimativa)}</small> : null}
+          </div>
           <form className="form-lista" onSubmit={adicionar}>
-            <input ref={campoNome} name="item" autoComplete="off" aria-label="Item" placeholder="O que falta comprar…" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input ref={campoNome} name="item" autoComplete="off" list="produtos-conhecidos" aria-label="Item" placeholder="O que falta comprar…" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <datalist id="produtos-conhecidos">{conhecidos.map((p) => <option key={p.name} value={p.name} />)}</datalist>
             <input name="quantidade" autoComplete="off" aria-label="Quantidade" placeholder="Qtd." value={qty} onChange={(e) => setQty(e.target.value)} />
             <select name="categoria" aria-label="Categoria" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="auto">Automático</option>
               {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
+            <input name="loja-item" autoComplete="off" list="lojas-conhecidas" aria-label="Loja do produto" placeholder="Loja" value={loja} onChange={(e) => setLoja(e.target.value)} />
+            <datalist id="lojas-conhecidas">{lojas.map((l) => <option key={l} value={l} />)}</datalist>
             <button type="submit" className="secundario">Adicionar</button>
           </form>
+
+          {habituais.length ? (
+            <div className="sugestoes" role="group" aria-label="Produtos habituais">
+              {habituais.map((p) => (
+                <button
+                  type="button"
+                  className="sugestao"
+                  key={p.name}
+                  aria-label={`Adicionar ${p.name}`}
+                  onClick={() => {
+                    const r = adicionarItem(lista, chave, p.name, '', 'auto', novo())
+                    store.alterar(() => r.lista)
+                    setDesfazer(null)
+                    setAviso('')
+                  }}
+                >+ {p.name}</button>
+              ))}
+            </div>
+          ) : null}
 
           {pendentes.length === 0 ? <p className="vazio lista-vazia">Nada por comprar neste mês.</p> : CATEGORIAS.map((c) => {
             const itens = pendentes.filter((x) => x.cat === c.id)
@@ -220,9 +429,24 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
                     <li key={x.id}>
                       <label className="opcao item-nome">
                         <input type="checkbox" checked={false} onChange={() => store.alterar((l) => alternarItem(l, chave, x.id, Date.now()))} />
-                        {x.name}{x.qty ? ` (${x.qty})` : ''}
+                        <Quantidade qty={x.qty} />{x.name}
                       </label>
+                      <small>{[x.store, textoPreco(x.name)].filter(Boolean).join(' · ')}</small>
+                      <button type="button" className="sugestao" aria-expanded={aEditarPreco === x.name} aria-label={`Definir preço de ${x.name}`} onClick={() => setAEditarPreco(aEditarPreco === x.name ? null : x.name)}>€</button>
                       <button type="button" className="remover" aria-label={`Remover ${x.name}`} onClick={() => comDesfazer(`Removido: ${x.name}`, () => store.alterar((l) => removerItem(l, chave, x.id)))}>×</button>
+                      {aEditarPreco === x.name ? (
+                        <FormPreco
+                          nome={x.name}
+                          link={conhecidos.find((p) => normalizar(p.name) === normalizar(x.name))?.link ?? ''}
+                          onLink={(link) => store.alterar((l) => definirLink(l, x.name, link))}
+                          onLerAgora={async (link) => {
+                            const preco = await lerProduto({ nome: x.name, link }, mesAtual, hoje, lerPagina, pedirLocal)
+                            if (preco) gravarLido(x.name, preco)
+                            return !!preco && preco.centimos !== null
+                          }}
+                          onManual={(centimos) => gravarLido(x.name, { centimos, origem: 'manual', loja: '', data: hoje, mes: mesAtual })}
+                        />
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -233,7 +457,25 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
           <div className="sugestoes acoes-lista">
             <button type="button" className="sugestao" onClick={trazer}>↺ Trazer do mês anterior</button>
             <button type="button" className="sugestao" onClick={() => void copiarLista()}>Copiar lista</button>
+            <button type="button" className="sugestao" onClick={exportarLista}>Exportar lista</button>
+            <button type="button" className="sugestao" aria-expanded={aImportar} onClick={() => setAImportar(!aImportar)}>Adicionar uma lista</button>
           </div>
+
+          {aImportar ? (
+            <form className="form-importar" onSubmit={importarTexto}>
+              <label>
+                Cola a lista, um produto por linha ou separados por vírgulas
+                <textarea name="lista" rows={5} autoComplete="off" placeholder={'Leite (2) · Continente\nOvos\nArroz, massa, atum'} value={textoImportar} onChange={(e) => setTextoImportar(e.target.value)} />
+              </label>
+              <div className="acoes">
+                <button type="submit" className="secundario">Adicionar à lista</button>
+                <label className="botao-secundario">
+                  Abrir ficheiro .txt
+                  <input type="file" accept=".txt,text/plain" className="so-leitor" onChange={(e) => { void lerFicheiro(e.target.files?.[0]); e.target.value = '' }} />
+                </label>
+              </div>
+            </form>
+          ) : null}
 
           {comprados.length ? (
             <div className="grupo-lista">
@@ -246,7 +488,7 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
                   <li key={x.id}>
                     <label className="opcao item-nome riscado">
                       <input type="checkbox" checked onChange={() => store.alterar((l) => alternarItem(l, chave, x.id, Date.now()))} />
-                      {x.name}{x.qty ? ` (${x.qty})` : ''}
+                      <Quantidade qty={x.qty} />{x.name}
                     </label>
                   </li>
                 ))}
@@ -273,7 +515,7 @@ export function ComprasPage({ store, hoje, copiar }: Props) {
             <ul className="itens lista-compras">
               {[...mes.buys].sort((a, b) => b.date.localeCompare(a.date)).map((b) => (
                 <li key={b.id}>
-                  <span className="item-nome">{formatarData(b.date)} · {LOJAS.find((l) => l.id === b.store)?.nome ?? 'Normal'}{b.note ? ` · ${b.note}` : ''}</span>
+                  <span className="item-nome">{formatarData(b.date)} · {LOJAS.find((l) => l.id === b.store)?.nome ?? 'Sem indicar'}{b.note ? ` · ${b.note}` : ''}</span>
                   <small>{formatarEuros(b.amount)}</small>
                   <button type="button" className="remover" aria-label={`Remover compra de ${formatarData(b.date)}`} onClick={() => comDesfazer('Compra removida', () => store.alterar((l) => removerCompra(l, chave, b.id)))}>×</button>
                 </li>

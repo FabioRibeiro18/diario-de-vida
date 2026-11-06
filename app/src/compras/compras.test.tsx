@@ -2,7 +2,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ComprasPage } from './ComprasPage'
+import { estimarPrecos, guardarPrecos, lerEmFalta, lerPrecoDaPagina, lerPrecos, lerProduto, lojaDoLink, precoDeclarado, validarLink, valoresEmEuros } from './precos'
 import {
+  importarLinhas,
+  lerTextoLista,
+  produtosHabituais,
+  removerItem,
   LISTA_VAZIA,
   adicionarItem,
   adivinharCategoria,
@@ -158,18 +163,69 @@ describe('criarListaStore', () => {
   })
 })
 
+const PAGINA = '<script type="application/ld+json">{"@type":"Product","name":"Leite","offers":{"price":"0.95","priceCurrency":"EUR"}}</script><p>2,00 €</p>'
+
 describe('ComprasPage', () => {
   function montar() {
     const dados: { v: Lista | null } = { v: null }
     const store = criarListaStore({ ler: async () => dados.v, gravar: async (l) => { dados.v = l } }, memoria(), 'u')
     const copiar = vi.fn(async () => {})
-    render(<ComprasPage store={store} hoje="2026-11-05" copiar={copiar} />)
-    return { user: userEvent.setup(), copiar, store }
+    const guardarFicheiro = vi.fn()
+    const pedirLocal = vi.fn().mockRejectedValue(new Error('sem modelo'))
+    const lerPagina = vi.fn().mockResolvedValue(PAGINA)
+    render(<ComprasPage store={store} hoje="2026-11-05" copiar={copiar} guardarFicheiro={guardarFicheiro} uid="u" armazem={memoria()} pedirLocal={pedirLocal} lerPagina={lerPagina} />)
+    return { user: userEvent.setup(), copiar, store, guardarFicheiro, pedirLocal, lerPagina }
   }
+
+  it('oferece os produtos habituais, com loja, e volta a usá-los', async () => {
+    const { user } = montar()
+    await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Leite')
+    await user.type(screen.getByRole('combobox', { name: 'Loja do produto' }), 'Lidl{Enter}')
+    expect(screen.getByText('Lidl')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remover Leite' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar Leite' }))
+    expect(screen.getByText('Leite', { exact: false, selector: 'label' })).toBeInTheDocument()
+    expect(screen.getByText('Lidl')).toBeInTheDocument()
+  })
+
+  it('guarda o link, lê o preço da loja e recusa a Amazon', async () => {
+    const { user, store, lerPagina } = montar()
+    await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Leite{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Definir preço de Leite' }))
+    await user.type(screen.getByRole('textbox', { name: 'Link de Leite' }), 'https://www.amazon.es/dp/X')
+    await user.click(screen.getByRole('button', { name: 'Guardar e ler' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Amazon')
+    expect(lerPagina).not.toHaveBeenCalled()
+    await user.clear(screen.getByRole('textbox', { name: 'Link de Leite' }))
+    await user.type(screen.getByRole('textbox', { name: 'Link de Leite' }), 'https://www.continente.pt/produto/leite-1.html')
+    await user.click(screen.getByRole('button', { name: 'Guardar e ler' }))
+    expect(await screen.findByText(/0,95.*Continente.*5\/11/)).toBeInTheDocument()
+    expect(store.obter().produtos?.[0].link).toContain('continente.pt')
+  })
+
+  it('o preço escrito à mão fica identificado', async () => {
+    const { user } = montar()
+    await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Leite{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Definir preço de Leite' }))
+    await user.type(screen.getByRole('textbox', { name: 'Preço de Leite' }), '1,20')
+    await user.click(screen.getByRole('button', { name: 'Guardar preço' }))
+    expect(await screen.findByText(/1,20.*escrito por ti/)).toBeInTheDocument()
+  })
+
+  it('exporta para ficheiro e adiciona uma lista colada, com anular', async () => {
+    const { user, guardarFicheiro } = montar()
+    await user.click(screen.getByRole('button', { name: 'Adicionar uma lista' }))
+    await user.type(screen.getByRole('textbox', { name: /Cola a lista/ }), 'Arroz, Massa')
+    await user.click(screen.getByRole('button', { name: 'Adicionar à lista' }))
+    expect(await screen.findByText('2 produtos adicionados')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Exportar lista' }))
+    expect(guardarFicheiro.mock.calls[0][1]).toContain('• Arroz')
+    expect(guardarFicheiro.mock.calls[0][0]).toBe('lista-de-compras-2026-11.txt')
+  })
 
   it('adiciona, marca, remove e anula', async () => {
     const { user } = montar()
-    await user.type(screen.getByRole('textbox', { name: 'Item' }), 'Leite{Enter}')
+    await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Leite{Enter}')
     expect(await screen.findByRole('heading', { name: 'Frescos' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remover Leite' }))
     expect(screen.getByText('Nada por comprar neste mês.')).toBeInTheDocument()
@@ -187,8 +243,121 @@ describe('ComprasPage', () => {
     expect(await screen.findByText(/Compra registada/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Copiar lista' }))
     expect(screen.getByText('Não há nada por comprar para copiar.')).toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: 'Item' }), 'Pão{Enter}')
+    await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Pão{Enter}')
     await user.click(screen.getByRole('button', { name: 'Copiar lista' }))
     await waitFor(() => expect(copiar).toHaveBeenCalled())
+  })
+})
+
+describe('produtos, loja e listas de fora', () => {
+  const novo = () => ({ id: crypto.randomUUID(), agora: 1 })
+
+  it('lembra produtos mesmo depois de retirados da lista, com a loja', () => {
+    let l = adicionarItem(LISTA_VAZIA, '2026-11', 'Leite', '2', 'auto', novo(), 'Continente').lista
+    l = removerItem(l, '2026-11', mesDe(l, '2026-11').items[0].id)
+    expect(mesDe(l, '2026-11').items).toEqual([])
+    expect(produtosHabituais(l, '2026-11').map((p) => p.name)).toEqual(['Leite'])
+    const de_novo = adicionarItem(l, '2026-12', 'leite', '', 'auto', novo()).lista
+    expect(mesDe(de_novo, '2026-12').items[0]).toMatchObject({ store: 'Continente', qty: '2', cat: 'frescos' })
+    expect(produtosHabituais(de_novo, '2026-12')).toEqual([])
+    expect(validarLista(JSON.parse(JSON.stringify(de_novo)))?.produtos?.[0].vezes).toBe(2)
+  })
+
+  it('o texto exportado volta a entrar igual', () => {
+    let l = adicionarItem(LISTA_VAZIA, '2026-11', 'Leite', '2', 'frescos', novo(), 'Continente').lista
+    l = adicionarItem(l, '2026-11', 'Arroz', '', 'mercearia', novo()).lista
+    const texto = textoDaLista(mesDe(l, '2026-11'), 'novembro')
+    expect(texto).toContain('• Leite (2) · Continente')
+    expect(lerTextoLista(texto)).toEqual([
+      { nome: 'Leite', qty: '2', loja: 'Continente', cat: 'frescos' },
+      { nome: 'Arroz', qty: '', loja: '', cat: 'mercearia' },
+    ])
+  })
+
+  it('aceita listas escritas à mão', () => {
+    expect(lerTextoLista('arroz, massa\n- atum, em lata\n1. Ovos (12)\n\n').map((x) => x.nome)).toEqual(['arroz', 'massa', 'atum, em lata', 'Ovos'])
+    const r = importarLinhas(adicionarItem(LISTA_VAZIA, 'm', 'Arroz', '', 'auto', novo()).lista, 'm', lerTextoLista('arroz\nmassa'), novo)
+    expect(r).toMatchObject({ adicionados: 1, repetidos: 1 })
+  })
+})
+
+describe('estimativa de preços', () => {
+  const produtos = [{ name: 'Leite', qty: '', cat: 'frescos', store: 'Continente', vezes: 1, at: 1 }, { name: 'Ovos', qty: '', cat: 'frescos', store: '', vezes: 1, at: 1 }]
+
+  it('aceita só valores razoáveis e não envia mais do que nomes e lojas', async () => {
+    const pedir = vi.fn().mockResolvedValue('{"precos":[{"i":0,"euros":0.95},{"i":1,"euros":9999},{"i":7,"euros":1}]}')
+    const r = await estimarPrecos(produtos, '2026-11', pedir)
+    expect(r).toEqual({ mes: '2026-11', porProduto: { leite: 95 } })
+    expect(pedir.mock.calls[0][0].userPrompt).toBe('0: Leite (Continente)\n1: Ovos')
+  })
+
+  it('pede uma vez por mês e continua a funcionar sem modelo', async () => {
+    const m = new Map<string, string>()
+    const armazem = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+    guardarPrecos(armazem, 'u', { mes: '2026-11', porProduto: { leite: 95 } })
+    expect(lerPrecos(armazem, 'u').porProduto.leite).toBe(95)
+    await expect(estimarPrecos(produtos, '2026-11', vi.fn().mockRejectedValue(new Error('x')))).rejects.toThrow()
+    expect(lerPrecos(armazem, 'u').mes).toBe('2026-11')
+    expect(lerPrecos({ getItem: () => 'lixo', setItem: () => {} }, 'u')).toEqual({ mes: '', porProduto: {} })
+  })
+})
+
+describe('preço lido da página', () => {
+  const ld = (o: unknown) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`
+
+  it('usa o preço que a loja declara, em várias formas', () => {
+    expect(precoDeclarado(ld({ '@type': 'Product', offers: { price: 1.5 } }))).toBe(150)
+    expect(precoDeclarado(ld({ '@graph': [{ '@type': 'WebSite' }, { '@type': 'Product', offers: [{ price: '1,39' }] }] }))).toBe(139)
+    expect(precoDeclarado(ld({ '@type': 'Product', offers: { lowPrice: '2.00' } }))).toBe(200)
+    expect(precoDeclarado('<meta property="product:price:amount" content="1.5" />')).toBe(150)
+    expect(precoDeclarado('<span itemprop="price" content="1.15"></span>')).toBe(115)
+  })
+
+  it('ignora valores absurdos, blocos inválidos e outras coisas', () => {
+    expect(precoDeclarado(ld({ '@type': 'Product', offers: { price: 99999 } }))).toBeNull()
+    expect(precoDeclarado('<script type="application/ld+json">{lixo</script>')).toBeNull()
+    expect(precoDeclarado(ld({ '@type': 'WebSite' }))).toBeNull()
+  })
+
+  it('não confunde preço por medida nem notas', () => {
+    expect(valoresEmEuros('<b>2,35 €</b> 1,50&nbsp;&euro; 3,00 € / 100 ML 4.74 - 47 avaliações')).toEqual([235, 150])
+  })
+
+  it('o modelo só escolhe entre os valores da página', async () => {
+    const html = '<p>2,35 € (-36%) 1,50 €</p>'
+    const pedir = vi.fn().mockResolvedValue('{"i":1}')
+    expect(await lerPrecoDaPagina(html, 'Rexona', pedir)).toEqual({ centimos: 150, origem: 'modelo' })
+    expect(pedir.mock.calls[0][0].userPrompt).toContain('Produto: Rexona')
+    for (const resposta of ['{"i":9}', '{"i":null}', 'lixo']) expect(await lerPrecoDaPagina(html, 'R', vi.fn().mockResolvedValue(resposta))).toBeNull()
+    expect(await lerPrecoDaPagina(html, 'R', vi.fn().mockRejectedValue(new Error('x')))).toBeNull()
+    const semValores = vi.fn()
+    expect(await lerPrecoDaPagina('<p>sem preço</p>', 'R', semValores)).toBeNull()
+    expect(semValores).not.toHaveBeenCalled()
+  })
+
+  it('o preço declarado não gasta o modelo', async () => {
+    const pedir = vi.fn()
+    expect(await lerPrecoDaPagina(ld({ '@type': 'Product', offers: { price: 1 } }), 'R', pedir)).toEqual({ centimos: 100, origem: 'loja' })
+    expect(pedir).not.toHaveBeenCalled()
+  })
+
+  it('valida o link e dá o nome da loja', () => {
+    expect(validarLink(' https://www.continente.pt/a.html ')).toEqual({ link: 'https://www.continente.pt/a.html' })
+    for (const mau of ['leite', 'http://site.pt/a', 'https://www.amazon.es/dp/X']) expect(validarLink(mau)).toHaveProperty('erro')
+    expect(lojaDoLink('https://www.continente.pt/a')).toBe('Continente')
+    expect(lojaDoLink('https://pt.primor.eu/a')).toBe('Primor')
+    expect(lojaDoLink('https://www.outra.pt/a')).toBe('outra.pt')
+  })
+
+  it('lê no máximo uma vez por mês e uma recusa não vira preço', async () => {
+    const lerPagina = vi.fn().mockResolvedValue('<p>nada</p>')
+    const lidos: Record<string, unknown> = {}
+    const aoLer = vi.fn((n: string, p: unknown) => { lidos[n.toLowerCase()] = p })
+    const produtos = [{ nome: 'A', link: 'https://site.pt/a' }, { nome: 'B', link: 'https://site.pt/b' }]
+    await lerEmFalta(produtos, { a: { centimos: 100, origem: 'loja', loja: 'x', data: '2026-11-01', mes: '2026-11' } }, '2026-11', '2026-11-05', lerPagina, vi.fn(), aoLer, 0)
+    expect(lerPagina.mock.calls).toEqual([['https://site.pt/b']])
+    expect(aoLer.mock.calls[0][1]).toMatchObject({ centimos: null, mes: '2026-11', data: '2026-11-05' })
+    const recusa = await lerProduto(produtos[0], '2026-11', '2026-11-05', vi.fn().mockRejectedValue(new Error('403')), vi.fn())
+    expect(recusa).toMatchObject({ centimos: null })
   })
 })

@@ -1,9 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { montarPedidoTreinador } from './treinador'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { createDayStore, type DayData, type RemoteDay } from '../dados/dayStore'
 import { PassadeiraPage } from './PassadeiraPage'
-import { bateuRecorde, calorias, concluirSessao, estadoDaSessao, estatisticas, lerPlano, ritmo, treinoParaPatch, ultimoPeso, validarTreino, velocidade } from './passadeira'
+import { analisarHistorico, bateuRecorde, gerarPlano, calorias, concluirSessao, estadoDaSessao, estatisticas, lerPlano, ritmo, treinoParaPatch, ultimoPeso, validarTreino, velocidade } from './passadeira'
 
 const HOJE = '2026-11-05'
 const dia = (data: string, treadmillTime: string, treadmillDistance: string) => ({ data, dados: { treadmillTime, treadmillDistance } })
@@ -99,7 +100,7 @@ describe('PassadeiraPage', () => {
       setTimer: () => {},
     })
     const carregar = vi.fn(async () => plano)
-    render(<PassadeiraPage store={store} hoje={HOJE} carregarPlano={carregar} />)
+    render(<PassadeiraPage store={store} hoje={HOJE} carregarPlano={carregar} guardarPlano={vi.fn()} />)
     return { mergeDay, user: userEvent.setup() }
   }
 
@@ -134,6 +135,137 @@ describe('PassadeiraPage', () => {
 
   it('explica quando não há plano', async () => {
     montar([])
-    expect(await screen.findByText(/Sem plano/)).toBeInTheDocument()
+    expect(await screen.findByText('Sem plano para estes dias.')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Plano de hoje' })).toHaveTextContent('Sem plano para hoje')
+  })
+})
+
+describe('plano a partir do histórico', () => {
+  const dias = [dia('2026-10-01', '60', '6'), dia('2026-11-03', '40', '2'), dia('2026-11-04', '20', '1'), dia('2026-11-05', 'x', '1')]
+
+  it('usa todas as sessões na média e só as completas', () => {
+    const h = analisarHistorico(dias, '2026-11-06')
+    expect(h).toMatchObject({ sessoes: 3, kmTotal: 9, minutosTotal: 120, velocidadeMedia: 4.5 })
+    expect(analisarHistorico([dia('a', '', '1')], HOJE)).toBeNull()
+  })
+
+  it('só olha para as 8 sessões mais recentes na base do plano', () => {
+    const muitas = Array.from({ length: 9 }, (_, i) => dia(`2026-10-${String(i + 10)}`, i === 0 ? '600' : '30', '2'))
+    expect(analisarHistorico(muitas, HOJE)?.minutosRecentes).toBe(30)
+  })
+
+  it('gera 7 dias legíveis, com a velocidade real e progressão pequena', () => {
+    const h = analisarHistorico(dias, '2026-11-06')
+    if (!h) throw new Error('sem histórico')
+    const lidas = lerPlano(gerarPlano(h, dias, '2026-11-06'), '2026-11-06')
+    expect(lidas).toHaveLength(7)
+    expect(lidas[0].data).toBe('2026-11-06')
+    const treinos = lidas.filter((s) => !s.descanso)
+    expect(treinos.length).toBeGreaterThanOrEqual(3)
+    expect(treinos[1].minutos).toBe((treinos[0].minutos as number) + 1)
+    for (const s of treinos) expect(velocidade(s.minutos as number, s.distancia as number)).toBeCloseTo(h.velocidadeRecente, 1)
+  })
+
+  it('começa amanhã se hoje já houve treino', () => {
+    const h = analisarHistorico(dias, HOJE.replace('05', '04'))
+    if (!h) throw new Error('sem histórico')
+    expect(lerPlano(gerarPlano(h, dias, '2026-11-04'), '2026-11-04')[0].data).toBe('2026-11-05')
+  })
+})
+
+describe('PassadeiraPage: rascunhos e plano', () => {
+  function montar(dados: Record<string, DayData>, plano: string | null = null, guardar = vi.fn(async () => {})) {
+    window.sessionStorage.clear()
+    const remote = {
+      fetchRange: vi.fn(async (): Promise<RemoteDay[]> => Object.entries(dados).map(([date, d]) => ({ date, dados: d, versao: 1 }))),
+      mergeDay: vi.fn(async (_d: string, patch: DayData) => ({ versao: 2, dados: patch })),
+    }
+    const m = new Map<string, string>()
+    const store = createDayStore({ remote, storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }, uid: 'u' })
+    render(<PassadeiraPage store={store} hoje={HOJE} carregarPlano={async () => plano} guardarPlano={guardar} />)
+    return { store, guardar, user: userEvent.setup() }
+  }
+
+  it('não perde o que foi escrito ao mudar de dia sem guardar', async () => {
+    const { store, user } = montar({})
+    await user.click(screen.getByRole('button', { name: 'Ontem' }))
+    await user.type(screen.getByLabelText('Tempo (min)'), '35')
+    await user.click(screen.getByRole('button', { name: 'Hoje' }))
+    expect(screen.getByLabelText('Tempo (min)')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Ontem' }))
+    expect(screen.getByLabelText('Tempo (min)')).toHaveValue('35')
+    expect(screen.getByText(/Por guardar/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Guardar treino' }))
+    expect(store.getDay('2026-11-04').treadmillTime).toBe('35')
+    expect(screen.queryByText(/Por guardar/)).toBeNull()
+  })
+
+  it('move um treino para o dia anterior, sem pisar outro', async () => {
+    const { store, user } = montar({ [HOJE]: { treadmillTime: '35', treadmillDistance: '2' } })
+    await user.click(await screen.findByRole('button', { name: 'Mover para o dia anterior' }))
+    expect(store.getDay('2026-11-04')).toMatchObject({ treadmillTime: '35', treadmillDistance: '2' })
+    expect(store.getDay(HOJE).treadmillTime).toBe('')
+    cleanup()
+    const b = montar({ [HOJE]: { treadmillTime: '35' }, '2026-11-04': { treadmillTime: '20' } })
+    await b.user.click(await screen.findByRole('button', { name: 'Mover para o dia anterior' }))
+    expect(b.store.getDay('2026-11-04').treadmillTime).toBe('20')
+    expect(b.store.getDay(HOJE).treadmillTime).toBe('35')
+  })
+
+  it('mostra só o plano de hoje em destaque', async () => {
+    montar({}, `${HOJE}: 2 km, 30 min\n2026-11-06: 3 km, 40 min`)
+    const destaque = screen.getByRole('region', { name: 'Plano de hoje' })
+    await waitFor(() => expect(destaque).toHaveTextContent('2 km, 30 min'))
+    expect(destaque).not.toHaveTextContent('3 km')
+  })
+
+  it('gera, mostra e só guarda depois de confirmar', async () => {
+    const { guardar, user } = montar({ '2026-11-04': { treadmillTime: '40', treadmillDistance: '2' } })
+    await user.click(await screen.findByRole('button', { name: 'Gerar plano com o histórico' }))
+    expect(screen.getByText('Proposta para os próximos 7 dias')).toBeInTheDocument()
+    expect(guardar).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Usar este plano' }))
+    await waitFor(() => expect(guardar).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Proposta para os próximos 7 dias')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Plano de hoje' })).toHaveTextContent('40 min')
+  })
+})
+
+describe('Treinador', () => {
+  const h = { sessoes: 3, kmTotal: 9, minutosTotal: 120, velocidadeMedia: 4.5, minutosRecentes: 40, kmRecentes: 3, velocidadeRecente: 4.5, porSemana: 3 }
+
+  it('só envia números de treino', () => {
+    const p = montarPedidoTreinador(h, { texto: '2026-11-05: 2 km, 30 min', data: HOJE, minutos: 30, velocidade: null, distancia: 2, descanso: false })
+    expect(p).toContain('Sessões no total: 3')
+    expect(p).toContain('Plano de hoje: 2 km, 30 min.')
+    expect(montarPedidoTreinador(h, undefined)).not.toContain('Plano de hoje')
+  })
+
+  it('mostra o conselho e explica falhas, só com histórico', async () => {
+    const remote = { fetchRange: async (): Promise<RemoteDay[]> => [{ date: '2026-11-04', dados: { treadmillTime: '40', treadmillDistance: '2' }, versao: 1 }], mergeDay: vi.fn() }
+    const m = new Map<string, string>()
+    const store = createDayStore({ remote, storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }, uid: 'u', setTimer: () => {} })
+    const pedir = vi.fn().mockResolvedValueOnce('Mantém o ritmo.').mockRejectedValueOnce(new Error('Modelo desligado.'))
+    render(<PassadeiraPage store={store} hoje={HOJE} carregarPlano={async () => null} guardarPlano={vi.fn()} pedir={pedir} />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Pedir conselho' }))
+    expect(await screen.findByText('Mantém o ritmo.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Pedir conselho' }))
+    expect(await screen.findByText('Modelo desligado.')).toBeInTheDocument()
+  })
+})
+
+describe('PassadeiraPage de um dia para o outro', () => {
+  it('quem estava em hoje passa para o novo dia; quem escolheu outro dia fica lá', async () => {
+    const m = new Map<string, string>()
+    const store = createDayStore({ remote: { fetchRange: async () => [], mergeDay: vi.fn(async (_d: string, patch: DayData) => ({ versao: 1, dados: patch })) }, storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }, uid: 'u', setTimer: () => {} })
+    const props = { store, carregarPlano: async () => null, guardarPlano: vi.fn() }
+    const { rerender } = render(<PassadeiraPage {...props} hoje="2026-11-05" />)
+    expect(screen.getByLabelText('Dia do treino')).toHaveValue('2026-11-05')
+    rerender(<PassadeiraPage {...props} hoje="2026-11-06" />)
+    expect(screen.getByLabelText('Dia do treino')).toHaveValue('2026-11-06')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ontem' }))
+    rerender(<PassadeiraPage {...props} hoje="2026-11-07" />)
+    expect(screen.getByLabelText('Dia do treino')).toHaveValue('2026-11-05')
   })
 })

@@ -1,74 +1,74 @@
 import { useEffect, useState } from 'react'
 import { formatarNumero } from '../dados/pesoSono'
 
-export type LinhaRanking = { pos: number; nome: string; valor: number; eu: boolean }
+import { juntarPessoas, type LinhaRanking, type Pessoa } from './pessoas'
+
+export type { LinhaRanking }
 export type PedirRanking = (metrica: string, periodo: string) => Promise<LinhaRanking[]>
 
-const METRICAS = [
-  { id: 'km', nome: 'Distância', unidade: 'km' },
-  { id: 'min', nome: 'Tempo', unidade: 'min' },
-  { id: 'dias', nome: 'Dias com registo', unidade: 'dias' },
-]
 const PERIODOS = [
-  { id: 'mes', nome: 'Este mês' },
   { id: 'semana', nome: 'Esta semana' },
+  { id: 'mes', nome: 'Este mês' },
 ]
 
+function Medida({ rotulo, valor, unidade, maximo }: { rotulo: string; valor: number; unidade: string; maximo: number }) {
+  return (
+    <div className="medida">
+      <div className="medida-topo"><span>{rotulo}</span><strong>{formatarNumero(valor)} <small>{unidade}</small></strong></div>
+      <div className="barra" aria-hidden="true"><i style={{ width: `${maximo > 0 ? Math.min(100, (valor / maximo) * 100) : 0}%` }} /></div>
+    </div>
+  )
+}
+
 export function RankingPage({ pedir }: { pedir: PedirRanking }) {
-  const [metrica, setMetrica] = useState('km')
-  const [periodo, setPeriodo] = useState('mes')
-  const [estado, setEstado] = useState<{ chave: string; linhas: LinhaRanking[] | null; erro: boolean }>({ chave: '', linhas: null, erro: false })
-  const chave = `${metrica}|${periodo}`
+  const [periodo, setPeriodo] = useState('semana')
+  const [estado, setEstado] = useState<{ periodo: string; pessoas: Pessoa[] | null; erro: boolean }>({ periodo: '', pessoas: null, erro: false })
 
   useEffect(() => {
     let ativo = true
-    pedir(metrica, periodo).then((linhas) => {
-      if (ativo) setEstado({ chave, linhas, erro: false })
+    Promise.all([pedir('km', periodo), pedir('min', periodo), pedir('dias', periodo)]).then(([km, min, dias]) => {
+      if (ativo) setEstado({ periodo, pessoas: juntarPessoas(km, min, dias), erro: false })
     }).catch(() => {
-      if (ativo) setEstado({ chave, linhas: null, erro: true })
+      if (ativo) setEstado({ periodo, pessoas: null, erro: true })
     })
     return () => {
       ativo = false
     }
-  }, [pedir, metrica, periodo, chave])
+  }, [pedir, periodo])
 
-  const unidade = METRICAS.find((m) => m.id === metrica)?.unidade ?? ''
-  const pronto = estado.chave === chave
+  const pronto = estado.periodo === periodo
+  const pessoas = estado.pessoas ?? []
+  const maxKm = Math.max(0, ...pessoas.map((p) => p.km))
+  const maxMin = Math.max(0, ...pessoas.map((p) => p.min))
+  const maxDias = Math.max(0, ...pessoas.map((p) => p.dias))
 
   return (
     <div className="pagina">
       <div className="dia-topo">
-        <h2 className="titulo-pagina">Ranking</h2>
-        <div className="dia-nav">
-          <label className="so-leitor" htmlFor="ranking-metrica">Métrica</label>
-          <select id="ranking-metrica" name="metrica" className="seletor" value={metrica} onChange={(e) => setMetrica(e.target.value)}>
-            {METRICAS.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-          </select>
-          <label className="so-leitor" htmlFor="ranking-periodo">Período</label>
-          <select id="ranking-periodo" name="periodo" className="seletor" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
-            {PERIODOS.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
-          </select>
+        <h2 className="titulo-pagina">Treino de cada um</h2>
+        <div className="dia-nav" role="group" aria-label="Período">
+          {PERIODOS.map((p) => (
+            <button type="button" key={p.id} className="separador" aria-pressed={periodo === p.id} onClick={() => setPeriodo(p.id)}>{p.nome}</button>
+          ))}
         </div>
       </div>
-      <section className="cartao">
-        {!pronto ? <p role="status" className="vazio">A carregar…</p> : null}
-        {pronto && estado.erro ? <p role="alert" className="erro">Não foi possível carregar o ranking. Verifica a internet e tenta de novo.</p> : null}
-        {pronto && estado.linhas?.length === 0 ? <p className="vazio">Ainda não há participantes.</p> : null}
-        {pronto && estado.linhas?.length ? (
-          <table className="tabela-ranking">
-            <thead><tr><th scope="col">Posição</th><th scope="col">Nome</th><th scope="col">Total</th></tr></thead>
-            <tbody>
-              {estado.linhas.map((l, i) => (
-                <tr key={`${l.nome}-${i}`} className={l.eu ? 'linha-eu' : undefined}>
-                  <td>{l.pos}.º</td>
-                  <td>{l.nome}{l.eu ? ' (tu)' : ''}</td>
-                  <td>{formatarNumero(l.valor)} {unidade}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : null}
-      </section>
+      {!pronto ? <p role="status" className="vazio">A carregar…</p> : null}
+      {pronto && estado.erro ? <p role="alert" className="erro">Não foi possível carregar os treinos. Verifica a internet e tenta de novo.</p> : null}
+      {pronto && estado.pessoas?.length === 0 ? <p className="vazio">Ainda não há participantes.</p> : null}
+      <div className="fichas-treino">
+        {pronto ? pessoas.map((p) => {
+          const kmh = p.min > 0 ? p.km / (p.min / 60) : 0
+          return (
+            <section className="cartao" key={p.nome}>
+              <h3>{p.nome}{p.eu ? ' (tu)' : ''}</h3>
+              <Medida rotulo="Distância" valor={p.km} unidade="km" maximo={maxKm} />
+              <Medida rotulo="Tempo" valor={p.min} unidade="min" maximo={maxMin} />
+              <Medida rotulo="Dias com registo" valor={p.dias} unidade={p.dias === 1 ? 'dia' : 'dias'} maximo={maxDias} />
+              <p className="detalhe">{kmh ? `Velocidade média: ${formatarNumero(kmh)} km/h` : 'Sem treinos neste período.'}</p>
+            </section>
+          )
+        }) : null}
+      </div>
     </div>
   )
 }

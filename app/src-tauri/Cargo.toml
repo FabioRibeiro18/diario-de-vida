@@ -21,11 +21,13 @@ tauri-build = { version = "2.7.4", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.5", features = [] }
+tauri = { version = "2.12.5", features = ["tray-icon"] }
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
-reqwest = { version = "0.13.5", default-features = false }
+tauri-plugin-single-instance = "2"
+tauri-plugin-autostart = "2"
+reqwest = { version = "0.13.5", default-features = false, features = ["native-tls"] }
 
 [target."cfg(windows)".dependencies]
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }

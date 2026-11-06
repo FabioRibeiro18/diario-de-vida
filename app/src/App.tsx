@@ -1,22 +1,26 @@
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { LoginForm } from './auth/LoginForm'
 import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
+import { validarPessoais } from './calendario/calendario'
 import { ComprasPage } from './compras/ComprasPage'
+import { ArranqueCard } from './conta/ArranqueCard'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
-import { criarListaStore } from './compras/lista'
+import { criarListaStore, importarLinhas, mesDe, repor } from './compras/lista'
 import { remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
-import { abrirExterno, cofreFinancas, guardarFicheiro, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
+import { abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
+import { pesquisarAlimentos } from './dados/alimentos'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
-import { dataLocal } from './dados/resumoDia'
+import { dataLocal, somarDias } from './dados/resumoDia'
 import { EstatisticasPage } from './estatisticas/EstatisticasPage'
 import { FinancasPage } from './financas/FinancasPage'
+import { SubmenuFinancas, type ParteFinancas } from './financas/SubmenuFinancas'
 import { lerTextoDoPdf } from './financas/pdfTexto'
 import { ChatPage } from './ia/ChatPage'
 import { calcularCalorias, contextoDoDia } from './ia/ia'
@@ -24,7 +28,7 @@ import { IaCard } from './ia/IaCard'
 import { criarIaLocal, criarPedirIa, lerModo } from './ia/iaLocal'
 import { pedirIaSupabase } from './ia/iaSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
-import { carregarPlano } from './passadeira/planoSupabase'
+import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
 type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
@@ -36,7 +40,7 @@ const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'compras', nome: 'Compras' },
   { id: 'calendario', nome: 'Calendário' },
   { id: 'chat', nome: 'Chat IA' },
-  { id: 'ranking', nome: 'Ranking' },
+  { id: 'ranking', nome: 'Treino de cada um' },
   { id: 'conta', nome: 'Conta' },
 ]
 
@@ -64,6 +68,7 @@ function copiarTexto(texto: string): Promise<void> {
 export default function App() {
   const session = useSession()
   const [pagina, setPagina] = useState<Pagina>('dia')
+  const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
@@ -76,8 +81,8 @@ export default function App() {
   const configCalendario = useMemo(() => async (): Promise<ConfigCalendario> => {
     const { data, error } = await supabase.from('diario_perfil').select('config').eq('user_id', uid ?? '').maybeSingle()
     if (error) throw new Error(error.message)
-    const c = (data?.config ?? {}) as { treadmillPlan?: { text?: unknown }; reminders?: ConfigCalendario['preferencias'] }
-    return { plano: typeof c.treadmillPlan?.text === 'string' ? c.treadmillPlan.text : null, preferencias: c.reminders ?? null }
+    const c = (data?.config ?? {}) as { treadmillPlan?: { text?: unknown }; reminders?: ConfigCalendario['preferencias']; eventosCalendario?: unknown }
+    return { plano: typeof c.treadmillPlan?.text === 'string' ? c.treadmillPlan.text : null, preferencias: c.reminders ?? null, pessoais: validarPessoais(c.eventosCalendario) }
   }, [uid])
   const contaApi = useMemo<ContaApi>(() => ({
     async lerConfig() {
@@ -137,10 +142,48 @@ export default function App() {
   }, [uid, store, prefs, config])
 
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
+  const [sincronizacao, setSincronizacao] = useState('')
+
+  // A app guarda sozinha. Isto força o envio do que ficou pendente e traz o que mudou noutro computador.
+  async function atualizarTudo() {
+    if (!store) return
+    setSincronizacao('A atualizar…')
+    try {
+      await store.retry()
+      await store.refresh(somarDias(dataLocal(new Date()), -60), dataLocal(new Date()))
+      await lista?.carregar()
+      await contaApi.lerConfig().then(setConfig).catch(() => undefined)
+    } catch (e) {
+      console.error('Atualizar:', e)
+      setSincronizacao('Não foi possível atualizar agora. O que escreveste continua guardado neste computador.')
+      return
+    }
+    const hora = new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
+    const pendentes = store.pendingCount() > 0 || lista?.estado() === 'porEnviar'
+    setSincronizacao(pendentes ? 'Sem ligação. Fica guardado neste computador e envio quando ela voltar.' : `Tudo guardado às ${hora}`)
+  }
+
+  // A janela pode ficar escondida junto ao relógio durante dias: a data não pode ficar parada.
+  useEffect(() => {
+    const acertar = () => setHoje(dataLocal(new Date()))
+    const t = setInterval(acertar, 60_000)
+    window.addEventListener('focus', acertar)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('focus', acertar)
+    }
+  }, [])
+
+  function escolherParte(p: ParteFinancas) {
+    setParteFinancas(p)
+    window.scrollTo(0, 0)
+  }
 
   function abrir(p: Pagina) {
     setHoje(dataLocal(new Date()))
     setPagina(p)
+    setParteFinancas('geral')
+    window.scrollTo(0, 0)
   }
 
   if (session === undefined) return <main className="centro" aria-busy="true" />
@@ -157,24 +200,38 @@ export default function App() {
       <nav className="lateral" aria-label="Secções">
         <h1 className="marca">Diário de Vida</h1>
         {SEPARADORES.filter((s) => s.id !== 'ranking' && s.id !== 'conta' || (s.id === 'ranking' && podeVerRanking)).map((s) => (
-          <button type="button" key={s.id} className="lateral-item" aria-current={pagina === s.id ? 'page' : undefined} onClick={() => abrir(s.id)}>{s.nome}</button>
+          <Fragment key={s.id}>
+            <button type="button" className="lateral-item" aria-current={pagina === s.id && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' ? pagina === 'financas' : undefined} onClick={() => abrir(s.id)}>{s.nome}</button>
+            {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
+          </Fragment>
         ))}
         <div className="lateral-fim">
+          <button type="button" className="lateral-item" onClick={() => void atualizarTudo()}>Atualizar e guardar</button>
+          <small role="status" className="lateral-estado">{sincronizacao}</small>
           <button type="button" className="lateral-item" aria-current={pagina === 'conta' ? 'page' : undefined} onClick={() => abrir('conta')}>Conta</button>
-          <button type="button" className="lateral-item" onClick={() => void sair()}>Sair</button>
+          <button type="button" className="lateral-item" onClick={() => void sair()}>Terminar sessão</button>
         </div>
       </nav>
       <main className="conteudo">
         {pagina === 'dia' ? (
-          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} />
+          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'passadeira' ? (
-          <PassadeiraPage store={store} hoje={hoje} carregarPlano={plano} />
+          <PassadeiraPage
+            store={store}
+            hoje={hoje}
+            carregarPlano={plano}
+            pedir={pedirIa}
+            guardarPlano={async (texto) => {
+              await gravarPlano(session.user.id, window.localStorage, texto)
+              setConfig((c: unknown) => ({ ...(c as object | null), treadmillPlan: { text: texto, at: Date.now() } }))
+            }}
+          />
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
         ) : pagina === 'financas' ? (
-          <FinancasPage uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
+          <FinancasPage parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}
@@ -184,6 +241,7 @@ export default function App() {
             api={contaApi}
             extra={(
               <>
+              <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard
                 key={config === null ? 'a-carregar' : 'pronto'}
@@ -201,7 +259,16 @@ export default function App() {
         ) : pagina === 'ranking' ? (
           <RankingPage pedir={pedirRanking} />
         ) : pagina === 'calendario' ? (
-          <CalendarioPage hoje={hoje} carregar={configCalendario} abrirExterno={abrirExterno} guardarFicheiro={guardarFicheiro} />
+          <CalendarioPage
+            hoje={hoje}
+            carregar={configCalendario}
+            abrirExterno={abrirExterno}
+            guardarFicheiro={guardarFicheiro}
+            guardarPessoais={async (eventos) => {
+              const { error } = await supabase.rpc('merge_config', { p_patch: { eventosCalendario: eventos } })
+              if (error) throw new Error(error.message)
+            }}
+          />
         ) : (
           <ChatPage
             uid={session.user.id}
@@ -211,6 +278,14 @@ export default function App() {
               ? 'A conversa fica neste computador: o modelo corre aqui e nada segue para serviços de IA externos.'
               : 'A conversa usa o modelo deste computador. Se falhar, as mensagens e os totais de hoje seguem para um serviço de IA externo.'}
             contexto={() => contextoDoDia(store.getDay(dataLocal(new Date())))}
+            adicionarCompras={lista ? async (itens) => {
+              // traz primeiro a lista da conta, para não escrever por cima de alterações de outro computador
+              await lista.carregar()
+              const chave = dataLocal(new Date()).slice(0, 7)
+              const antes = mesDe(lista.obter(), chave)
+              lista.alterar((l) => importarLinhas(l, chave, itens.map((i) => ({ nome: i.nome, qty: i.qty, loja: i.loja, cat: 'auto' })), () => ({ id: crypto.randomUUID(), agora: Date.now() })).lista)
+              return () => lista.alterar((l) => repor(l, chave, antes))
+            } : undefined}
           />
         )}
       </main>

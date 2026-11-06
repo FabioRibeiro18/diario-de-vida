@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { kcalPara, pesquisarAlimentos } from './alimentos'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -121,5 +122,47 @@ describe('RefeicoesCard', () => {
     montar({ lunch: [{ name: nome, cal: 1 }] })
     expect(screen.getByText(nome)).toBeInTheDocument()
     expect(document.querySelector('.itens img')).toBeNull()
+  })
+})
+
+describe('pesquisa de alimentos', () => {
+  it('filtra resultados inválidos e não envia mais do que o nome', async () => {
+    const ler = vi.fn().mockResolvedValue(JSON.stringify({ products: [
+      { product_name: 'Iogurte', brands: 'Marca, Outra', nutriments: { 'energy-kcal_100g': 94.4 } },
+      { product_name: 'Iogurte', brands: 'Marca', nutriments: { 'energy-kcal_100g': 94 } },
+      { product_name: 'Sem calorias', nutriments: {} },
+      { product_name: 'Erro', nutriments: { 'energy-kcal_100g': 5000 } },
+      { nutriments: { 'energy-kcal_100g': 50 } },
+    ] }))
+    expect(await pesquisarAlimentos(' iogurte grego ', ler)).toEqual([{ nome: 'Iogurte', marca: 'Marca', kcal100: 94 }])
+    const url = new URL(ler.mock.calls[0][0])
+    expect(url.hostname).toBe('world.openfoodfacts.org')
+    expect(url.searchParams.get('search_terms')).toBe('iogurte grego')
+    expect(await pesquisarAlimentos('  ', ler)).toEqual([])
+    expect(kcalPara(94, 150)).toBe(141)
+  })
+
+  it('escolhe um resultado, calcula pelas gramas e adiciona', async () => {
+    const guardar = vi.fn()
+    const pesquisar = vi.fn(async () => [{ nome: 'Iogurte', marca: 'Marca', kcal100: 100 }])
+    render(<RefeicoesCard dia={{}} diaAnterior={{}} historico={[]} onGuardar={guardar} pesquisarAlimento={pesquisar} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Alimento em Almoço' }), 'iogurte')
+    await user.click(screen.getByRole('button', { name: 'Pesquisar alimento em Almoço' }))
+    await user.click(await screen.findByRole('button', { name: /Iogurte · Marca · 100 kcal/ }))
+    const g = screen.getByRole('textbox', { name: 'Gramas em Almoço' })
+    await user.clear(g)
+    await user.type(g, '150')
+    expect(screen.getByRole('spinbutton', { name: 'Calorias em Almoço' })).toHaveValue(150)
+    await user.click(within(screen.getByRole('textbox', { name: 'Alimento em Almoço' }).closest('form') as HTMLElement).getByRole('button', { name: 'Adicionar' }))
+    expect(guardar.mock.lastCall?.[0].lunch[0]).toMatchObject({ name: 'Iogurte (Marca)', cal: 150 })
+  })
+
+  it('explica quando falha', async () => {
+    render(<RefeicoesCard dia={{}} diaAnterior={{}} historico={[]} onGuardar={vi.fn()} pesquisarAlimento={vi.fn().mockRejectedValue(new Error('x'))} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Alimento em Jantar' }), 'sopa')
+    await user.click(screen.getByRole('button', { name: 'Pesquisar alimento em Jantar' }))
+    expect(await screen.findByText(/Não foi possível pesquisar/)).toBeInTheDocument()
   })
 })

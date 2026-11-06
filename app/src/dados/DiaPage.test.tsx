@@ -24,15 +24,15 @@ function montar(dados: DayData, versao = 1) {
 describe('DiaPage', () => {
   it('mostra os registos guardados', async () => {
     montar({ waterCount: 3, weight: '80', meals: { lunch: [{ name: 'Arroz', cal: 500 }] } })
-    expect(await screen.findByText('Arroz')).toBeInTheDocument()
+    expect(await screen.findByText('Arroz', { selector: '.linha-titulo' })).toBeVisible()
     expect(screen.getByRole('region', { name: 'Resumo do dia' })).toHaveTextContent('80 kg')
-    expect(screen.getByText('500')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Resumo do dia' })).toHaveTextContent('500')
   })
 
   it('mostra nomes com HTML como texto', async () => {
     const nome = '<img src=x onerror="window.__xss=1">'
     montar({ meals: { lunch: [{ name: nome, cal: 1 }] } })
-    expect(await screen.findByText(nome)).toBeInTheDocument()
+    expect(await screen.findByText(nome, { selector: '.linha-titulo' })).toBeVisible()
     expect(document.querySelector('.cartao img')).toBeNull()
   })
 

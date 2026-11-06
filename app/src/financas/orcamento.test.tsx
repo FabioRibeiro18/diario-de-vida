@@ -1,0 +1,290 @@
+import { SubmenuFinancas } from './SubmenuFinancas'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { strToU8, zipSync } from 'fflate'
+import { useState } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { OrcamentoView } from './OrcamentoView'
+import { normalizarEstado, type EstadoFinancas, type Movimento } from './movimentos'
+import {
+  ORCAMENTO_VAZIO,
+  estadoInvestimentos,
+  estadoObjetivos,
+  evolucao,
+  faltaCobrar,
+  importarBudget,
+  investidoPorMes,
+  poupancaDoMes,
+  repartir,
+  totalDesejos,
+  type Orcamento,
+} from './orcamento'
+
+vi.mock('../lib/sistema', () => ({ abrirExterno: vi.fn(), lerCotacao: vi.fn().mockRejectedValue(new Error('sem rede')), lerCambio: vi.fn().mockRejectedValue(new Error('sem rede')) }))
+
+const mov = (id: string, data: string, centimos: number, categoria: string): Movimento => ({ id, data, descricao: '', comerciante: id, centimos, categoria, origem: 'manual' })
+const ESTADO: EstadoFinancas = {
+  regras: {},
+  extra: [],
+  movimentos: [
+    mov('a', '2026-10-01', 200000, 'Rendimento'),
+    mov('b', '2026-10-02', -100050, 'Compras'),
+    mov('c', '2026-10-03', -5000, 'Transferência interna'),
+    mov('d', '2026-11-01', 100000, 'Rendimento'),
+    mov('e', '2026-11-02', -150000, 'Compras'),
+  ],
+}
+const ESTADO_SEM_EXTRATO: EstadoFinancas = { movimentos: [], regras: {}, extra: [] }
+const obj = (id: string, alvo: number, pct: number, inicial = 0) => ({ id, nome: id, alvo, pct, inicial })
+
+describe('lógica do Budget', () => {
+  it('poupança: parte da diferença, arredondada ao euro em direção a zero', () => {
+    expect(poupancaDoMes(200000, 100050, 80)).toBe(79900)
+    expect(poupancaDoMes(100000, 150000, 80)).toBe(-40000)
+    expect(poupancaDoMes(100000, 100000, 80)).toBe(0)
+  })
+
+  it('evolução por mês, sem transferências internas', () => {
+    const m = evolucao(ESTADO, ORCAMENTO_VAZIO)
+    expect(m[0]).toEqual({ mes: '2026-10', entradas: 200000, despesas: 100050, diferenca: 99950, poupanca: 79900, origem: 'extrato' })
+    expect(m[1].diferenca).toBe(-50000)
+  })
+
+  it('objetivos: reparte, acumula e diz quanto falta', () => {
+    const meses = [{ mes: 'a', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }, { mes: 'b', entradas: 0, despesas: 0, diferenca: 0, poupanca: 50000 }]
+    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('x', 100000, 25, 10000)] }, meses)
+    expect(o.guardado).toBe(10000 + 25000 + 12500)
+    expect(o.linhas).toEqual([{ mes: 'a', noMes: 25000, acumulado: 35000, falta: 65000, pct: 25 }, { mes: 'b', noMes: 12500, acumulado: 47500, falta: 52500, pct: 25 }])
+    expect(o.falta).toBe(100000 - o.guardado)
+    expect(o.porMes).toBe(12500)
+    expect(o.mesesEmFalta).toBe(Math.ceil(o.falta / o.porMes))
+    expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('y', 100, 10, 100)] }, [])[0]).toMatchObject({ falta: 0, progresso: 1, mesesEmFalta: 0 })
+    expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('z', 100, 10)] }, [])[0].mesesEmFalta).toBeNull()
+  })
+
+  it('num mês com folha e extrato vale a folha, e os objetivos usam o valor da folha', () => {
+    const orc = { ...ORCAMENTO_VAZIO, historico: [{ mes: '2026-10', entradas: 500000, despesas: 100000, poupanca: 320000 }], objetivos: [{ ...obj('x', 1000000, 50), meses: { '2026-10': 111100 } }] }
+    const m = evolucao(ESTADO, orc)
+    expect(m.map((x) => [x.mes, x.origem])).toEqual([['2026-10', 'folha'], ['2026-11', 'extrato']])
+    expect(m[0].poupanca).toBe(320000)
+    const [o] = estadoObjetivos(orc, m)
+    expect(o.linhas[0].noMes).toBe(111100)
+    expect(o.linhas[1].noMes).toBe(-20000)
+  })
+
+  it('prevê o mês em que o objetivo fica cumprido', () => {
+    const meses = [{ mes: '2026-11', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }]
+    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('x', 200000, 50)] }, meses)
+    expect(o).toMatchObject({ mesesEmFalta: 3, previsao: '2027-02' })
+  })
+
+  it('reparte um valor pelas percentagens e soma as compras por mês', () => {
+    const orc = { ...ORCAMENTO_VAZIO, investimentos: [
+      { id: 'a', nome: 'A', ticker: '', pctObjetivo: 75, qtd: 0, preco: 1000, precoData: '', compras: [{ mes: '2026-02', qtd: 1, valor: 1000 }, { mes: '2026-01', qtd: 1, valor: 500 }] },
+      { id: 'b', nome: 'B', ticker: '', pctObjetivo: 25, qtd: 0, preco: 0, precoData: '', compras: [{ mes: '2026-02', qtd: 1, valor: 200 }] },
+      { id: 'c', nome: 'C', ticker: '', pctObjetivo: 0, qtd: 0, preco: 1, precoData: '' },
+    ] }
+    expect(repartir(orc, 10000)).toEqual([{ id: 'a', nome: 'A', valor: 7500, qtd: 7.5 }, { id: 'b', nome: 'B', valor: 2500, qtd: 0 }])
+    expect(repartir(orc, 0)).toEqual([])
+    expect(investidoPorMes(orc)).toEqual([{ mes: '2026-01', valor: 500 }, { mes: '2026-02', valor: 1200 }])
+  })
+
+  it('investimentos: total, percentagem atual e desvio do objetivo', () => {
+    const r = estadoInvestimentos({ ...ORCAMENTO_VAZIO, investimentos: [
+      { id: 'a', nome: 'A', ticker: '', pctObjetivo: 50, qtd: 2, preco: 1000, precoData: '' },
+      { id: 'b', nome: 'B', ticker: '', pctObjetivo: 50, qtd: 0.5, preco: 12000, precoData: '' },
+    ] })
+    expect(r.total).toBe(8000)
+    expect(r.linhas[0]).toMatchObject({ total: 2000, pctAtual: 25, desvio: 2000 })
+    expect(r.linhas[1].desvio).toBe(-2000)
+  })
+
+  it('os Certificados somam ao total mas não entram nas percentagens, como na folha', () => {
+    const r = estadoInvestimentos({ ...ORCAMENTO_VAZIO, investimentos: [
+      { id: 'c', nome: 'Certificados', ticker: '', pctObjetivo: 0, qtd: 1, preco: 9000, precoData: '', foraDaCarteira: true },
+      { id: 'a', nome: 'A', ticker: '', pctObjetivo: 100, qtd: 1, preco: 1000, precoData: '' },
+    ] })
+    expect(r).toMatchObject({ total: 10000, carteira: 1000 })
+    expect(r.linhas[0]).toMatchObject({ pctAtual: 0, desvio: 0 })
+    expect(r.linhas[1]).toMatchObject({ pctAtual: 100, desvio: 0 })
+  })
+
+  it('cobrança e desejos', () => {
+    expect(faltaCobrar({ id: 'c', nome: 'M', valor: 1000, pagamentos: [{ valor: 300, data: '' }] })).toBe(700)
+    expect(totalDesejos([{ id: 'd', quem: '', oque: '', site: '', qtd: 2, valor: 500, prioridade: '' }])).toBe(1000)
+  })
+
+  it('o orçamento fica guardado e os dados antigos continuam a abrir', () => {
+    const e = normalizarEstado(JSON.stringify({ movimentos: [], regras: {}, extra: [], orcamento: { objetivos: [{ id: 'a', nome: 'A', alvo: '5', pct: 10 }, null] } }))
+    expect(e.orcamento?.objetivos).toEqual([{ id: 'a', nome: 'A', alvo: 5, pct: 10, inicial: 0 }])
+    expect(e.orcamento?.pctPoupanca).toBe(80)
+    expect(normalizarEstado(JSON.stringify({ movimentos: [] })).orcamento).toBeUndefined()
+  })
+})
+
+function celula(ref: string, v: string | number) {
+  return typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${v}</t></is></c>`
+}
+function folha(linhas: Record<string, string | number>) {
+  const c = Object.entries(linhas).map(([r, v]) => celula(r, v)).join('')
+  return `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row>${c}</row></sheetData></worksheet>`
+}
+// fflate só reconhece os bytes criados no mesmo ambiente do teste
+const u8 = (t: string) => new Uint8Array(strToU8(t))
+function livro(folhas: Record<string, Record<string, string | number>>) {
+  const nomes = Object.keys(folhas)
+  const ficheiros: Record<string, Uint8Array> = {
+    'xl/workbook.xml': u8(`<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${nomes.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="r${i}"/>`).join('')}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': u8(`<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${nomes.map((_, i) => `<Relationship Id="r${i}" Target="worksheets/s${i}.xml"/>`).join('')}</Relationships>`),
+  }
+  nomes.forEach((n, i) => { ficheiros[`xl/worksheets/s${i}.xml`] = u8(folha(folhas[n])) })
+  return zipSync(ficheiros)
+}
+let n = 0
+const id = () => `i${(n += 1)}`
+
+describe('importar o ficheiro Budget', () => {
+  it('encontra os dados pelos títulos das colunas', () => {
+    const r = importarBudget(livro({
+      Calcs: { B1: 46023, C1: 46054, D1: 46082, A2: 'Rendimentos', B2: 2000, C2: 2100, D2: 0, A3: 'Despesas', B3: 1000, C3: 1100, D3: 900, A4: 'Savings', B4: 800, C4: 800, D4: -720 },
+      Objetivos: { A1: 'Quais Objetivos?', C1: 'Euros €', B1: 'Percentagem?', D1: 46023, E1: '% Mês', F1: 46054, A2: 'Férias', C2: 1000, B2: 0.25, D2: 200, E2: 0.25, F2: 200, A3: 'Total:', C3: 1 },
+      'Savings Existentes': { A2: 'Férias\n', B2: 50 },
+      Savings: { A3: 'Férias', B3: 1500, C3: 'Save', C4: 'Missing' },
+      Investimentos: { A1: 'Objetivos', B1: 'Nome da Stock', C1: 'Percentagem % Objetivo', D1: 'Qtd. de Stocks', E1: 'Preço da Stock', F1: 'Qtd. + Mês', G1: '%', H1: 46054, I1: 'Percentagem % Atualizada', A3: 'Certificados', D3: 10, E3: 1, A4: 'S-X', B4: 'X', C4: 0.5, D4: 2.5, E4: 10.5, F4: 0.5, H4: 5.25, I4: 1 },
+      Cobrança: { A1: 500, D1: 'Mãe Pagou', D2: 15, E2: '14/04', D3: 10 },
+      'Desejos para projetos': { A1: 'Quem?', B1: 'O que?', C1: 'Site', D1: 'Quantidade', E1: 'Valor (unidade)', G1: 'Prioridade', A2: 'F', B2: 'RAM', C2: 'https://x.pt', D2: 2, E2: 30, G2: 'Alta' },
+    }), '2026-11-06', id)
+    expect(r.historico).toEqual([{ mes: '2026-01', entradas: 200000, despesas: 100000, poupanca: 80000 }, { mes: '2026-02', entradas: 210000, despesas: 110000, poupanca: 80000 }])
+    expect(r.objetivos[0].meses).toEqual({ '2026-01': 20000, '2026-02': 20000 })
+    expect(r.investimentos[1].compras).toEqual([{ mes: '2026-02', qtd: 0.5, valor: 525 }])
+    expect(r.objetivos).toHaveLength(1)
+    expect(r.objetivos[0]).toMatchObject({ nome: 'Férias', alvo: 150000, pct: 25, inicial: 5000 })
+    expect(r.investimentos[0]).toMatchObject({ nome: 'Certificados', foraDaCarteira: true })
+    expect(r.investimentos[1].foraDaCarteira).toBeUndefined()
+    expect(r.investimentos[1]).toMatchObject({ nome: 'S-X', ticker: 'X', pctObjetivo: 50, qtd: 2.5, preco: 1050, precoData: '2026-11-06' })
+    expect(r.cobrancas[0]).toMatchObject({ nome: 'Mãe', valor: 50000, pagamentos: [{ valor: 1500, data: '14/04' }, { valor: 1000, data: '' }] })
+    expect(r.desejos[0]).toMatchObject({ quem: 'F', oque: 'RAM', qtd: 2, valor: 3000, prioridade: 'Alta' })
+  })
+
+  it('um mês por repartir na folha usa a percentagem geral do objetivo', () => {
+    const r = importarBudget(livro({
+      Calcs: { A2: 'Rendimentos', B2: 2000, C2: 3000, A3: 'Despesas', B3: 1000, C3: 1000, A4: 'Savings', B4: 800, C4: 1600 },
+      Objetivos: { A1: 'Quais Objetivos?', B1: 'Euros €', C1: 'Percentagem?', D1: 46023, E1: '% Mês', F1: 46054, A2: 'Férias', B2: 1000, C2: 0.5, D2: 400, E2: 0, F2: 0 },
+    }), 'h', id)
+    expect(r.objetivos[0].meses).toEqual({ '2026-01': 40000 })
+    expect(r.objetivos[0].pctMeses).toEqual({ '2026-01': 50 })
+    const [o] = estadoObjetivos(r, evolucao(ESTADO_SEM_EXTRATO, r))
+    expect(o.linhas.map((l) => [l.noMes, l.pct])).toEqual([[40000, 50], [80000, 50]])
+  })
+
+  it('recusa ficheiros que não são o Budget', () => {
+    expect(() => importarBudget(livro({ Outra: { A1: 'x' } }), 'h', id)).toThrow(/Budget/)
+    expect(() => importarBudget(strToU8('lixo'), 'h', id)).toThrow()
+  })
+})
+
+describe('páginas do menu lateral', () => {
+  const orc = { ...ORCAMENTO_VAZIO, objetivos: [obj('Férias', 100000, 50)], investimentos: [{ id: 'i', nome: 'X', ticker: '', pctObjetivo: 100, qtd: 1, preco: 1000, precoData: '2026-01-01' }], desejos: [{ id: 'd', quem: '', oque: 'RAM', site: '', qtd: 1, valor: 1, prioridade: '' }] }
+  const ver = (parte: 'tudo' | 'objetivos' | 'investimentos') => render(<OrcamentoView parte={parte} estado={ESTADO} orc={orc} hoje="2026-11-06" onMudar={vi.fn()} />)
+
+  it('Objetivos mostra só objetivos, com os valores prontos a alterar', () => {
+    ver('objetivos')
+    expect(screen.getByRole('textbox', { name: 'Objetivo de Férias' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Preço de X' })).toBeNull()
+    expect(screen.queryByText('RAM')).toBeNull()
+  })
+
+  it('Investimentos mostra só investimentos, com os valores prontos a alterar', () => {
+    ver('investimentos')
+    expect(screen.getByRole('textbox', { name: 'Preço de X' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Objetivo de Férias' })).toBeNull()
+  })
+
+  it('o separador Orçamento mantém todas as secções', () => {
+    ver('tudo')
+    expect(screen.getByText('RAM')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Objetivos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Investimentos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Rendimentos e despesas' })).toBeInTheDocument()
+  })
+
+  it('o submenu indica a página aberta e muda de página', async () => {
+    const escolher = vi.fn()
+    render(<SubmenuFinancas parte="objetivos" onEscolher={escolher} />)
+    expect(screen.getByRole('button', { name: 'Objetivos' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Investimentos' }))
+    expect(escolher).toHaveBeenCalledWith('investimentos')
+  })
+})
+
+function Montado({ inicial, onMudar }: { inicial: Orcamento; onMudar: (o: Orcamento) => void }) {
+  const [orc, setOrc] = useState(inicial)
+  return <OrcamentoView estado={ESTADO} orc={orc} hoje="2026-11-06" onMudar={(o) => { setOrc(o); onMudar(o) }} />
+}
+
+describe('OrcamentoView', () => {
+  it('edita um objetivo, recusa valores inválidos e soma compras', async () => {
+    const onMudar = vi.fn()
+    render(<Montado onMudar={onMudar} inicial={{ ...ORCAMENTO_VAZIO, objetivos: [obj('Férias', 100000, 50)], investimentos: [{ id: 'i', nome: 'X', ticker: '', pctObjetivo: 100, qtd: 1, preco: 1000, precoData: '2026-01-01' }] }} />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Editar objetivos' }))
+    await user.click(screen.getByRole('button', { name: 'Editar investimentos' }))
+    const alvo = screen.getByRole('textbox', { name: 'Objetivo de Férias' })
+    await user.clear(alvo)
+    await user.type(alvo, 'abc')
+    await user.tab()
+    expect(onMudar).not.toHaveBeenCalled()
+    expect(alvo).toHaveValue('1000')
+    await user.clear(alvo)
+    await user.type(alvo, '2000,50')
+    await user.tab()
+    expect(onMudar.mock.lastCall?.[0].objetivos[0].alvo).toBe(200050)
+    await user.type(screen.getByRole('textbox', { name: 'Quantidade comprada de X' }), '0,5')
+    await user.click(screen.getByRole('button', { name: 'Somar' }))
+    expect(onMudar.mock.lastCall?.[0].investimentos[0].qtd).toBe(1.5)
+    expect(onMudar.mock.lastCall?.[0].investimentos[0].compras).toEqual([{ mes: '2026-11', qtd: 0.5, valor: 500 }])
+    const preco = screen.getByRole('textbox', { name: 'Preço de X' })
+    await user.clear(preco)
+    await user.type(preco, '12')
+    await user.tab()
+    expect(onMudar.mock.lastCall?.[0].investimentos[0]).toMatchObject({ preco: 1200, precoData: '2026-11-06' })
+  })
+
+  it('avisa quando o ficheiro não serve e não altera nada', async () => {
+    const onMudar = vi.fn()
+    render(<Montado onMudar={onMudar} inicial={ORCAMENTO_VAZIO} />)
+    const campo = document.querySelector('input[accept=".xlsx"]') as HTMLInputElement
+    await userEvent.setup().upload(campo, new File(['lixo'], 'a.xlsx'))
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Nada foi alterado'))
+    expect(onMudar).not.toHaveBeenCalled()
+  })
+
+  it('um objetivo sem valor não aparece como cumprido, e os números usam vírgula', () => {
+    render(<Montado onMudar={vi.fn()} inicial={{ ...ORCAMENTO_VAZIO, objetivos: [obj('Vazio', 0, 12.5)] }} />)
+    expect(screen.getByText('sem valor definido')).toBeInTheDocument()
+    expect(screen.queryByText('Atingido')).toBeNull()
+    expect(screen.queryByText('Cumprido')).toBeNull()
+    expect(screen.getAllByText('12,5%').length).toBeGreaterThan(0)
+  })
+
+  it('importar pode ser anulado', async () => {
+    const onMudar = vi.fn()
+    const inicial = { ...ORCAMENTO_VAZIO, objetivos: [obj('Antigo', 100, 100)] }
+    render(<Montado onMudar={onMudar} inicial={inicial} />)
+    const user = userEvent.setup()
+    const ficheiro = new File([new Uint8Array(livro({ Objetivos: { A1: 'Quais Objetivos?', B1: 'Euros €', C1: 'Percentagem?', A2: 'Novo', B2: 10, C2: 1 } }))], 'b.xlsx')
+    await user.upload(document.querySelector('input[accept=".xlsx"]') as HTMLInputElement, ficheiro)
+    await user.click(await screen.findByRole('button', { name: 'Anular' }))
+    expect(onMudar.mock.lastCall?.[0].objetivos[0].nome).toBe('Antigo')
+    expect(screen.getByRole('status')).toHaveTextContent('Voltou tudo')
+  })
+
+  it('adiciona desejos e mostra o total', async () => {
+    const onMudar = vi.fn()
+    render(<Montado onMudar={onMudar} inicial={ORCAMENTO_VAZIO} />)
+    const user = userEvent.setup()
+    await user.type(screen.getByRole('textbox', { name: 'Novo desejo' }), 'RAM')
+    await user.type(screen.getByRole('textbox', { name: 'Valor do desejo' }), '30{Enter}')
+    expect(screen.getByText(/Total 30,00/)).toBeInTheDocument()
+  })
+})

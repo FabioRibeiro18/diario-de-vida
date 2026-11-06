@@ -1,10 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { ExercicioCard } from './ExercicioCard'
 import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
+import { RegistoRapido } from './RegistoRapido'
 import { TrabalhoCard } from './TrabalhoCard'
 import type { DayStore, SyncStatus } from './dayStore'
 import type { Estimativa } from '../ia/ia'
+import type { Alimento } from './alimentos'
 import { Grafico } from '../estatisticas/Grafico'
 import { METRICAS, formatarHorasMin, resumoSerie, serie } from '../estatisticas/estatisticas'
 import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../passadeira/passadeira'
@@ -21,11 +22,11 @@ const ESTADO: Record<SyncStatus, string> = {
 }
 
 const PAINEIS = [
+  { id: 'dia', nome: 'O teu dia' },
   { id: 'refeicao', nome: 'Refeição' },
   { id: 'peso', nome: 'Peso' },
   { id: 'sono', nome: 'Sono' },
   { id: 'trabalho', nome: 'Trabalho' },
-  { id: 'exercicio', nome: 'Exercício' },
 ] as const
 
 type Painel = (typeof PAINEIS)[number]['id']
@@ -40,13 +41,14 @@ function horaAgora() {
 type Props = {
   store: DayStore
   calcularKcal?: (nome: string) => Promise<Estimativa>
+  pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   carregarPlano?: () => Promise<string | null>
 }
 
-export function DiaPage({ store, calcularKcal, carregarPlano }: Props) {
+export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
-  const [painel, setPainel] = useState<Painel | null>(null)
+  const [painel, setPainel] = useState<Painel>('dia')
   const [plano, setPlano] = useState<string | null>(null)
   useSyncExternalStore(store.subscribe, store.version)
 
@@ -125,18 +127,20 @@ export function DiaPage({ store, calcularKcal, carregarPlano }: Props) {
         <div><span>Banco de horas</span><strong className="realce">{formatarSaldo(banco.totalMin)}</strong></div>
       </section>
 
+      <RegistoRapido key={`rapido-${data}`} dia={dados} horaAgora={data === hoje ? horaAgora : undefined} onGuardar={guardar} />
+
       <div className="dia-colunas">
         <main className="dia-principal">
           <section className="cartao">
-            <div className="registar" role="group" aria-label="Registar">
-              <span className="registar-rotulo">Registar</span>
+            <div className="registar" role="group" aria-label="Secção do dia">
               {PAINEIS.map((p) => (
-                <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(painel === p.id ? null : p.id)}>{p.nome}</button>
+                <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(p.id)}>{p.nome}</button>
               ))}
             </div>
           </section>
 
-          {painel === 'refeicao' ? (
+          {/* ficam montados: mudar de separador não perde o que estava a ser escrito */}
+          <div hidden={painel !== 'refeicao'}>
             <RefeicoesCard
               key={data}
               dia={dados}
@@ -144,16 +148,16 @@ export function DiaPage({ store, calcularKcal, carregarPlano }: Props) {
               historico={historico.map((h) => h.dados).reverse()}
               onGuardar={(meals) => store.update(data, { meals })}
               calcularKcal={calcularKcal}
+              pesquisarAlimento={pesquisarAlimento}
               horaAgora={data === hoje ? horaAgora : undefined}
             />
-          ) : null}
-          {painel === 'peso' ? <PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /> : null}
-          {painel === 'sono' ? <SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /> : null}
-          {painel === 'trabalho' ? <TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /> : null}
-          {painel === 'exercicio' ? <ExercicioCard key={`exercicio-${data}`} dia={dados} onGuardar={guardar} /> : null}
+          </div>
+          <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>
+          <div hidden={painel !== 'sono'}><SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /></div>
+          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
 
-          <section className="cartao">
-            <h3>O teu dia</h3>
+          <section className="cartao" hidden={painel !== 'dia'}>
+            <h3 className="so-leitor">O teu dia</h3>
             {eventos.length === 0 && !proxima ? <p className="vazio">Ainda não há registos neste dia.</p> : null}
             <ol className="linha-tempo">
               {eventos.map((e) => (

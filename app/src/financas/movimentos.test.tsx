@@ -301,6 +301,33 @@ describe('FinancasPage', () => {
     await waitFor(() => expect(guardado(s).movimentos).toHaveLength(3))
   })
 
+  it('importa vários extratos de uma vez, sem repetir, e um inválido não trava os outros', async () => {
+    const outro = [TOPO, [...ANTERIOR, ...linha(686, '10/11', 'LOJA NOVA', '-1,00', '999,00')]]
+    const mau = [TOPO, [...ANTERIOR, ...linha(686, '03/11', 'LOJA', '-1,00', '500,00')]]
+    const lerPdf = vi.fn().mockResolvedValueOnce(EXTRATO).mockResolvedValueOnce(outro).mockResolvedValueOnce(mau).mockResolvedValueOnce(EXTRATO)
+    const pedirLocal = vi.fn().mockResolvedValue('{"sugestoes":[]}')
+    const { s, user } = montar({ lerPdf, pedirLocal })
+    const ficheiros = ['a', 'b', 'mau', 'a2'].map((n) => new File(['x'], `${n}.pdf`, { type: 'application/pdf' }))
+    await user.upload(await inputPdf(), ficheiros)
+    expect(await screen.findByText(/3 de 4 extratos importados.*4 movimentos novos e 3 já importados/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('mau.pdf')
+    await waitFor(() => expect(guardado(s).movimentos).toHaveLength(4))
+    expect(pedirLocal.mock.calls.length).toBeLessThanOrEqual(2)
+  })
+
+  it('o que alteras enquanto o modelo pensa não se perde', async () => {
+    let responder = (_t: string) => {}
+    const pedirLocal = vi.fn().mockImplementationOnce(() => new Promise<string>((r) => { responder = r })).mockResolvedValue('{"sugestoes":[]}')
+    const { s, user } = montar({ pedirLocal })
+    await user.upload(await inputPdf(), ficheiro)
+    await user.click(await screen.findByRole('button', { name: 'Orçamento' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Novo desejo' }), 'RAM{Enter}')
+    await waitFor(() => expect(guardado(s).orcamento?.desejos).toHaveLength(1))
+    responder('{"sugestoes":[{"i":0,"categoria":"Lazer"}]}')
+    await waitFor(() => expect(guardado(s).movimentos.some((m) => m.origem === 'ia')).toBe(true))
+    expect(guardado(s).orcamento?.desejos).toHaveLength(1)
+  })
+
   it('cada lado só oferece as suas categorias', async () => {
     const { user } = montar()
     await user.upload(await inputPdf(), ficheiro)

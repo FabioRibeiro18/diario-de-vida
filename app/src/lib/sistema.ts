@@ -5,7 +5,9 @@ import type { Cofre } from '../financas/movimentos'
 import type { TransporteOllama } from '../ia/iaLocal'
 
 // Na janela do programa, os links abrem no browser do computador.
+// Só abre páginas seguras: os endereços podem vir de dados importados.
 export async function abrirExterno(url: string): Promise<void> {
+  if (!/^https:\/\//i.test(url)) return
   if ('__TAURI_INTERNALS__' in window) await openUrl(url)
   else window.open(url, '_blank', 'noopener')
 }
@@ -40,3 +42,10 @@ export const cofreFinancas: Cofre = {
   ler: (uid) => invoke<string | null>('financas_ler', { uid }),
   guardar: (uid, dados) => invoke<void>('financas_guardar', { uid, dados }),
 }
+
+export const lerPaginaProduto = (url: string) => invoke<string>('ler_pagina_produto', { url })
+export const lerCotacao = (simbolo: string) => invoke<string>('ler_cotacao', { simbolo })
+export const lerCambio = () => invoke<string>('ler_cambio')
+
+export const arranqueAtivo = () => invoke<boolean>('arranque_ativo')
+export const arranqueDefinir = (ativo: boolean) => invoke<void>('arranque_definir', { ativo })

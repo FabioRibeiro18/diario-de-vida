@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import type { Estimativa } from '../ia/ia'
+import { kcalPara, type Alimento } from './alimentos'
 import type { DayData } from './dayStore'
 import {
   MOMENTOS,
@@ -23,12 +24,14 @@ type Props = {
   historico: DayData[]
   onGuardar: (refeicoes: Refeicoes) => void
   calcularKcal?: (nome: string) => Promise<Estimativa>
+  pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   horaAgora?: () => string
 }
 
 type Removido = { momento: Momento; indice: number; item: ItemRefeicao }
 
-function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
+function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal, pesquisarAlimento }: {
+  pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   nomeMomento: string
   onAdicionar: (nome: string, kcal: string, aiCalc: boolean) => void
   calcularKcal?: (nome: string) => Promise<Estimativa>
@@ -38,7 +41,46 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
   const [aCalcular, setACalcular] = useState(false)
   const [estado, setEstado] = useState('')
   const [calculado, setCalculado] = useState<{ nome: string; kcal: string } | null>(null)
+  const [resultados, setResultados] = useState<Alimento[] | null>(null)
+  const [escolhido, setEscolhido] = useState<number | null>(null)
+  const [gramas, setGramas] = useState('100')
   const campoNome = useRef<HTMLInputElement>(null)
+
+  async function pesquisar() {
+    if (!pesquisarAlimento || !nome.trim()) {
+      campoNome.current?.focus()
+      return
+    }
+    setACalcular(true)
+    setEstado('A pesquisar…')
+    setEscolhido(null)
+    try {
+      const r = await pesquisarAlimento(nome)
+      setResultados(r)
+      setEstado(r.length ? 'Escolhe um resultado. Os valores são por 100 g.' : 'Não encontrei este alimento. Experimenta outro nome.')
+    } catch {
+      setResultados(null)
+      setEstado('Não foi possível pesquisar. Verifica a internet ou escreve as calorias à mão.')
+    } finally {
+      setACalcular(false)
+    }
+  }
+
+  function escolher(a: Alimento) {
+    setNome(a.marca ? `${a.nome} (${a.marca})` : a.nome)
+    setKcal(String(a.kcal100))
+    setEscolhido(a.kcal100)
+    setGramas('100')
+    setResultados(null)
+    setCalculado(null)
+    setEstado('Ajusta as gramas e carrega em Adicionar.')
+  }
+
+  function mudarGramas(valor: string) {
+    setGramas(valor)
+    const g = Number(valor.replace(',', '.'))
+    if (escolhido !== null && Number.isFinite(g) && g > 0) setKcal(String(kcalPara(escolhido, g)))
+  }
 
   async function calcular() {
     if (!calcularKcal || !nome.trim()) {
@@ -70,6 +112,8 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
     setKcal('')
     setEstado('')
     setCalculado(null)
+    setResultados(null)
+    setEscolhido(null)
     campoNome.current?.focus()
   }
 
@@ -95,18 +139,35 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal }: {
         value={kcal}
         onChange={(e) => setKcal(e.target.value)}
       />
-      <button type="submit" className="secundario">Adicionar</button>
-      {calcularKcal ? (
-        <div className="form-ia">
+      <div className="form-botoes">
+        <button type="submit" className="secundario">Adicionar</button>
+        {calcularKcal ? (
           <button type="button" className="sugestao" disabled={aCalcular} aria-label={`Calcular calorias com IA em ${nomeMomento}`} onClick={() => void calcular()}>Calcular com IA</button>
-          <small role="status">{estado}</small>
-        </div>
+        ) : null}
+        {pesquisarAlimento ? (
+          <button type="button" className="sugestao" disabled={aCalcular} aria-label={`Pesquisar alimento em ${nomeMomento}`} onClick={() => void pesquisar()}>Pesquisar alimento</button>
+        ) : null}
+      </div>
+      {escolhido !== null ? (
+        <label className="form-ia">Gramas
+          <input name="gramas" inputMode="decimal" autoComplete="off" aria-label={`Gramas em ${nomeMomento}`} value={gramas} onChange={(e) => mudarGramas(e.target.value)} />
+        </label>
       ) : null}
+      {resultados?.length ? (
+        <ul className="resultados-alimentos">
+          {resultados.map((a) => (
+            <li key={`${a.nome}|${a.marca}`}>
+              <button type="button" className="sugestao" onClick={() => escolher(a)}>{a.nome}{a.marca ? ` · ${a.marca}` : ''} · {a.kcal100} kcal/100 g</button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {calcularKcal || pesquisarAlimento ? <small role="status" className="form-ia">{estado}</small> : null}
     </form>
   )
 }
 
-export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, horaAgora }: Props) {
+export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, pesquisarAlimento, horaAgora }: Props) {
   const refeicoes = lerRefeicoes(dia)
   const anterior = lerRefeicoes(diaAnterior)
   const [removido, setRemovido] = useState<Removido | null>(null)
@@ -181,6 +242,7 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
               <FormRefeicao
                 nomeMomento={m.nome}
                 calcularKcal={calcularKcal}
+                pesquisarAlimento={pesquisarAlimento}
                 onAdicionar={(nome, kcal, aiCalc) => {
                   setRemovido(null)
                   setAviso('')

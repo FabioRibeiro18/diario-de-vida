@@ -28,16 +28,25 @@ describe('DiaPage: nova organização', () => {
     expect(tempos).toEqual(['07:00', '12:30', '—'])
   })
 
-  it('abre e fecha o formulário escolhido', async () => {
+  it('mostra uma secção de cada vez, a começar em O teu dia', async () => {
     const { user } = montar({})
-    expect(screen.queryByLabelText('Peso (kg)')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'O teu dia' })).toBeVisible()
+    expect(screen.getByLabelText('Peso (kg)')).not.toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Peso' }))
-    expect(screen.getByLabelText('Peso (kg)')).toBeInTheDocument()
+    expect(screen.getByLabelText('Peso (kg)')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'O teu dia', hidden: true })).not.toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Sono' }))
-    expect(screen.queryByLabelText('Peso (kg)')).toBeNull()
-    expect(screen.getByLabelText('Deitar')).toBeInTheDocument()
+    expect(screen.getByLabelText('Peso (kg)')).not.toBeVisible()
+    expect(screen.getByLabelText('Deitar')).toBeVisible()
+  })
+
+  it('não perde o que estava a ser escrito ao mudar de secção', async () => {
+    const { user } = montar({})
+    await user.click(screen.getByRole('button', { name: 'Peso' }))
+    await user.type(screen.getByLabelText('Peso (kg)'), '80')
     await user.click(screen.getByRole('button', { name: 'Sono' }))
-    expect(screen.queryByLabelText('Deitar')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Peso' }))
+    expect(screen.getByLabelText('Peso (kg)')).toHaveValue('80')
   })
 
   it('guarda a hora nas refeições de hoje', async () => {

@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { RankingPage } from '../ranking/RankingPage'
 import { LembretesCard } from './LembretesCard'
 import { PREFS_PADRAO, guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes'
 
@@ -87,36 +86,5 @@ describe('LembretesCard', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Guardar lembretes' }))
     expect(await screen.findByText('Lembretes desligados.')).toBeInTheDocument()
     expect(permissao).not.toHaveBeenCalled()
-  })
-})
-
-describe('RankingPage', () => {
-  it('mostra posições, assinala o próprio e não interpreta HTML', async () => {
-    const pedir = vi.fn(async () => [
-      { pos: 1, nome: '<b>Ana</b>', valor: 12.5, eu: false },
-      { pos: 2, nome: 'Eu', valor: 3, eu: true },
-    ])
-    render(<RankingPage pedir={pedir} />)
-    expect(await screen.findByText('<b>Ana</b>')).toBeInTheDocument()
-    expect(screen.getByText('12,5 km')).toBeInTheDocument()
-    expect(screen.getByText('Eu (tu)')).toBeInTheDocument()
-    expect(pedir).toHaveBeenCalledWith('km', 'mes')
-  })
-
-  it('volta a pedir ao mudar a métrica', async () => {
-    const pedir = vi.fn(async () => [{ pos: 1, nome: 'A', valor: 5, eu: false }])
-    render(<RankingPage pedir={pedir} />)
-    await screen.findByText('5 km')
-    await userEvent.setup().selectOptions(screen.getByLabelText('Métrica'), 'dias')
-    expect(await screen.findByText('5 dias')).toBeInTheDocument()
-    expect(pedir).toHaveBeenLastCalledWith('dias', 'mes')
-  })
-
-  it('explica erros e ranking vazio', async () => {
-    const { unmount } = render(<RankingPage pedir={vi.fn().mockRejectedValue(new Error('x'))} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('internet')
-    unmount()
-    render(<RankingPage pedir={vi.fn(async () => [])} />)
-    expect(await screen.findByText('Ainda não há participantes.')).toBeInTheDocument()
   })
 })

@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
-import { formatarData } from './resumoDia'
 import {
   calcularImc,
   classificarSono,
@@ -9,7 +8,6 @@ import {
   horasDeSono,
   lerPeso,
   paraNumero,
-  ultimosPesos,
   validarPeso,
   type DiaDatado,
 } from './pesoSono'
@@ -58,7 +56,6 @@ export function PesoCard(props: PesoProps) {
   const numero = paraNumero(atual.peso)
   const imc = calcularImc(atual.peso, atual.altura)
   const falta = faltaParaObjetivo(atual.peso, atual.objetivo)
-  const anteriores = ultimosPesos(historico, 5)
 
   return (
     <section className="cartao">
@@ -67,13 +64,6 @@ export function PesoCard(props: PesoProps) {
       {imc ? <p className="detalhe">IMC {formatarNumero(imc.valor)} · {imc.categoria}</p> : null}
       {falta ? <p className="detalhe">{falta}</p> : null}
       <FormPeso key={`${atual.peso}|${atual.altura}|${atual.objetivo}|${atual.prazo}`} {...props} />
-      {anteriores.length ? (
-        <ul>
-          {anteriores.map((a) => (
-            <li className="linha" key={a.data}><small>{formatarData(a.data)}</small><span>{formatarNumero(a.peso)} kg</span></li>
-          ))}
-        </ul>
-      ) : null}
     </section>
   )
 }

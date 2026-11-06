@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcularImc, classificarSono, faltaParaObjetivo, horasDeSono, lerPeso, paraNumero, ultimosPesos, validarPeso } from './pesoSono'
+import { calcularImc, classificarSono, faltaParaObjetivo, horasDeSono, lerPeso, paraNumero, validarPeso } from './pesoSono'
 
 const VAZIO = { peso: '', hora: '', altura: '', objetivo: '', prazo: '' }
 const CAMPOS = { peso: '', altura: '', objetivo: '', prazo: '' }
@@ -35,17 +35,6 @@ describe('peso', () => {
     expect(faltaParaObjetivo('70', '75')).toBe('5 kg abaixo do objetivo')
     expect(faltaParaObjetivo('75', '75')).toBe('Objetivo atingido')
     expect(faltaParaObjetivo('', '75')).toBeNull()
-  })
-
-  it('lista os últimos pesos e ignora dias sem peso', () => {
-    const h = [
-      { data: 'a', dados: { weight: '80' } },
-      { data: 'b', dados: {} },
-      { data: 'c', dados: { weight: 'x' } },
-      { data: 'd', dados: { weight: '81' } },
-      { data: 'e', dados: { weight: '82' } },
-    ]
-    expect(ultimosPesos(h, 2)).toEqual([{ data: 'a', peso: 80 }, { data: 'd', peso: 81 }])
   })
 })
 
