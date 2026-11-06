@@ -4,7 +4,9 @@
 //! o Windows. As associações têm cópia própria e os movimentos voltam a importar-se.
 
 use std::fs;
-use std::path::PathBuf;
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 fn uid_valido(uid: &str) -> bool {
@@ -111,12 +113,52 @@ pub fn apagar_google(app: &AppHandle, uid: &str) -> Result<(), String> {
 #[tauri::command]
 pub fn financas_ler(app: AppHandle, uid: String) -> Result<Option<String>, String> {
     let ficheiro = caminho(&app, &uid)?;
-    if !ficheiro.exists() {
+    let Some(cifrado) = ler_se_existir(&ficheiro)? else {
         return Ok(None);
-    }
-    let cifrado = fs::read(&ficheiro).map_err(|e| e.to_string())?;
+    };
     let dados = dpapi::decifrar(&cifrado)?;
     String::from_utf8(dados).map(Some).map_err(|e| e.to_string())
+}
+
+// Só «não existe» conta como sem dados. `Path::exists` também dá falso quando o ficheiro está
+// momentaneamente inacessível, e a app abria vazia, pronta a gravar por cima do que lá estava.
+fn ler_se_existir(ficheiro: &Path) -> Result<Option<Vec<u8>>, String> {
+    match fs::read(ficheiro) {
+        Ok(dados) => Ok(Some(dados)),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+const COPIAS_GUARDADAS: usize = 7;
+
+// Antes da primeira gravação de cada dia guarda o ficheiro como estava e mantém os últimos dias.
+fn copia_do_dia(ficheiro: &Path, dia: u64) -> Result<(), String> {
+    if !ficheiro.exists() {
+        return Ok(());
+    }
+    let nome = ficheiro.file_name().and_then(|n| n.to_str()).ok_or("Nome inválido.")?;
+    let prefixo = format!("{nome}.dia-");
+    let copia = ficheiro.with_file_name(format!("{prefixo}{dia:010}.bak"));
+    if copia.exists() {
+        return Ok(());
+    }
+    fs::copy(ficheiro, &copia).map_err(|e| e.to_string())?;
+    let pasta = ficheiro.parent().ok_or("Pasta inválida.")?;
+    let mut antigas: Vec<PathBuf> = fs::read_dir(pasta)
+        .map_err(|e| e.to_string())?
+        .filter_map(|f| f.ok().map(|f| f.path()))
+        .filter(|f| {
+            let n = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            n.starts_with(&prefixo) && n.ends_with(".bak")
+        })
+        .collect();
+    antigas.sort();
+    let a_apagar = antigas.len().saturating_sub(COPIAS_GUARDADAS);
+    for velha in antigas.into_iter().take(a_apagar) {
+        let _ = fs::remove_file(velha);
+    }
+    Ok(())
 }
 
 // Escreve primeiro um ficheiro temporário: uma falha a meio não estraga o que já lá estava.
@@ -124,6 +166,9 @@ pub fn financas_ler(app: AppHandle, uid: String) -> Result<Option<String>, Strin
 pub fn financas_guardar(app: AppHandle, uid: String, dados: String) -> Result<(), String> {
     let ficheiro = caminho(&app, &uid)?;
     let cifrado = dpapi::cifrar(dados.as_bytes())?;
+    let dia = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs() / 86_400;
+    // sem esta cópia não se grava: é ela que permite voltar atrás de um engano
+    copia_do_dia(&ficheiro, dia)?;
     let temporario = ficheiro.with_extension("tmp");
     fs::write(&temporario, cifrado).map_err(|e| e.to_string())?;
     fs::rename(&temporario, &ficheiro).map_err(|e| e.to_string())
@@ -132,6 +177,46 @@ pub fn financas_guardar(app: AppHandle, uid: String, dados: String) -> Result<()
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    fn pasta_de_teste(nome: &str) -> PathBuf {
+        let pasta = std::env::temp_dir().join(format!("cofre-teste-{nome}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&pasta);
+        fs::create_dir_all(&pasta).unwrap();
+        pasta
+    }
+
+    #[test]
+    fn so_o_ficheiro_inexistente_conta_como_sem_dados() {
+        let pasta = pasta_de_teste("ler");
+        assert_eq!(ler_se_existir(&pasta.join("nada.dat")), Ok(None));
+        fs::write(pasta.join("a.dat"), b"x").unwrap();
+        assert_eq!(ler_se_existir(&pasta.join("a.dat")), Ok(Some(b"x".to_vec())));
+        // uma pasta no lugar do ficheiro não se lê: tem de dar erro, nunca «sem dados»
+        assert!(ler_se_existir(&pasta).is_err());
+        fs::remove_dir_all(pasta).unwrap();
+    }
+
+    #[test]
+    fn guarda_uma_copia_por_dia_e_mantem_as_ultimas() {
+        let pasta = pasta_de_teste("copias");
+        let f = pasta.join("a.dat");
+        copia_do_dia(&f, 1).unwrap();
+        assert_eq!(fs::read_dir(&pasta).unwrap().count(), 0);
+        fs::write(&f, b"manha").unwrap();
+        copia_do_dia(&f, 1).unwrap();
+        fs::write(&f, b"tarde").unwrap();
+        copia_do_dia(&f, 1).unwrap();
+        // a cópia do dia fica com o que havia antes da primeira gravação
+        assert_eq!(fs::read(pasta.join("a.dat.dia-0000000001.bak")).unwrap(), b"manha");
+        for dia in 2..=9 {
+            copia_do_dia(&f, dia).unwrap();
+        }
+        assert!(!pasta.join("a.dat.dia-0000000002.bak").exists());
+        assert!(pasta.join("a.dat.dia-0000000003.bak").exists());
+        assert!(pasta.join("a.dat.dia-0000000009.bak").exists());
+        assert_eq!(fs::read_dir(&pasta).unwrap().count(), COPIAS_GUARDADAS + 1);
+        fs::remove_dir_all(pasta).unwrap();
+    }
 
     #[test]
     fn so_aceita_identificadores_de_conta_simples() {
