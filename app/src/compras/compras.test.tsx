@@ -1,4 +1,6 @@
-import { adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
+import { folhaDeProdutos, lerFolhaCsv, lerFolhaXlsx, produtosDaFolha } from './excel'
+import { strToU8, zipSync } from 'fflate'
+import { adicionarLoja, definirLojaProduto, importarProdutos, lojasAtivas, nomeDaLoja, removerLoja, renomearLoja, adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -204,6 +206,35 @@ describe('ComprasPage', () => {
     const linhaLista = screen.getByRole('button', { name: 'Remover Leite' }).closest('li')
     expect(linhaLista?.textContent).toMatch(/1,20.*escrito por ti/)
     expect(screen.queryByRole('button', { name: 'Definir preço de Leite' })).toBeNull()
+  })
+
+  it('carregar um CSV preenche a despensa e Anular repõe tudo', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    const ficheiro = new File(['Produto;Quantidade;Mínimo;Loja;Preço\nArroz;3;1;Lidl;1,20\nSal;0;;;'], 'p.csv', { type: 'text/csv' })
+    await user.upload(screen.getByLabelText('Carregar de Excel'), ficheiro)
+    expect(await screen.findByText(/2 produtos novos, 0 atualizados, 1 foi para a lista/)).toBeInTheDocument()
+    expect(store.obter().despensa?.[0]).toMatchObject({ name: 'Arroz', qtd: 3, minimo: 1 })
+    expect(screen.getByText(/Lidl.*1,20/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Anular' }))
+    expect(store.obter().despensa ?? []).toEqual([])
+    expect(screen.queryByText(/Lidl/)).toBeNull()
+  })
+
+  it('um ficheiro errado explica o problema e não muda nada', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.upload(screen.getByLabelText('Carregar de Excel'), new File(['Coisa;Outra\n1;2'], 'p.csv'))
+    expect(await screen.findByText(/coluna «Produto»/)).toBeInTheDocument()
+    expect(store.obter().despensa).toBeUndefined()
+  })
+
+  it('as lojas configuradas aparecem ao registar uma compra', async () => {
+    const { user } = montar()
+    await user.click(screen.getByRole('button', { name: 'Lojas' }))
+    await user.type(screen.getByRole('textbox', { name: 'Nova loja' }), 'Lidl{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Lista de compras' }))
+    expect(screen.getByRole('option', { name: 'Lidl' })).toBeInTheDocument()
   })
 
   it('na despensa, o que acaba vai para a lista e Anular repõe', async () => {
@@ -515,5 +546,111 @@ describe('links na despensa', () => {
     expect(produtosConhecidos(comLink).find((p) => p.name === 'Leite')?.link).toBe('https://loja.pt/leite')
     expect(produtosConhecidos(definirLink(comLink, 'Leite', '')).find((p) => p.name === 'Leite')?.link).toBeUndefined()
     expect(produtosConhecidos(definirLink(base, 'Leite', ''))).toEqual([])
+  })
+})
+
+describe('lojas', () => {
+  const n = (id: string) => ({ id, agora: 1 })
+  it('começa com as lojas de sempre e não repete nomes', () => {
+    expect(lojasAtivas(LISTA_VAZIA).map((l) => l.nome)).toEqual(['Continente', 'Mercadona'])
+    expect(adicionarLoja(LISTA_VAZIA, ' continente ', n('x')).repetida).toBe('Continente')
+    expect(lojasAtivas(adicionarLoja(LISTA_VAZIA, 'Lidl', n('x')).lista).map((l) => l.nome)).toContain('Lidl')
+  })
+
+  it('mudar o nome atualiza produtos e itens; compras mantêm-se pelo id', () => {
+    const r = adicionarItem(LISTA_VAZIA, '2026-11', 'Leite', '', 'auto', n('i'), 'Continente')
+    const m = renomearLoja(r.lista, 'continente', 'Continente Bom Dia').lista
+    expect(m.months['2026-11'].items[0].store).toBe('Continente Bom Dia')
+    expect(produtosConhecidos(m)[0].store).toBe('Continente Bom Dia')
+    expect(nomeDaLoja(m, 'continente')).toBe('Continente Bom Dia')
+    expect(renomearLoja(r.lista, 'continente', 'mercadona').repetida).toBe('Mercadona')
+  })
+
+  it('remover tira dos produtos, mas o nome fica para as compras registadas', () => {
+    const r = adicionarItem(LISTA_VAZIA, '2026-11', 'Leite', '', 'auto', n('i'), 'Continente')
+    const sem = removerLoja(r.lista, 'continente')
+    expect(lojasAtivas(sem).map((l) => l.nome)).toEqual(['Mercadona'])
+    expect(sem.months['2026-11'].items[0].store).toBe('')
+    expect(nomeDaLoja(sem, 'continente')).toBe('Continente')
+    expect(lojasAtivas(adicionarLoja(sem, 'Continente', n('y')).lista)).toHaveLength(2)
+  })
+
+  it('a loja de um produto só da despensa fica guardada e chega ao que está na lista', () => {
+    const base = adicionarDespensa(LISTA_VAZIA, 'Sal', 'auto', n('d')).lista
+    const com = definirLojaProduto(base, 'sal', 'Lidl')
+    expect(produtosConhecidos(com)[0].store).toBe('Lidl')
+    const naLista = adicionarItem(com, '2026-11', 'Sal', '', 'auto', n('i')).lista
+    expect(naLista.months['2026-11'].items[0].store).toBe('Lidl')
+    expect(definirLojaProduto(naLista, 'Sal', 'Aldi').months['2026-11'].items[0].store).toBe('Aldi')
+  })
+
+  it('sobrevivem a guardar e voltar a ler', () => {
+    const l = adicionarLoja(LISTA_VAZIA, 'Lidl', n('x')).lista
+    expect(validarLista(JSON.parse(JSON.stringify(l)))?.lojas?.map((x) => x.nome)).toContain('Lidl')
+  })
+})
+
+describe('folha de produtos', () => {
+  const xlsx = (linhasXml: string, partilhadas = '') => zipSync({
+    'xl/workbook.xml': strToU8('<workbook xmlns:r="r"><sheets><sheet name="Produtos" r:id="rId1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels': strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/folha.xml"/></Relationships>'),
+    'xl/sharedStrings.xml': strToU8(`<sst>${partilhadas}</sst>`),
+    'xl/worksheets/folha.xml': strToU8(`<worksheet><sheetData>${linhasXml}</sheetData></worksheet>`),
+  })
+
+  it('lê um xlsx com texto partilhado, células em falta e números', () => {
+    const b = xlsx(
+      '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="inlineStr"><is><t>Arroz</t></is></c><c r="C2"><v>3</v></c></row>',
+      '<si><t>Produto</t></si><si><r><t>Quanti</t></r><r><t>dade</t></r></si>',
+    )
+    expect(lerFolhaXlsx(b)).toEqual([['Produto', '', 'Quantidade'], ['Arroz', '', '3']])
+  })
+
+  it('lê um csv com aspas, os dois separadores e BOM', () => {
+    expect(lerFolhaCsv('\uFEFFProduto;Loja\r\n"Arroz; agulha";Lidl\r\n')).toEqual([['Produto', 'Loja'], ['Arroz; agulha', 'Lidl']])
+    expect(lerFolhaCsv('Produto,Loja\nSal,Aldi')).toEqual([['Produto', 'Loja'], ['Sal', 'Aldi']])
+  })
+
+  it('percebe os títulos, valores estranhos e links maus', () => {
+    const r = produtosDaFolha([
+      ['Lista da casa'],
+      ['PRODUTO', 'Qtd', 'mínimo', 'Categoria', 'Loja', 'Link', 'Preço'],
+      ['Arroz', '3.0', '1', 'Mercearia', 'Lidl', 'https://www.lidl.pt/arroz', '1.2000000000000002'],
+      ['Sal', 'muito', '', 'Inventada', '', 'javascript:alert(1)', 'caro'],
+      ['', '2'],
+      ['', '', ''],
+    ])
+    expect(r.produtos[0]).toEqual({ nome: 'Arroz', qtd: 3, minimo: 1, cat: 'mercearia', loja: 'Lidl', link: 'https://www.lidl.pt/arroz', preco: 120 })
+    expect(r.produtos[1]).toEqual({ nome: 'Sal', qtd: undefined, minimo: undefined, cat: '', loja: '', link: '', preco: null })
+    expect(r.ignoradas).toBe(1)
+    expect(r.linksRecusados).toBe(1)
+  })
+
+  it('sem coluna de produto, explica', () => {
+    expect(() => produtosDaFolha([['a', 'b']])).toThrow(/Produto/)
+  })
+
+  it('carregar duas vezes não duplica, e o vazio não apaga', () => {
+    const linha = { nome: 'Arroz', qtd: 3, minimo: 1, cat: 'mercearia', loja: 'Lidl', link: 'https://www.lidl.pt/a', preco: null }
+    let i = 0
+    const novo = () => ({ id: `n${(i += 1)}`, agora: 1 })
+    const um = importarProdutos(LISTA_VAZIA, [linha], '2026-11', novo)
+    expect(um).toMatchObject({ novos: 1, atualizados: 0, paraLista: 0 })
+    const dois = importarProdutos(um.lista, [{ nome: ' arroz ', cat: '', loja: '', link: '', preco: null }], '2026-11', novo)
+    expect(dois).toMatchObject({ novos: 0, atualizados: 1 })
+    expect(dois.lista.despensa).toHaveLength(1)
+    expect(dois.lista.despensa?.[0]).toMatchObject({ qtd: 3, minimo: 1 })
+    const p = produtosConhecidos(dois.lista).find((x) => x.name === 'Arroz')
+    expect(p).toMatchObject({ store: 'Lidl', link: 'https://www.lidl.pt/a' })
+    expect(lojasAtivas(dois.lista).map((l) => l.nome)).toContain('Lidl')
+  })
+
+  it('a folha exportada volta a ler-se igual e protege contra fórmulas', () => {
+    const r = importarProdutos(LISTA_VAZIA, [{ nome: 'Arroz; agulha', qtd: 3, minimo: 1, cat: 'mercearia', loja: 'Lidl', link: 'https://www.lidl.pt/a', preco: null }, { nome: '=SOMA(A1)', cat: '', loja: '', link: '', preco: null }], '2026-11', () => ({ id: crypto.randomUUID(), agora: 1 }))
+    const texto = folhaDeProdutos(r.lista, (n) => (n.startsWith('Arroz') ? 120 : undefined))
+    expect(texto).toContain("'=SOMA(A1)")
+    const lida = produtosDaFolha(lerFolhaCsv(texto)).produtos
+    expect(lida[0]).toEqual({ nome: 'Arroz; agulha', qtd: 3, minimo: 1, cat: 'mercearia', loja: 'Lidl', link: 'https://www.lidl.pt/a', preco: 120 })
+    expect(lida[1].nome).toBe('=SOMA(A1)')
   })
 })

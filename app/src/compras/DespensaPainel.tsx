@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   CATEGORIAS,
   adicionarDespensa,
+  definirLojaProduto,
   definirMinimo,
   definirQuantidade,
   estaAAcabar,
@@ -28,6 +29,9 @@ type Props = {
   formPreco: (nome: string) => ReactNode
   aEditarPreco: string | null
   onEditarPreco: (nome: string | null) => void
+  lojas: string[]
+  onCarregarFolha: (ficheiro: File) => void
+  onDescarregarFolha: () => void
 }
 
 const novo = () => ({ id: crypto.randomUUID(), agora: Date.now() })
@@ -58,7 +62,7 @@ function CampoInteiro({ rotulo, valor, onMudar }: { rotulo: string; valor: numbe
   )
 }
 
-export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, textoPreco, formPreco, aEditarPreco, onEditarPreco }: Props) {
+export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, textoPreco, formPreco, aEditarPreco, onEditarPreco, lojas, onCarregarFolha, onDescarregarFolha }: Props) {
   const [nome, setNome] = useState('')
   const [qtd, setQtd] = useState('')
   const [minimo, setMinimo] = useState('')
@@ -67,7 +71,9 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   const naoTenho = itens.filter((x) => !x.tem)
   const tenho = itens.filter((x) => x.tem)
   const nomes = new Set(itens.map((x) => normalizar(x.name)))
-  const sugestoes = produtosConhecidos(lista).filter((p) => !nomes.has(normalizar(p.name))).slice(0, 12)
+  const conhecidos = produtosConhecidos(lista)
+  const lojaDe = (n: string) => conhecidos.find((p) => normalizar(p.name) === normalizar(n))?.store ?? ''
+  const sugestoes = conhecidos.filter((p) => !nomes.has(normalizar(p.name))).slice(0, 12)
 
   function adicionar(e: FormEvent) {
     e.preventDefault()
@@ -104,7 +110,7 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
         <CampoInteiro key={`q-${x.qtd}`} rotulo={`Quantidade de ${x.name}`} valor={x.qtd} onMudar={(n) => { if (n !== undefined) aplicar(x, (l) => definirQuantidade(l, x.id, n, chave, novo())) }} />
         <button type="button" className="sugestao" aria-label={`Mais um de ${x.name}`} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) + 1, chave, novo()))}>+</button>
         <label className="minimo">Mínimo <CampoInteiro key={`m-${x.minimo}`} rotulo={`Mínimo de ${x.name}`} valor={x.minimo} onMudar={(n) => aplicar(x, (l) => definirMinimo(l, x.id, n, chave, novo()))} /></label>
-        {textoPreco(x.name) ? <small className="preco-despensa">{textoPreco(x.name)}</small> : null}
+        {lojaDe(x.name) || textoPreco(x.name) ? <small className="preco-despensa">{[lojaDe(x.name), textoPreco(x.name)].filter(Boolean).join(' · ')}</small> : null}
       </div>
       <div className="estado-despensa">
         {estaAAcabar(x) ? <small><strong>A acabar</strong></small> : null}
@@ -116,7 +122,17 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
       </div>
       <button type="button" className="sugestao botao-preco" aria-expanded={aEditarPreco === x.name} aria-label={`Definir preço de ${x.name}`} onClick={() => onEditarPreco(aEditarPreco === x.name ? null : x.name)}>€</button>
       <button type="button" className="remover" aria-label={`Retirar ${x.name} da despensa`} onClick={() => comDesfazer(`Retirado da despensa: ${x.name}`, () => store.alterar((l) => removerDespensa(l, x.id)))}>×</button>
-      {aEditarPreco === x.name ? formPreco(x.name) : null}
+      {aEditarPreco === x.name ? (
+        <div className="editar-produto">
+          <label>Loja
+            <select aria-label={`Loja de ${x.name}`} value={lojaDe(x.name)} onChange={(e) => store.alterar((l) => definirLojaProduto(l, x.name, e.target.value))}>
+              <option value="">Sem indicar</option>
+              {[...new Set([...lojas, lojaDe(x.name)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </label>
+          {formPreco(x.name)}
+        </div>
+      ) : null}
     </li>
   )
 
@@ -146,6 +162,13 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
             <button type="submit" className="secundario">Adicionar</button>
           </form>
           <p className="detalhe">Quando a quantidade baixa até ao mínimo, o produto vai sozinho para a lista de compras deste mês. Sem mínimo, vai quando chega a zero. Comprar na lista soma à quantidade. O link e o preço de cada produto ficam aqui, no botão €, e a lista de compras lê-os daqui.</p>
+          <div className="sugestoes acoes-lista">
+            <label className="botao-secundario">
+              Carregar de Excel
+              <input type="file" accept=".xlsx,.csv" className="so-leitor" onChange={(e) => { const f = e.target.files?.[0]; if (f) onCarregarFolha(f); e.target.value = '' }} />
+            </label>
+            <button type="button" className="sugestao" onClick={onDescarregarFolha}>Descarregar folha modelo</button>
+          </div>
           {sugestoes.length ? (
             <div className="sugestoes" role="group" aria-label="Produtos já comprados">
               {sugestoes.map((p) => (

@@ -212,7 +212,6 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .zona-importar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-style: dashed; border-color: var(--suave); }
 .zona-importar h3 { margin-bottom: 4px; }
 .zona-importar .detalhe { margin: 0; }
-.botao-ficheiro { padding: 11px 16px; font-size: 14px; font-weight: 600; color: #0D0F10; background: var(--acento); border-radius: 6px; cursor: pointer; }
 .botao-ficheiro.ocupado { opacity: .6; cursor: default; }
 .botao-ficheiro:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }
 .cartao li.movimento { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -360,5 +359,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .estado-despensa { display: flex; align-items: center; gap: 8px; }
 .lateral-numero { margin-left: 6px; padding: 0 7px; font-size: 12px; font-weight: 600; background: var(--borda); border-radius: 10px; }
 .linha-despensa > .botao-preco { grid-area: preco; }
-.linha-despensa > .form-preco { grid-column: 1 / -1; }
+.linha-despensa > .editar-produto { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
 .preco-despensa { margin-left: auto; padding-left: 8px; text-align: right; }
+.lista-lojas li { gap: 10px; }
+.lista-lojas input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 14px; }

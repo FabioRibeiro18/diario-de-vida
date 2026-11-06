@@ -1,19 +1,23 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import { DespensaPainel } from './DespensaPainel'
+import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
+import { LojasPainel } from './LojasPainel'
 import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,
-  LOJAS,
   adicionarItem,
   alternarItem,
   definirLink,
   formatarEuros,
   importarLinhas,
+  importarProdutos,
   lerTextoLista,
   lerValor,
   limparComprados,
+  lojasAtivas,
   mesDe,
+  nomeDaLoja,
   normalizar,
   produtosConhecidos,
   produtosHabituais,
@@ -24,6 +28,7 @@ import {
   textoDaLista,
   trazerDoMesAnterior,
   type ItemDespensa,
+  type Lista,
   type ListaStore,
   type Mes,
 } from './lista'
@@ -114,7 +119,8 @@ function FormPreco({ nome, link, onLink, onLerAgora, onManual }: {
     </div>
   )
 }
-type Desfazer = { texto: string; chave: string; mes: Mes; despensa?: ItemDespensa[] }
+// `lista` e `lidos` são para o que mexe em tudo, como carregar uma folha
+type Desfazer = { texto: string; chave: string; mes: Mes; despensa?: ItemDespensa[]; lista?: Lista; lidos?: Record<string, PrecoLido> }
 
 function novo() {
   return { id: crypto.randomUUID(), agora: Date.now() }
@@ -124,7 +130,8 @@ function chaveDe(ano: number, mes: number) {
   return `${ano}-${String(mes + 1).padStart(2, '0')}`
 }
 
-function FormCompra({ chave, hoje, temComprados, onRegistar }: {
+function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
+  lojas: { id: string; nome: string }[]
   chave: string
   hoje: string
   temComprados: boolean
@@ -132,7 +139,7 @@ function FormCompra({ chave, hoje, temComprados, onRegistar }: {
 }) {
   const [valor, setValor] = useState('')
   const [data, setData] = useState(hoje.startsWith(chave) ? hoje : `${chave}-01`)
-  const [loja, setLoja] = useState(LOJAS[0].id)
+  const [loja, setLoja] = useState('normal')
   const [nota, setNota] = useState('')
   const [remover, setRemover] = useState(true)
   const [erro, setErro] = useState('')
@@ -161,7 +168,8 @@ function FormCompra({ chave, hoje, temComprados, onRegistar }: {
       <label>
         Loja
         <select name="loja" value={loja} onChange={(e) => setLoja(e.target.value)}>
-          {LOJAS.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
+          <option value="normal">Sem indicar</option>
+          {lojas.map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}
         </select>
       </label>
       <label>Nota<input name="nota" autoComplete="off" value={nota} onChange={(e) => setNota(e.target.value)} /></label>
@@ -194,7 +202,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const aLerPaginas = useRef(false)
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
-  const [painel, setPainel] = useState<'lista' | 'despensa'>('lista')
+  const [painel, setPainel] = useState<'lista' | 'despensa' | 'lojas'>('lista')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
 
@@ -254,7 +262,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const comprados = mes.items.filter((x) => x.done)
   const total = mes.buys.reduce((s, b) => s + b.amount, 0)
   const habituais = produtosHabituais(lista, chave)
-  const lojas = [...new Set([...LOJAS.filter((l) => l.id !== 'normal').map((l) => l.nome), ...conhecidos.map((p) => p.store).filter(Boolean)])]
+  const lojas = [...new Set([...lojasAtivas(lista).map((l) => l.nome), ...conhecidos.map((p) => p.store).filter(Boolean)])]
   const lidoDe = (nomeProduto: string): PrecoLido | undefined => lidos[normalizar(nomeProduto)]
   // um preço lido ou escrito vale mais do que a estimativa do modelo
   const precoDe = (nomeProduto: string) => lidoDe(nomeProduto)?.centimos ?? precos.porProduto[normalizar(nomeProduto)]
@@ -301,6 +309,48 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
     setDesfazer({ texto, chave: mesAtual, mes: mesDe(lista, mesAtual), despensa: lista.despensa })
     setAviso('')
     alteracao()
+  }
+
+  // Para o que mexe em várias partes: Anular repõe tudo como estava
+  function comAnularTudo(texto: string, alteracao: () => void) {
+    setDesfazer({ texto, chave: mesAtual, mes: mesDe(lista, mesAtual), lista, lidos: lidosAtuais.current })
+    setAviso('')
+    alteracao()
+  }
+
+  async function carregarFolha(ficheiro: File) {
+    setDesfazer(null)
+    setAviso('A ler o ficheiro…')
+    try {
+      const folha = await lerProdutosDeFicheiro(ficheiro)
+      if (!folha.produtos.length) {
+        setAviso('Não encontrei produtos neste ficheiro.')
+        return
+      }
+      const atual = store.obter()
+      const r = importarProdutos(atual, folha.produtos, mesAtual, novo)
+      const partes = [
+        `${r.novos} ${r.novos === 1 ? 'produto novo' : 'produtos novos'}`,
+        `${r.atualizados} ${r.atualizados === 1 ? 'atualizado' : 'atualizados'}`,
+        ...(r.paraLista ? [`${r.paraLista} ${r.paraLista === 1 ? 'foi' : 'foram'} para a lista de compras`] : []),
+        ...(folha.ignoradas ? [`${folha.ignoradas} ${folha.ignoradas === 1 ? 'linha ignorada' : 'linhas ignoradas'}`] : []),
+        ...(folha.linksRecusados ? [`${folha.linksRecusados} ${folha.linksRecusados === 1 ? 'link recusado' : 'links recusados'}`] : []),
+      ]
+      setDesfazer({ texto: partes.join(', '), chave: mesAtual, mes: mesDe(atual, mesAtual), lista: atual, lidos: lidosAtuais.current })
+      setAviso('')
+      store.alterar(() => r.lista)
+      for (const p of folha.produtos) {
+        if (p.preco !== null && lidosAtuais.current[normalizar(p.nome)]?.centimos !== p.preco) gravarLido(p.nome, { centimos: p.preco, origem: 'manual', loja: '', data: hoje, mes: mesAtual })
+      }
+    } catch (e) {
+      setAviso(e instanceof Error ? e.message : 'Não consegui ler este ficheiro.')
+    }
+  }
+
+  function descarregarFolha() {
+    setDesfazer(null)
+    setAviso('')
+    guardarFicheiro('produtos-da-despensa.csv', folhaDeProdutos(lista, (n) => lidoDe(n)?.centimos), 'text/csv;charset=utf-8')
   }
 
   function adicionar(e: FormEvent) {
@@ -391,6 +441,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       <div className="registar" role="group" aria-label="Partes de Casa">
         <button type="button" className="separador" aria-pressed={painel === 'lista'} onClick={() => setPainel('lista')}>Lista de compras</button>
         <button type="button" className="separador" aria-pressed={painel === 'despensa'} onClick={() => setPainel('despensa')}>Despensa</button>
+        <button type="button" className="separador" aria-pressed={painel === 'lojas'} onClick={() => setPainel('lojas')}>Lojas</button>
       </div>
 
       <div aria-live="polite" className="refeicoes-aviso">
@@ -401,7 +452,13 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
               type="button"
               className="secundario"
               onClick={() => {
+                if (desfazer.lidos) {
+                  lidosAtuais.current = desfazer.lidos
+                  guardarLidos(armazem, uid, desfazer.lidos)
+                  setLidos(desfazer.lidos)
+                }
                 store.alterar((l) => {
+                  if (desfazer.lista) return desfazer.lista
                   const reposta = repor(l, desfazer.chave, desfazer.mes)
                   return l.despensa ? { ...reposta, despensa: desfazer.despensa ?? [] } : reposta
                 })
@@ -412,7 +469,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
         ) : aviso ? <span>{aviso}</span> : null}
       </div>
 
-      {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} /> : null}
+      {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
+
+      {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}
 
       <div className="dia-colunas" hidden={painel !== 'lista'}>
         <main className="dia-principal">
@@ -531,13 +590,14 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
             chave={chave}
             hoje={hoje}
             temComprados={comprados.length > 0}
+            lojas={lojasAtivas(lista)}
             onRegistar={(d) => comDesfazer(`Compra registada: ${formatarEuros(d.amount)}`, () => store.alterar((l) => registarCompra(l, chave, d, novo())))}
           />
           {mes.buys.length ? (
             <ul className="itens lista-compras">
               {[...mes.buys].sort((a, b) => b.date.localeCompare(a.date)).map((b) => (
                 <li key={b.id}>
-                  <span className="item-nome">{formatarData(b.date)} · {LOJAS.find((l) => l.id === b.store)?.nome ?? 'Sem indicar'}{b.note ? ` · ${b.note}` : ''}</span>
+                  <span className="item-nome">{formatarData(b.date)} · {nomeDaLoja(lista, b.store)}{b.note ? ` · ${b.note}` : ''}</span>
                   <small>{formatarEuros(b.amount)}</small>
                   <button type="button" className="remover" aria-label={`Remover compra de ${formatarData(b.date)}`} onClick={() => comDesfazer('Compra removida', () => store.alterar((l) => removerCompra(l, chave, b.id)))}>×</button>
                 </li>

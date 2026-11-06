@@ -30,7 +30,9 @@ export type Compra = { id: string; date: string; amount: number; store: string; 
 export type Mes = { items: ItemLista[]; buys: Compra[] }
 // qtd é o que há em casa; ao chegar a minimo (0, se não houver) o produto vai para a lista
 export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number; qtd?: number; minimo?: number }
-export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[] }
+// `removida` guarda o nome para as compras já registadas
+export type Loja = { id: string; nome: string; removida?: boolean }
+export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[]; lojas?: Loja[] }
 
 export const LISTA_VAZIA: Lista = { months: {}, updatedAt: 0 }
 export const MES_VAZIO: Mes = { items: [], buys: [] }
@@ -213,6 +215,104 @@ export function definirMinimo(lista: Lista, id: string, minimo: number | undefin
   return { lista: porNaLista(alterada, id, chave, novo), foiParaLista: true }
 }
 
+// ── Lojas ──
+
+const limparLoja = (nome: string) => nome.replace(/\s+/g, ' ').trim().slice(0, 30)
+const lojasDe = (lista: Lista): Loja[] => lista.lojas ?? LOJAS.filter((l) => l.id !== 'normal')
+export const lojasAtivas = (lista: Lista): Loja[] => lojasDe(lista).filter((l) => !l.removida)
+export const nomeDaLoja = (lista: Lista, id: string) => lojasDe(lista).find((l) => l.id === id)?.nome ?? 'Sem indicar'
+
+export function adicionarLoja(lista: Lista, nome: string, novo: Novo): { lista: Lista; repetida: string | null } {
+  const limpo = limparLoja(nome)
+  if (!limpo) return { lista, repetida: null }
+  const lojas = lojasDe(lista)
+  const existente = lojas.find((l) => normalizar(l.nome) === normalizar(limpo))
+  if (existente && !existente.removida) return { lista, repetida: existente.nome }
+  if (existente) return { lista: { ...lista, lojas: lojas.map((l) => (l === existente ? { id: l.id, nome: l.nome } : l)) }, repetida: null }
+  return { lista: { ...lista, lojas: [...lojas, { id: novo.id, nome: limpo }] }, repetida: null }
+}
+
+function trocarNomeLoja(lista: Lista, antigo: string, novoNome: string): Lista {
+  const k = normalizar(antigo)
+  const months: Record<string, Mes> = {}
+  for (const [chave, mes] of Object.entries(lista.months)) {
+    months[chave] = { ...mes, items: mes.items.map((x) => (normalizar(x.store ?? '') === k ? { ...x, store: novoNome } : x)) }
+  }
+  return { ...lista, months, produtos: produtosConhecidos(lista).map((p) => (normalizar(p.store) === k ? { ...p, store: novoNome } : p)) }
+}
+
+export function renomearLoja(lista: Lista, id: string, nome: string): { lista: Lista; repetida: string | null } {
+  const limpo = limparLoja(nome)
+  const lojas = lojasDe(lista)
+  const loja = lojas.find((l) => l.id === id)
+  if (!limpo || !loja) return { lista, repetida: null }
+  const outra = lojasAtivas(lista).find((l) => l.id !== id && normalizar(l.nome) === normalizar(limpo))
+  if (outra) return { lista, repetida: outra.nome }
+  return { lista: { ...trocarNomeLoja(lista, loja.nome, limpo), lojas: lojas.map((l) => (l.id === id ? { ...l, nome: limpo } : l)) }, repetida: null }
+}
+
+export function removerLoja(lista: Lista, id: string): Lista {
+  const lojas = lojasDe(lista)
+  const loja = lojas.find((l) => l.id === id)
+  if (!loja) return lista
+  return { ...trocarNomeLoja(lista, loja.nome, ''), lojas: lojas.map((l) => (l.id === id ? { ...l, removida: true } : l)) }
+}
+
+export function definirLojaProduto(lista: Lista, nome: string, loja: string): Lista {
+  const k = normalizar(nome)
+  const conhecidos = produtosConhecidos(lista)
+  const months: Record<string, Mes> = {}
+  for (const [chave, mes] of Object.entries(lista.months)) {
+    months[chave] = { ...mes, items: mes.items.map((x) => (!x.done && normalizar(x.name) === k ? { ...x, store: loja } : x)) }
+  }
+  const item = lista.despensa?.find((x) => normalizar(x.name) === k)
+  if (loja && item && !conhecidos.some((p) => normalizar(p.name) === k)) {
+    return { ...lista, months, produtos: [...conhecidos, { name: item.name, qty: '', cat: item.cat, store: loja, vezes: 0, at: item.at }] }
+  }
+  return { ...lista, months, produtos: conhecidos.map((p) => (normalizar(p.name) === k ? { ...p, store: loja } : p)) }
+}
+
+// ── Carregar produtos de uma folha ──
+
+export type ProdutoImportado = { nome: string; qtd?: number; minimo?: number; cat: string; loja: string; link: string; preco: number | null }
+
+// O que vier vazio na folha não apaga o que já está guardado
+export function importarProdutos(lista: Lista, linhas: ProdutoImportado[], chave: string, novo: () => Novo): { lista: Lista; novos: number; atualizados: number; paraLista: number } {
+  let atual = lista
+  let novos = 0
+  let atualizados = 0
+  let paraLista = 0
+  for (const p of linhas) {
+    const k = normalizar(p.nome.replace(/\s+/g, ' ').trim())
+    let item = atual.despensa?.find((x) => normalizar(x.name) === k)
+    if (item) atualizados += 1
+    else {
+      atual = adicionarDespensa(atual, p.nome, p.cat || 'auto', novo()).lista
+      item = atual.despensa?.find((x) => normalizar(x.name) === k)
+      if (!item) continue
+      novos += 1
+    }
+    const id = item.id
+    if (p.cat) atual = { ...atual, despensa: atual.despensa?.map((x) => (x.id === id ? { ...x, cat: p.cat } : x)) }
+    if (p.minimo !== undefined) {
+      const r = definirMinimo(atual, id, p.minimo, chave, novo())
+      atual = r.lista
+      if (r.foiParaLista) paraLista += 1
+    }
+    if (p.qtd !== undefined) {
+      const r = definirQuantidade(atual, id, p.qtd, chave, novo())
+      atual = r.lista
+      if (r.foiParaLista) paraLista += 1
+    }
+    if (p.loja) {
+      atual = adicionarLoja(atual, p.loja, novo()).lista
+      atual = definirLojaProduto(atual, p.nome.trim(), limparLoja(p.loja))
+    }
+    if (p.link) atual = definirLink(atual, p.nome.trim(), p.link)
+  }
+  return { lista: atual, novos, atualizados, paraLista }
+}
+
 export const porComprar = (lista: Lista, chave: string) => mesDe(lista, chave).items.filter((x) => !x.done).length
 
 export function removerDespensa(lista: Lista, id: string): Lista {
@@ -329,7 +429,7 @@ export function importarLinhas(lista: Lista, chave: string, linhas: LinhaImporta
 // Só aceita o que tem a forma esperada: os dados vêm da nuvem ou de uma cópia local.
 export function validarLista(v: unknown): Lista | null {
   if (!v || typeof v !== 'object') return null
-  const { months, updatedAt, produtos, despensa } = v as Partial<Lista>
+  const { months, updatedAt, produtos, despensa, lojas } = v as Partial<Lista>
   if (!months || typeof months !== 'object') return null
   const limpos: Record<string, Mes> = {}
   for (const [k, m] of Object.entries(months)) {
@@ -352,7 +452,7 @@ export function validarLista(v: unknown): Lista | null {
       }
     })
     : undefined
-  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}) }
+  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}), ...(Array.isArray(lojas) ? { lojas: lojas.filter((l) => l && typeof l.id === 'string' && typeof l.nome === 'string') } : {}) }
 }
 
 // ── Guardar na conta ──
