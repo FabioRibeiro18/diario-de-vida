@@ -6,7 +6,7 @@ import { ComprasPage } from './compras/ComprasPage'
 import { ArranqueCard } from './conta/ArranqueCard'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
-import { remoteLista } from './compras/listaSupabase'
+import { apiPartilha, remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
 import { abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
@@ -81,7 +81,14 @@ export default function App() {
   // o número ao lado de Casa tem de estar certo mesmo antes de se abrir a secção
   const subscreverLista = useCallback((f: () => void) => lista?.subscrever(f) ?? (() => {}), [lista])
   const numeroPorComprar = useSyncExternalStore(subscreverLista, () => (lista ? porComprar(lista.obter(), hoje.slice(0, 7)) : 0))
-  useEffect(() => { void lista?.carregar() }, [lista])
+  useEffect(() => {
+    if (!lista) return
+    void lista.carregar()
+    // ao voltar à janela, traz o que a outra pessoa tiver mudado
+    const voltou = () => void lista.carregar()
+    window.addEventListener('focus', voltou)
+    return () => window.removeEventListener('focus', voltou)
+  }, [lista])
   const configCalendario = useMemo(() => async (): Promise<ConfigCalendario> => {
     const { data, error } = await supabase.from('diario_perfil').select('config').eq('user_id', uid ?? '').maybeSingle()
     if (error) throw new Error(error.message)
@@ -235,7 +242,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}

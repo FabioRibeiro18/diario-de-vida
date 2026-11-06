@@ -1,4 +1,5 @@
 import { juntarListas } from './juntar'
+import { PartilhaPainel } from './PartilhaPainel'
 import { folhaDeProdutos, lerFolhaCsv, lerFolhaXlsx, produtosDaFolha } from './excel'
 import { strToU8, zipSync } from 'fflate'
 import { ConflitoGravacao, adicionarLoja, definirLojaProduto, importarProdutos, lojasAtivas, nomeDaLoja, removerLoja, renomearLoja, adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
@@ -763,5 +764,52 @@ describe('juntar dois computadores', () => {
     st.esquecerBase()
     await st.carregar()
     expect(st.obter().months[CH].items.map((x) => x.name).sort()).toEqual(['Ovos', 'Pão'])
+  })
+})
+
+describe('PartilhaPainel', () => {
+  const montar = (inicial: { disponivel: boolean; emCasa: boolean; membros: number }, entrarOk = true) => {
+    const est = { ...inicial }
+    const api = {
+      estado: vi.fn(async () => ({ ...est })),
+      criar: vi.fn(async () => { est.emCasa = true; est.membros = 1 }),
+      convite: vi.fn(async () => 'ABC234DEF5'),
+      entrar: vi.fn(async () => { if (entrarOk) { est.emCasa = true; est.membros = 2 } return entrarOk }),
+      sair: vi.fn(async () => { est.emCasa = false; est.membros = 0 }),
+    }
+    const store = criarListaStore({ ler: async () => null, gravar: async () => {} }, memoria(), 'u')
+    const copiar = vi.fn(async () => {})
+    render(<PartilhaPainel store={store} api={api} copiar={copiar} />)
+    return { api, store, copiar, user: userEvent.setup() }
+  }
+
+  it('sem as funções na base de dados, explica e não oferece ações', async () => {
+    montar({ disponivel: false, emCasa: false, membros: 0 })
+    expect(await screen.findByText(/ainda não está ativa/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Criar código de convite' })).toBeNull()
+  })
+
+  it('cria a casa com a lista atual e mostra o código', async () => {
+    const { api, user, copiar } = montar({ disponivel: true, emCasa: false, membros: 0 })
+    await user.click(await screen.findByRole('button', { name: 'Criar código de convite' }))
+    expect(await screen.findByText('ABC234DEF5')).toBeInTheDocument()
+    expect(api.criar).toHaveBeenCalledOnce()
+    await user.click(screen.getByRole('button', { name: 'Copiar' }))
+    expect(copiar).toHaveBeenCalledWith('ABC234DEF5')
+  })
+
+  it('um código errado avisa e não muda nada', async () => {
+    const { user } = montar({ disponivel: true, emCasa: false, membros: 0 }, false)
+    await user.type(await screen.findByRole('textbox', { name: 'Tenho um código' }), 'XXX{Enter}')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não serve/)
+  })
+
+  it('sair pede confirmação', async () => {
+    const { api, user } = montar({ disponivel: true, emCasa: true, membros: 2 })
+    await user.click(await screen.findByRole('button', { name: 'Deixar de partilhar' }))
+    expect(api.sair).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Sim, deixar' }))
+    await waitFor(() => expect(api.sair).toHaveBeenCalledOnce())
+    expect(await screen.findByText(/Deixaste de partilhar/)).toBeInTheDocument()
   })
 })

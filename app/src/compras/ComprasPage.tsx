@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } fro
 import { formatarData } from '../dados/resumoDia'
 import { DespensaPainel } from './DespensaPainel'
 import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
+import type { ApiPartilha } from './listaSupabase'
 import { LojasPainel } from './LojasPainel'
+import { PartilhaPainel } from './PartilhaPainel'
 import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,
@@ -45,6 +47,7 @@ type Props = {
   armazem: { getItem(k: string): string | null; setItem(k: string, v: string): void }
   pedirLocal: PedirIa
   lerPagina: (url: string) => Promise<string>
+  partilha?: ApiPartilha
 }
 
 // Em destaque antes do nome: um número simples lê-se como "2 ×", o resto (1 kg) fica como foi escrito.
@@ -185,7 +188,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -202,7 +205,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const aLerPaginas = useRef(false)
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
-  const [painel, setPainel] = useState<'lista' | 'despensa' | 'lojas'>('lista')
+  const [painel, setPainel] = useState<'lista' | 'despensa' | 'lojas' | 'partilha'>('lista')
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
 
@@ -442,6 +445,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
         <button type="button" className="separador" aria-pressed={painel === 'lista'} onClick={() => setPainel('lista')}>Lista de compras</button>
         <button type="button" className="separador" aria-pressed={painel === 'despensa'} onClick={() => setPainel('despensa')}>Despensa</button>
         <button type="button" className="separador" aria-pressed={painel === 'lojas'} onClick={() => setPainel('lojas')}>Lojas</button>
+        {partilha ? <button type="button" className="separador" aria-pressed={painel === 'partilha'} onClick={() => setPainel('partilha')}>Partilha</button> : null}
       </div>
 
       <div aria-live="polite" className="refeicoes-aviso">
@@ -470,6 +474,8 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       </div>
 
       {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
+
+      {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 
       {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}
 

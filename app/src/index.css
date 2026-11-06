@@ -363,3 +363,4 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .preco-despensa { margin-left: auto; padding-left: 8px; text-align: right; }
 .lista-lojas li { gap: 10px; }
 .lista-lojas input { flex: 1; min-width: 0; padding: 6px 10px; font-size: 14px; }
+.codigo-convite { font-size: 20px; letter-spacing: 2px; }
