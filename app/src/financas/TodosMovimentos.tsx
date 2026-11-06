@@ -21,8 +21,8 @@ const ORIGEM: Record<string, string> = { manual: 'Escolhida por ti', regra: 'Ass
 
 type Desfazer = { texto: string; antes: EstadoFinancas; id: string; categoria: string; iguais: number }
 
-export function TodosMovimentos({ estado, onMudar }: { estado: EstadoFinancas; onMudar: (e: EstadoFinancas) => void }) {
-  const [filtro, setFiltro] = useState<FiltroMovimentos>({ tipo: 'despesa', categoria: '', periodo: '', texto: '' })
+export function TodosMovimentos({ estado, onMudar, textoInicial }: { estado: EstadoFinancas; onMudar: (e: EstadoFinancas) => void; textoInicial?: string }) {
+  const [filtro, setFiltro] = useState<FiltroMovimentos>({ tipo: textoInicial ? '' : 'despesa', categoria: '', periodo: '', texto: textoInicial ?? '' })
   const [limite, setLimite] = useState(POR_PAGINA)
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
 

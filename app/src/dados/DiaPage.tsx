@@ -43,14 +43,21 @@ type Props = {
   calcularKcal?: (nome: string) => Promise<Estimativa>
   pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   carregarPlano?: () => Promise<string | null>
+  irPara?: { data: string; n: number } | null
 }
 
-export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano }: Props) {
+export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano, irPara }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   const [painel, setPainel] = useState<Painel>('dia')
   const [plano, setPlano] = useState<string | null>(null)
   useSyncExternalStore(store.subscribe, store.version)
+
+  useEffect(() => {
+    if (!irPara) return
+    setData(irPara.data)
+    setPainel('refeicao')
+  }, [irPara])
 
   useEffect(() => {
     const carregar = () => store.refresh(BANCO_INICIO < somarDias(data, -DIAS_HISTORICO.length) ? BANCO_INICIO : somarDias(data, -DIAS_HISTORICO.length), hoje)

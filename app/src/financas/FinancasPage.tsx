@@ -48,6 +48,7 @@ type Props = {
   guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
   remoto?: RemoteFinancas
   copiar?: (texto: string) => Promise<void>
+  pesquisa?: { texto: string; n: number } | null
 }
 
 type Vista = 'despesas' | 'entradas' | 'movimentos' | 'associacoes' | 'orcamento'
@@ -143,11 +144,11 @@ function Lado({ estado, dados, titulo, ocupado, onClassificar, onSugerir }: {
   )
 }
 
-export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro, parte = 'geral', remoto, copiar }: Props) {
+export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro, parte = 'geral', remoto, copiar, pesquisa }: Props) {
   const [estado, setEstado] = useState<EstadoFinancas | null>(null)
   const [erroCofre, setErroCofre] = useState(false)
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null)
-  const [vista, setVista] = useState<Vista>('despesas')
+  const [vista, setVista] = useState<Vista>(() => (pesquisa ? 'movimentos' : 'despesas'))
   const [hoje] = useState(() => dataLocal(new Date()))
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
@@ -395,7 +396,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
     }}>{simples ? 'Ver tudo' : 'Vista simples'}</button>
   )
 
-  if (parte === 'geral' && simples) {
+  if (parte === 'geral' && simples && !pesquisa) {
     return (
       <div className="pagina">
         <div className="momento-topo">
@@ -490,7 +491,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       ) : null}
       {vista === 'orcamento' ? copia : null}
 
-      {vista === 'movimentos' ? <TodosMovimentos estado={atual} onMudar={atualizar} /> : null}
+      {vista === 'movimentos' ? <TodosMovimentos key={pesquisa?.n ?? 0} estado={atual} onMudar={atualizar} textoInicial={pesquisa?.texto} /> : null}
 
       {vista === 'despesas' && resumo ? (
         <>

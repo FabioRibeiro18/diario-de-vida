@@ -12,6 +12,8 @@ import { apiPartilha, remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
 import { googleCalendar, abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
+import { Paleta } from './paleta/Paleta'
+import { recolherItens, type Destino, type ItemPaleta } from './paleta/pesquisa'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
@@ -21,6 +23,7 @@ import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './
 import { recolherEventos, type Evento } from './calendario/calendario'
 import { lerEventosGoogle } from './calendario/googleCalendar'
 import { remoteFinancas } from './financas/financasSupabase'
+import { normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
@@ -76,6 +79,9 @@ export default function App() {
   const session = useSession()
   const [pagina, setPagina] = useState<Pagina>(() => lerUltimaPagina(window.localStorage, SEPARADORES.map((s) => s.id), 'dia'))
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
+  const [paletaAberta, setPaletaAberta] = useState(false)
+  const [irParaDia, setIrParaDia] = useState<{ data: string; n: number } | null>(null)
+  const [pesquisaFinancas, setPesquisaFinancas] = useState<{ texto: string; n: number } | null>(null)
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
@@ -241,9 +247,58 @@ export default function App() {
     setHoje(dataLocal(new Date()))
     setPagina(p)
     guardarUltimaPagina(window.localStorage, p)
+    setPesquisaFinancas(null)
     setParteFinancas('geral')
     window.scrollTo(0, 0)
   }
+
+  function irPara(d: Destino) {
+    setPaletaAberta(false)
+    abrir(d.pagina as Pagina)
+    if (d.parte) setParteFinancas(d.parte as ParteFinancas)
+    if (d.data) setIrParaDia({ data: d.data, n: Date.now() })
+    setPesquisaFinancas(d.texto ? { texto: d.texto, n: Date.now() } : null)
+  }
+
+  const seccoesVisiveis = SEPARADORES.filter((s) => s.id !== 'ranking' || podeVerRanking)
+
+  const recolherPaleta = useCallback(async (): Promise<ItemPaleta[]> => {
+    if (!uid || !store) return []
+    const agora = dataLocal(new Date())
+    const [config, cofre] = await Promise.all([
+      configCalendario().catch(() => null),
+      // só leitura: se o cofre não abrir, a pesquisa continua sem os movimentos
+      cofreFinancas.ler(uid).catch(() => null),
+    ])
+    return recolherItens({
+      dias: store.daysBetween('2000-01-01', agora),
+      lista: lista?.obter(),
+      mes: agora.slice(0, 7),
+      eventos: [
+        ...(config ? recolherEventos(config.plano, config.preferencias, agora, config.pessoais ?? []) : []),
+        ...eventosAviso.current.filter((e) => e.tipo === 'google'),
+      ],
+      movimentos: cofre ? normalizarEstado(cofre).movimentos : [],
+    })
+  }, [uid, store, lista, configCalendario])
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!session || !e.ctrlKey || e.altKey) return
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletaAberta((a) => !a)
+        return
+      }
+      const n = Number(e.key)
+      if (n >= 1 && n <= seccoesVisiveis.length) {
+        e.preventDefault()
+        abrir(seccoesVisiveis[n - 1].id)
+      }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  })
 
   if (session === undefined) return <main className="centro" aria-busy="true" />
   if (!session || !store) {
@@ -258,7 +313,8 @@ export default function App() {
     <div className="shell">
       <nav className="lateral" aria-label="Secções">
         <h1 className="marca">Diário de Vida</h1>
-        {SEPARADORES.filter((s) => s.id !== 'ranking' && s.id !== 'conta' || (s.id === 'ranking' && podeVerRanking)).map((s) => (
+        <button type="button" className="lateral-procurar" onClick={() => setPaletaAberta(true)}>Procurar <kbd>Ctrl K</kbd></button>
+        {seccoesVisiveis.filter((s) => s.id !== 'conta').map((s) => (
           <Fragment key={s.id}>
             <button type="button" className="lateral-item" aria-current={pagina === s.id && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' ? pagina === 'financas' : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
@@ -273,7 +329,7 @@ export default function App() {
       </nav>
       <main className="conteudo">
         {pagina === 'dia' ? (
-          <DiaPage store={store} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
+          <DiaPage store={store} irPara={irParaDia} carregarPlano={plano} calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage
             uid={session.user.id}
@@ -289,7 +345,7 @@ export default function App() {
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
         ) : pagina === 'financas' ? (
-          <FinancasPage remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
+          <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
           <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} />
         ) : pagina === 'conta' ? (
@@ -364,6 +420,20 @@ export default function App() {
           />
         )}
       </main>
+      {paletaAberta ? (
+        <Paleta
+          seccoes={[
+            ...seccoesVisiveis.map((s) => ({ nome: s.nome, destino: { pagina: s.id } })),
+            { nome: 'Finanças: Objetivos', destino: { pagina: 'financas', parte: 'objetivos' } },
+            { nome: 'Finanças: Investimentos', destino: { pagina: 'financas', parte: 'investimentos' } },
+            { nome: 'Finanças: Certificados de Aforro', destino: { pagina: 'financas', parte: 'certificados' } },
+            { nome: 'Finanças: Gráficos e estatísticas', destino: { pagina: 'financas', parte: 'estatisticas' } },
+          ]}
+          recolher={recolherPaleta}
+          onEscolher={irPara}
+          onFechar={() => setPaletaAberta(false)}
+        />
+      ) : null}
     </div>
   )
 }
