@@ -1,17 +1,41 @@
-import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react'
 import { formatarEuros } from '../compras/lista'
-import type { KeyValue } from '../dados/dayStore'
 import { formatarData } from '../dados/resumoDia'
 import type { PedirIa } from '../ia/ia'
 import { ExtratoInvalido, lerExtratoBpi, type ItemTexto } from './extratoBpi'
-import { adicionarCategoria, categoriasDe, classificar, guardarEstado, importarExtrato, lerEstado, limparSugestoes, mesesComDados, resumirMes, sugerirCategorias, type EstadoFinancas } from './movimentos'
+import {
+  ESTADO_VAZIO,
+  adicionarCategoria,
+  alterarAssociacao,
+  carregarEstado,
+  categoriasDe,
+  classificar,
+  exportarAssociacoes,
+  importarAssociacoes,
+  importarExtrato,
+  limparSugestoes,
+  listarAssociacoes,
+  mesesComDados,
+  removerAssociacao,
+  resumirMes,
+  sugerirCategorias,
+  tipoDe,
+  type Cofre,
+  type EstadoFinancas,
+  type LadoDoMes,
+  type Movimento,
+} from './movimentos'
 
 type Props = {
   uid: string
-  storage: KeyValue
+  cofre: Cofre
+  armazemAntigo: { getItem(k: string): string | null; removeItem(k: string): void }
   lerPdf: (f: File) => Promise<ItemTexto[][]>
   pedirLocal: PedirIa
+  guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
 }
+
+type Vista = 'despesas' | 'entradas' | 'associacoes'
 
 const FORMATO_MES = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
@@ -20,33 +44,150 @@ function nomeMes(mes: string) {
   return FORMATO_MES.format(new Date(a, m - 1, 1))
 }
 
-export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
-  const [estado, setEstado] = useState<EstadoFinancas>(() => lerEstado(storage, uid))
+function SeletorCategoria({ estado, m, rotulo, vazio, onEscolher }: {
+  estado: EstadoFinancas
+  m: Movimento
+  rotulo: string
+  vazio: string
+  onEscolher: (categoria: string) => void
+}) {
+  return (
+    <select aria-label={`${rotulo} ${m.comerciante}`} value={m.categoria ?? ''} onChange={(e) => e.target.value && onEscolher(e.target.value)}>
+      <option value="">{vazio}</option>
+      {categoriasDe(estado, tipoDe(m.centimos)).map((c) => <option key={c} value={c}>{c}</option>)}
+    </select>
+  )
+}
+
+function Lado({ estado, dados, titulo, ocupado, onClassificar, onSugerir }: {
+  estado: EstadoFinancas
+  dados: LadoDoMes
+  titulo: string
+  ocupado: boolean
+  onClassificar: (id: string, categoria: string) => void
+  onSugerir: () => void
+}) {
+  const maior = dados.porCategoria[0]?.centimos ?? 1
+  return (
+    <div className="dia-colunas">
+      <main className="dia-principal">
+        {dados.porRever.length ? (
+          <section className="cartao">
+            <h3>Por rever ({dados.porRever.length})</h3>
+            <p className="detalhe">Ao escolher, a app grava a associação e aplica-a a este comerciante nos próximos extratos.</p>
+            <div className="acoes"><button type="button" className="secundario" disabled={ocupado} onClick={onSugerir}>{ocupado ? 'A sugerir…' : 'Sugerir de novo'}</button></div>
+            <ul className="lista-linhas">
+              {dados.porRever.map((m) => (
+                <li key={m.id} className="movimento">
+                  <div className="item-nome">
+                    <span>{m.comerciante}</span>
+                    <small>{formatarData(m.data)} · {formatarEuros(Math.abs(m.centimos))}{m.origem === 'ia' ? ' · sugestão do modelo local' : ''}</small>
+                  </div>
+                  <SeletorCategoria estado={estado} m={m} rotulo="Categoria de" vazio="Escolher…" onEscolher={(c) => onClassificar(m.id, c)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <section className="cartao">
+          <h3>Todos os movimentos ({dados.movimentos.length})</h3>
+          {dados.movimentos.length === 0 ? <p className="vazio">Sem movimentos neste mês.</p> : (
+            <ul className="lista-linhas">
+              {dados.movimentos.map((m) => (
+                <li key={m.id} className="movimento">
+                  <div className="item-nome">
+                    <span>{m.comerciante}</span>
+                    <small>{formatarData(m.data)}{m.origem === 'ia' ? ' · sugestão do modelo local' : ''}</small>
+                  </div>
+                  <strong className="valor-movimento">{formatarEuros(Math.abs(m.centimos))}</strong>
+                  <SeletorCategoria estado={estado} m={m} rotulo="Alterar categoria de" vazio="Sem categoria" onEscolher={(c) => onClassificar(m.id, c)} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </main>
+
+      <aside className="dia-lateral coluna-larga" aria-label={titulo}>
+        <section className="cartao">
+          <h3>{titulo}</h3>
+          {dados.porCategoria.length === 0 ? <p className="vazio">Sem valores neste mês.</p> : (
+            <ul className="barras">
+              {dados.porCategoria.map((c) => (
+                <li key={c.categoria}>
+                  <div className="barras-rotulo"><span>{c.categoria}</span><strong>{formatarEuros(c.centimos)}</strong></div>
+                  <div className="barra" aria-hidden="true"><i style={{ width: `${(c.centimos / maior) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
+    </div>
+  )
+}
+
+export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, guardarFicheiro }: Props) {
+  const [estado, setEstado] = useState<EstadoFinancas | null>(null)
+  const [erroCofre, setErroCofre] = useState(false)
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null)
+  const [vista, setVista] = useState<Vista>('despesas')
   const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [novaCategoria, setNovaCategoria] = useState('')
   const campo = useRef<HTMLInputElement>(null)
+  const campoAssociacoes = useRef<HTMLInputElement>(null)
+  const fila = useRef<Promise<void>>(Promise.resolve())
 
-  const categorias = categoriasDe(estado)
-  const meses = mesesComDados(estado)
-  const mes = mesEscolhido && meses.includes(mesEscolhido) ? mesEscolhido : meses[meses.length - 1]
-  const resumo = mes ? resumirMes(estado, mes) : null
-  const maior = resumo?.porCategoria[0]?.centimos ?? 1
-  const posicao = mes ? meses.indexOf(mes) : -1
+  useEffect(() => {
+    let ativo = true
+    carregarEstado(cofre, armazemAntigo, uid).then((e) => {
+      if (ativo) setEstado(e)
+    }).catch((e: unknown) => {
+      console.error('Cofre das Finanças:', e)
+      if (ativo) setErroCofre(true)
+    })
+    return () => {
+      ativo = false
+    }
+  }, [cofre, armazemAntigo, uid])
 
+  // As gravações seguem por ordem, para uma mais antiga nunca ficar por cima de uma recente.
   function atualizar(novo: EstadoFinancas) {
     setEstado(novo)
-    guardarEstado(storage, uid, novo)
+    const dados = JSON.stringify(novo)
+    fila.current = fila.current.then(() => cofre.guardar(uid, dados)).catch((e: unknown) => {
+      console.error('Guardar Finanças:', e)
+      setErro('Não foi possível guardar neste computador. A última alteração pode perder-se ao fechar a app.')
+    })
   }
+
+  if (erroCofre) {
+    return (
+      <div className="pagina">
+        <h2 className="titulo-pagina">Finanças</h2>
+        <p role="alert" className="erro">Não foi possível abrir os dados cifrados das Finanças. Nada foi alterado. Confirma que estás na mesma conta do Windows e volta a abrir a app.</p>
+      </div>
+    )
+  }
+  if (!estado) return <div className="pagina"><h2 className="titulo-pagina">Finanças</h2><p role="status" className="vazio">A abrir…</p></div>
+
+  const atual = estado ?? ESTADO_VAZIO
+  const meses = mesesComDados(atual)
+  const mes = mesEscolhido && meses.includes(mesEscolhido) ? mesEscolhido : meses[meses.length - 1]
+  const resumo = mes ? resumirMes(atual, mes) : null
+  const posicao = mes ? meses.indexOf(mes) : -1
+  const associacoes = listarAssociacoes(atual)
+  const nRever = resumo ? resumo.despesas.porRever.length + resumo.entradas.porRever.length : 0
 
   async function importar(ficheiro: File) {
     setErro('')
     setAviso('')
     setOcupado(true)
     try {
-      const r = importarExtrato(estado, lerExtratoBpi(await lerPdf(ficheiro)))
+      const r = importarExtrato(atual, lerExtratoBpi(await lerPdf(ficheiro)))
       atualizar(r.estado)
       setMesEscolhido(null)
       let sugeridos = 0
@@ -77,7 +218,7 @@ export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
     setErro('')
     setAviso('')
     setOcupado(true)
-    const limpo = limparSugestoes(estado)
+    const limpo = limparSugestoes(atual)
     atualizar(limpo)
     try {
       const s = await sugerirCategorias(limpo, pedirLocal)
@@ -93,8 +234,8 @@ export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
 
   function criarCategoria(e: FormEvent) {
     e.preventDefault()
-    const novo = adicionarCategoria(estado, novaCategoria)
-    if (novo === estado) {
+    const novo = adicionarCategoria(atual, novaCategoria)
+    if (novo === atual) {
       setErro(novaCategoria.trim() ? 'Essa categoria já existe.' : 'Escreve o nome da categoria.')
       return
     }
@@ -115,6 +256,32 @@ export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
     if (f) void importar(f)
   }
 
+  function exportar() {
+    guardarFicheiro('associacoes-financas.json', exportarAssociacoes(atual), 'application/json')
+    setAviso('Cópia das associações criada. Tem os nomes dos comerciantes, por isso guarda-a num sítio seguro.')
+  }
+
+  async function importarLista(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    if (!f) return
+    setErro('')
+    setAviso('')
+    try {
+      const r = importarAssociacoes(atual, await f.text())
+      atualizar(r.estado)
+      setAviso(`${r.importadas} associações importadas.`)
+    } catch (err) {
+      console.error('Importar associações:', err)
+      setErro('Este ficheiro não é uma cópia válida das associações. Nada foi alterado.')
+    } finally {
+      if (campoAssociacoes.current) campoAssociacoes.current.value = ''
+    }
+  }
+
+  const separador = (id: Vista, nome: string) => (
+    <button type="button" key={id} className="separador" aria-pressed={vista === id} onClick={() => setVista(id)}>{nome}</button>
+  )
+
   return (
     <div className="pagina">
       <div className="dia-topo">
@@ -131,7 +298,7 @@ export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
       <section className="cartao zona-importar" onDragOver={(e) => e.preventDefault()} onDrop={largar}>
         <div>
           <h3>Importar extrato do BPI</h3>
-          <p className="detalhe">Larga aqui o PDF ou escolhe o ficheiro. Os movimentos ficam só neste computador.</p>
+          <p className="detalhe">Larga aqui o PDF ou escolhe o ficheiro. Os movimentos ficam cifrados, só neste computador.</p>
         </div>
         <label className={`botao-ficheiro${ocupado ? ' ocupado' : ''}`}>
           {ocupado ? 'A importar…' : 'Escolher PDF'}
@@ -142,83 +309,68 @@ export function FinancasPage({ uid, storage, lerPdf, pedirLocal }: Props) {
       {aviso ? <p role="status" className="detalhe">{aviso}</p> : null}
 
       {resumo ? (
-        <>
-          <section className="faixa" aria-label="Resumo do mês">
-            <div><span>Entradas</span><strong>{formatarEuros(resumo.entradas)}</strong></div>
-            <div><span>Saídas</span><strong>{formatarEuros(resumo.saidas)}</strong></div>
-            <div><span>Diferença</span><strong className="realce">{formatarEuros(resumo.entradas - resumo.saidas)}</strong></div>
-            <div><span>Por rever</span><strong>{resumo.porRever.length}</strong></div>
-          </section>
+        <section className="faixa" aria-label="Resumo do mês">
+          <div><span>Entradas</span><strong>{formatarEuros(resumo.entradas.total)}</strong></div>
+          <div><span>Despesas</span><strong>{formatarEuros(resumo.despesas.total)}</strong></div>
+          <div><span>Diferença</span><strong className="realce">{formatarEuros(resumo.entradas.total - resumo.despesas.total)}</strong></div>
+          <div><span>Por rever</span><strong>{nRever}</strong></div>
+        </section>
+      ) : null}
 
-          <div className="dia-colunas">
-            <main className="dia-principal">
-              {resumo.porRever.length ? (
-                <section className="cartao">
-                  <h3>Por rever ({resumo.porRever.length})</h3>
-                  <p className="detalhe">Ao escolher, a app aprende e aplica aos restantes movimentos do mesmo comerciante.</p>
-                  <div className="acoes"><button type="button" className="secundario" disabled={ocupado} onClick={() => void sugerirDeNovo()}>{ocupado ? 'A sugerir…' : 'Sugerir de novo'}</button></div>
-                  <ul className="lista-linhas">
-                    {resumo.porRever.map((m) => (
-                      <li key={m.id} className="movimento">
-                        <div className="item-nome">
-                          <span>{m.comerciante}</span>
-                          <small>{formatarData(m.data)} · {formatarEuros(m.centimos)}{m.origem === 'ia' ? ' · sugestão do modelo local' : ''}</small>
-                        </div>
-                        <select aria-label={`Categoria de ${m.comerciante}`} value={m.categoria ?? ''} onChange={(e) => e.target.value && atualizar(classificar(estado, m.id, e.target.value))}>
-                          <option value="">Escolher…</option>
-                          {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-                        </select>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-
-              <section className="cartao">
-                <h3>Todos os movimentos ({resumo.movimentos.length})</h3>
-                <ul className="lista-linhas">
-                  {resumo.movimentos.map((m) => (
-                    <li key={m.id} className="movimento">
-                      <div className="item-nome">
-                        <span>{m.comerciante}</span>
-                        <small>{formatarData(m.data)}{m.origem === 'ia' ? ' · sugestão do modelo local' : ''}</small>
-                      </div>
-                      <strong className="valor-movimento">{formatarEuros(m.centimos)}</strong>
-                      <select aria-label={`Alterar categoria de ${m.comerciante}`} value={m.categoria ?? ''} onChange={(e) => e.target.value && atualizar(classificar(estado, m.id, e.target.value))}>
-                        <option value="">Sem categoria</option>
-                        {categorias.map((c) => <option key={c} value={c}>{c}</option>)}
-                      </select>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </main>
-
-            <aside className="dia-lateral coluna-larga" aria-label="Despesas por categoria">
-              <section className="cartao">
-                <h3>Nova categoria</h3>
-                <form className="form-lista-curta" onSubmit={criarCategoria}>
-                  <input name="categoria" autoComplete="off" aria-label="Nome da nova categoria" placeholder="Por exemplo, Saúde…" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
-                  <button type="submit" className="secundario">Criar</button>
-                </form>
-              </section>
-              <section className="cartao">
-                <h3>Para onde foi o dinheiro</h3>
-                {resumo.porCategoria.length === 0 ? <p className="vazio">Ainda sem despesas classificadas neste mês.</p> : (
-                  <ul className="barras">
-                    {resumo.porCategoria.map((c) => (
-                      <li key={c.categoria}>
-                        <div className="barras-rotulo"><span>{c.categoria}</span><strong>{formatarEuros(c.centimos)}</strong></div>
-                        <div className="barra" aria-hidden="true"><i style={{ width: `${(c.centimos / maior) * 100}%` }} /></div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </aside>
-          </div>
-        </>
+      {resumo || associacoes.length ? (
+        <div className="navegacao" role="group" aria-label="Vista">
+          {separador('despesas', 'Despesas')}
+          {separador('entradas', 'Entradas')}
+          {separador('associacoes', `Associações (${associacoes.length})`)}
+        </div>
       ) : <p className="vazio">Ainda não importaste nenhum extrato.</p>}
+
+      {vista === 'despesas' && resumo ? (
+        <>
+          <Lado estado={atual} dados={resumo.despesas} titulo="Para onde foi o dinheiro" ocupado={ocupado} onClassificar={(id, c) => atualizar(classificar(atual, id, c))} onSugerir={() => void sugerirDeNovo()} />
+          <section className="cartao">
+            <h3>Nova categoria de despesa</h3>
+            <form className="form-lista-curta" onSubmit={criarCategoria}>
+              <input name="categoria" autoComplete="off" aria-label="Nome da nova categoria" placeholder="Por exemplo, Saúde…" value={novaCategoria} onChange={(e) => setNovaCategoria(e.target.value)} />
+              <button type="submit" className="secundario">Criar</button>
+            </form>
+          </section>
+        </>
+      ) : null}
+
+      {vista === 'entradas' && resumo ? (
+        <Lado estado={atual} dados={resumo.entradas} titulo="De onde veio o dinheiro" ocupado={ocupado} onClassificar={(id, c) => atualizar(classificar(atual, id, c))} onSugerir={() => void sugerirDeNovo()} />
+      ) : null}
+
+      {vista === 'associacoes' ? (
+        <section className="cartao">
+          <h3>Comerciante e categoria</h3>
+          <p className="detalhe">É o que a app já sabe. Cada novo extrato usa esta lista antes de pedir ajuda ao modelo.</p>
+          <div className="acoes">
+            <button type="button" className="secundario" disabled={!associacoes.length} onClick={exportar}>Exportar cópia</button>
+            <label className="botao-secundario">
+              Importar cópia
+              <input ref={campoAssociacoes} className="so-leitor" type="file" accept="application/json,.json" onChange={(e) => void importarLista(e)} />
+            </label>
+          </div>
+          {associacoes.length === 0 ? <p className="vazio">Ainda sem associações. Aparecem aqui quando escolheres a categoria de um movimento.</p> : (
+            <ul className="lista-linhas">
+              {associacoes.map((a) => (
+                <li key={a.regra} className="movimento">
+                  <div className="item-nome">
+                    <span>{a.nome}</span>
+                    <small>{a.tipo === 'entrada' ? 'Entrada' : 'Despesa'} · {a.movimentos} {a.movimentos === 1 ? 'movimento' : 'movimentos'}</small>
+                  </div>
+                  <select aria-label={`Categoria associada a ${a.nome}`} value={a.categoria} onChange={(e) => atualizar(alterarAssociacao(atual, a.regra, e.target.value))}>
+                    {categoriasDe(atual, a.tipo).map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <button type="button" className="remover" aria-label={`Apagar associação de ${a.nome}`} onClick={() => atualizar(removerAssociacao(atual, a.regra))}>×</button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
     </div>
   )
 }

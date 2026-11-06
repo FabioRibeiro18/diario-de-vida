@@ -7,7 +7,7 @@ import { criarListaStore } from './compras/lista'
 import { remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
-import { abrirExterno, guardarFicheiro, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
+import { abrirExterno, cofreFinancas, guardarFicheiro, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
@@ -172,7 +172,7 @@ export default function App() {
         ) : pagina === 'estatisticas' ? (
           <EstatisticasPage store={store} hoje={hoje} />
         ) : pagina === 'financas' ? (
-          <FinancasPage uid={session.user.id} storage={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} />
+          <FinancasPage uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
           <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} />
         ) : pagina === 'conta' ? (

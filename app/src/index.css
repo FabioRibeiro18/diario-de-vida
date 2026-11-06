@@ -225,3 +225,6 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .form-lista-curta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .form-lista-curta input { min-width: 0; padding: 8px 10px; font-size: 14px; }
 .cartao .acoes:first-of-type { margin-top: 10px; }
+.botao-secundario { display: inline-flex; align-items: center; padding: 10px 16px; font-size: 14px; font-weight: 500; color: var(--texto); border: 1px solid var(--borda); border-radius: 6px; cursor: pointer; }
+.botao-secundario:hover { background: var(--borda); }
+.botao-secundario:focus-within { outline: 2px solid var(--acento); outline-offset: 2px; }

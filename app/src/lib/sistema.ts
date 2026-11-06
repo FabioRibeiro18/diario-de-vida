@@ -1,6 +1,7 @@
 import { isPermissionGranted, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
 import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import type { Cofre } from '../financas/movimentos'
 import type { TransporteOllama } from '../ia/iaLocal'
 
 // Na janela do programa, os links abrem no browser do computador.
@@ -33,4 +34,9 @@ export function notificar(titulo: string, corpo: string): void {
 export const transporteOllama: TransporteOllama = {
   modelos: () => invoke<string>('ollama_modelos'),
   chat: (corpo) => invoke<string>('ollama_chat', { corpo }),
+}
+
+export const cofreFinancas: Cofre = {
+  ler: (uid) => invoke<string | null>('financas_ler', { uid }),
+  guardar: (uid, dados) => invoke<void>('financas_guardar', { uid, dados }),
 }
