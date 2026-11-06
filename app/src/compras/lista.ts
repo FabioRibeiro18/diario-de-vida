@@ -1,3 +1,5 @@
+import { juntarListas, mesmaLista } from './juntar'
+
 export const LOJAS = [
   { id: 'normal', nome: 'Sem indicar' },
   { id: 'continente', nome: 'Continente' },
@@ -459,8 +461,11 @@ export function validarLista(v: unknown): Lista | null {
 
 export type RemoteLista = {
   ler(): Promise<unknown>
+  // lança ConflitoGravacao se outro computador gravou entre a leitura e esta gravação
   gravar(lista: Lista): Promise<void>
 }
+
+export class ConflitoGravacao extends Error {}
 
 export type EstadoLista = 'guardada' | 'aGuardar' | 'porEnviar'
 
@@ -470,6 +475,8 @@ export type ListaStore = {
   obter(): Lista
   alterar(f: (l: Lista) => Lista): void
   carregar(): Promise<void>
+  // ao mudar de lista (entrar ou sair de uma partilha): junta tudo, sem tratar o que falta como apagado
+  esquecerBase(): void
   estado(): EstadoLista
   versao(): number
   subscrever(f: () => void): () => void
@@ -481,19 +488,23 @@ export function criarListaStore(remote: RemoteLista, storage: Armazem, uid: stri
   let porEnviar = false
   let aEnviar = false
   let versao = 0
+  // o último estado igual nos dois lados; serve para saber o que cada um alterou depois
+  let base: Lista = LISTA_VAZIA
   const ouvintes = new Set<() => void>()
 
   try {
-    const guardado = JSON.parse(storage.getItem(chave) ?? 'null') as { lista?: unknown; porEnviar?: unknown } | null
+    const guardado = JSON.parse(storage.getItem(chave) ?? 'null') as { lista?: unknown; porEnviar?: unknown; base?: unknown } | null
     lista = validarLista(guardado?.lista) ?? LISTA_VAZIA
     porEnviar = guardado?.porEnviar === true
+    // cópias antigas não têm base: sem nada por enviar, a lista é a base; com algo por enviar, junta-se tudo
+    base = validarLista(guardado?.base) ?? (porEnviar ? LISTA_VAZIA : lista)
   } catch {
     // cópia local corrompida: a nuvem repõe a lista
   }
 
   function guardarLocal() {
     try {
-      storage.setItem(chave, JSON.stringify({ lista, porEnviar }))
+      storage.setItem(chave, JSON.stringify({ lista, porEnviar, base }))
     } catch (e) {
       console.error('Não foi possível guardar a lista neste computador', e)
     }
@@ -508,17 +519,36 @@ export function criarListaStore(remote: RemoteLista, storage: Armazem, uid: stri
     if (aEnviar || !porEnviar) return
     aEnviar = true
     avisar()
-    const aMandar = lista
+    let voltarATentar = false
     try {
-      await remote.gravar(aMandar)
-      if (lista === aMandar) porEnviar = false
-      guardarLocal()
+      for (let tentativa = 0; tentativa < 4; tentativa += 1) {
+        const aMandar = lista
+        const remota = validarLista(await remote.ler())
+        const juntada = remota ? juntarListas(base, aMandar, remota) : aMandar
+        try {
+          await remote.gravar(juntada)
+        } catch (e) {
+          if (e instanceof ConflitoGravacao) continue
+          throw e
+        }
+        base = juntada
+        if (lista === aMandar) {
+          lista = juntada
+          porEnviar = false
+        } else {
+          // alterado enquanto gravava: fica por enviar
+          lista = juntarListas(aMandar, lista, juntada)
+          voltarATentar = true
+        }
+        guardarLocal()
+        break
+      }
     } catch {
       // fica por enviar: tenta de novo ao carregar a lista ou ao voltar à rede
     } finally {
       aEnviar = false
       avisar()
-      if (porEnviar && lista !== aMandar) void enviar()
+      if (voltarATentar) void enviar()
     }
   }
 
@@ -533,14 +563,24 @@ export function criarListaStore(remote: RemoteLista, storage: Armazem, uid: stri
       avisar()
       void enviar()
     },
+    esquecerBase() {
+      base = LISTA_VAZIA
+      porEnviar = true
+      guardarLocal()
+    },
     async carregar() {
       try {
+        if (aEnviar) return
         const remota = validarLista(await remote.ler())
-        if (remota && remota.updatedAt > lista.updatedAt) {
-          lista = remota
-          porEnviar = false
+        // uma gravação pode ter começado durante a leitura: ela já junta tudo
+        if (aEnviar) return
+        if (remota) {
+          const juntada = juntarListas(base, lista, remota)
+          lista = mesmaLista(juntada, lista) ? lista : juntada
+          base = remota
+          porEnviar = !mesmaLista(juntada, remota)
           guardarLocal()
-        } else if (lista.updatedAt > (remota?.updatedAt ?? 0)) {
+        } else if (lista.updatedAt > 0) {
           porEnviar = true
         }
       } catch {

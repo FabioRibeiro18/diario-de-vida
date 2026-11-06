@@ -1,6 +1,7 @@
+import { juntarListas } from './juntar'
 import { folhaDeProdutos, lerFolhaCsv, lerFolhaXlsx, produtosDaFolha } from './excel'
 import { strToU8, zipSync } from 'fflate'
-import { adicionarLoja, definirLojaProduto, importarProdutos, lojasAtivas, nomeDaLoja, removerLoja, renomearLoja, adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
+import { ConflitoGravacao, adicionarLoja, definirLojaProduto, importarProdutos, lojasAtivas, nomeDaLoja, removerLoja, renomearLoja, adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -652,5 +653,115 @@ describe('folha de produtos', () => {
     const lida = produtosDaFolha(lerFolhaCsv(texto)).produtos
     expect(lida[0]).toEqual({ nome: 'Arroz; agulha', qtd: 3, minimo: 1, cat: 'mercearia', loja: 'Lidl', link: 'https://www.lidl.pt/a', preco: 120 })
     expect(lida[1].nome).toBe('=SOMA(A1)')
+  })
+})
+
+describe('juntar dois computadores', () => {
+  const CH = '2026-11'
+  let i = 0
+  const n = () => ({ id: `n${(i += 1)}`, agora: 1 })
+  const base = adicionarDespensa(adicionarItem(LISTA_VAZIA, CH, 'Leite', '', 'auto', { id: 'leite', agora: 1 }).lista, 'Papel', 'casa', { id: 'd', agora: 1 }, true, { qtd: 10 }).lista
+
+  it('o que cada um acrescentou fica', () => {
+    const a = adicionarItem(base, CH, 'Ovos', '', 'auto', n()).lista
+    const b = adicionarItem(base, CH, 'Pão', '', 'auto', n()).lista
+    expect(juntarListas(base, a, b).months[CH].items.map((x) => x.name).sort()).toEqual(['Leite', 'Ovos', 'Pão'])
+  })
+
+  it('o que um retirou não volta', () => {
+    const a = removerItem(base, CH, 'leite')
+    expect(juntarListas(base, a, base).months[CH]).toBeUndefined()
+    expect(juntarListas(base, base, a).months[CH]).toBeUndefined()
+  })
+
+  it('retirar e alterar ao mesmo tempo mantém a alteração', () => {
+    const a = removerItem(base, CH, 'leite')
+    const b = alternarItem(base, CH, 'leite', 5)
+    expect(juntarListas(base, a, b).months[CH].items[0].done).toBe(true)
+  })
+
+  it('alterar coisas diferentes do mesmo produto junta as duas', () => {
+    const a = { ...base, despensa: base.despensa?.map((x) => ({ ...x, minimo: 2 })) }
+    const b = { ...base, despensa: base.despensa?.map((x) => ({ ...x, cat: 'higiene' })) }
+    expect(juntarListas(base, a, b).despensa?.[0]).toMatchObject({ minimo: 2, cat: 'higiene', qtd: 10 })
+  })
+
+  it('o que os dois gastaram soma-se e não passa de zero', () => {
+    const gasta = (q: number) => ({ ...base, despensa: base.despensa?.map((x) => ({ ...x, qtd: q })) })
+    expect(juntarListas(base, gasta(8), gasta(7)).despensa?.[0].qtd).toBe(5)
+    expect(juntarListas(base, gasta(1), gasta(1)).despensa?.[0]).toMatchObject({ qtd: 0, tem: false })
+  })
+
+  it('campos por outra ordem não contam como alteração', () => {
+    const lida = validarLista(JSON.parse(JSON.stringify(base)))!
+    const local = { ...base, despensa: [] }
+    expect(juntarListas(base, local, lida).despensa).toEqual([])
+  })
+
+  it('o mesmo produto acrescentado nos dois não fica repetido', () => {
+    const a = adicionarItem(base, CH, 'Ovos', '', 'auto', n()).lista
+    const b = adicionarItem(base, CH, 'ovos', '', 'auto', n()).lista
+    expect(juntarListas(base, a, b).months[CH].items.filter((x) => x.name.toLowerCase() === 'ovos')).toHaveLength(1)
+    const da = adicionarDespensa(base, 'Sal', 'auto', n()).lista
+    const db = adicionarDespensa(base, 'sal', 'auto', n()).lista
+    expect(juntarListas(base, da, db).despensa).toHaveLength(2)
+  })
+
+  it('a mesma loja criada nos dois fica uma só, sem perder o nome', () => {
+    const a = adicionarLoja(base, 'Lidl', { id: 'a', agora: 1 }).lista
+    const b = adicionarLoja(base, 'Lidl', { id: 'b', agora: 1 }).lista
+    const j = juntarListas(base, a, b)
+    expect(lojasAtivas(j).filter((l) => l.nome === 'Lidl')).toHaveLength(1)
+    expect(nomeDaLoja(j, 'a')).toBe('Lidl')
+    expect(nomeDaLoja(j, 'b')).toBe('Lidl')
+  })
+
+  it('dois computadores a gravar quase ao mesmo tempo não se apagam', async () => {
+    const nuvem: { v: unknown } = { v: null }
+    const remoto = () => ({ ler: async () => nuvem.v, gravar: async (l: unknown) => { nuvem.v = JSON.parse(JSON.stringify(l)) } })
+    const a = criarListaStore(remoto(), memoria(), 'a')
+    const b = criarListaStore(remoto(), memoria(), 'b')
+    await a.carregar()
+    await b.carregar()
+    a.alterar((l) => adicionarItem(l, CH, 'Ovos', '', 'auto', n()).lista)
+    await waitFor(() => expect(a.estado()).toBe('guardada'))
+    b.alterar((l) => adicionarItem(l, CH, 'Pão', '', 'auto', n()).lista)
+    await waitFor(() => expect(b.estado()).toBe('guardada'))
+    await a.carregar()
+    expect(a.obter().months[CH].items.map((x) => x.name).sort()).toEqual(['Ovos', 'Pão'])
+    expect(b.obter().months[CH].items.map((x) => x.name).sort()).toEqual(['Ovos', 'Pão'])
+  })
+
+  it('num conflito volta a ler, junta e grava', async () => {
+    const outro = adicionarItem(LISTA_VAZIA, CH, 'Pão', '', 'auto', { id: 'outro', agora: 1 }).lista
+    let nuvem: unknown = null
+    let primeira = true
+    const r = {
+      ler: async () => nuvem,
+      gravar: async (l: unknown) => {
+        if (primeira) {
+          primeira = false
+          nuvem = outro
+          throw new ConflitoGravacao()
+        }
+        nuvem = l
+      },
+    }
+    const st = criarListaStore(r, memoria(), 'u')
+    st.alterar((l) => adicionarItem(l, CH, 'Ovos', '', 'auto', n()).lista)
+    await waitFor(() => expect(st.estado()).toBe('guardada'))
+    expect((nuvem as typeof outro).months[CH].items.map((x) => x.name).sort()).toEqual(['Ovos', 'Pão'])
+  })
+
+  it('ao entrar numa partilha, a lista própria não se perde', async () => {
+    const casa = adicionarItem(LISTA_VAZIA, CH, 'Pão', '', 'auto', { id: 'p', agora: 1 }).lista
+    let nuvem: unknown = null
+    const st = criarListaStore({ ler: async () => nuvem, gravar: async (l) => { nuvem = l } }, memoria(), 'u')
+    st.alterar((l) => adicionarItem(l, CH, 'Ovos', '', 'auto', n()).lista)
+    await waitFor(() => expect(st.estado()).toBe('guardada'))
+    nuvem = casa
+    st.esquecerBase()
+    await st.carregar()
+    expect(st.obter().months[CH].items.map((x) => x.name).sort()).toEqual(['Ovos', 'Pão'])
   })
 })
