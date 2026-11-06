@@ -4,6 +4,8 @@ import { fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, t
 
 import { assinaturas, jaNoGoogle, juntarEventos, lerEventosGoogle, type ApiGoogle } from './googleCalendar'
 import { LigarGoogle } from './LigarGoogle'
+import { MesCalendario } from './MesCalendario'
+import { OPCOES_AVISO, guardarMinutosAviso, lerMinutosAviso } from './avisosEventos'
 import { somarDias } from '../dados/resumoDia'
 
 export type ConfigCalendario = { plano: string | null; preferencias: Preferencias; pessoais?: EventoPessoal[] }
@@ -15,6 +17,10 @@ type Props = {
   guardarFicheiro: (nome: string, conteudo: string) => void
   guardarPessoais: (eventos: EventoPessoal[]) => Promise<void>
   google?: ApiGoogle
+  uid?: string
+  armazem?: { getItem(k: string): string | null; setItem(k: string, v: string): void }
+  pedirPermissao?: () => Promise<boolean>
+  onMudou?: () => void
 }
 
 function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoal) => Promise<boolean> }) {
@@ -52,7 +58,7 @@ function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoa
   )
 }
 
-export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, guardarPessoais, google }: Props) {
+export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, guardarPessoais, google, uid, armazem, pedirPermissao, onMudou }: Props) {
   const [config, setConfig] = useState<ConfigCalendario | null>(null)
   const [erro, setErro] = useState('')
   const [erroGuardar, setErroGuardar] = useState('')
@@ -75,15 +81,25 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
   const [erroGoogle, setErroGoogle] = useState('')
   const [aApagar, setAApagar] = useState<string | null>(null)
 
+  const [mesVisivel, setMesVisivel] = useState({ ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) - 1 })
+  const [escolhido, setEscolhido] = useState(hoje)
+  const [minutosAviso, setMinutosAviso] = useState(() => (armazem && uid ? lerMinutosAviso(armazem, uid) : 30))
+  const [avisoPermissao, setAvisoPermissao] = useState('')
+  const inicioMes = `${mesVisivel.ano}-${String(mesVisivel.mes + 1).padStart(2, '0')}-01`
+  const fimMes = somarDias(inicioMes, new Date(mesVisivel.ano, mesVisivel.mes + 1, 0).getDate() + 6)
+  const inicioVisivel = somarDias(inicioMes, -6)
+  const de = inicioVisivel < hoje ? inicioVisivel : hoje
+  const ate = fimMes > somarDias(hoje, 60) ? fimMes : somarDias(hoje, 60)
+
   const atualizarGoogle = useCallback(async () => {
     if (!google) return
     try {
-      setDoGoogle(lerEventosGoogle(await google.eventos(hoje, somarDias(hoje, 60))))
+      setDoGoogle(lerEventosGoogle(await google.eventos(de, ate)))
       setErroGoogle('')
     } catch (e) {
       setErroGoogle(typeof e === 'string' ? e : 'Não foi possível ler o Google Calendar. Verifica a internet.')
     }
-  }, [google, hoje])
+  }, [google, de, ate])
 
   useEffect(() => {
     if (!google) return
@@ -101,6 +117,7 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
       await acao()
       setErroGoogle('')
       await atualizarGoogle()
+      onMudou?.()
       return true
     } catch (e) {
       setErroGoogle(typeof e === 'string' ? e : 'O Google Calendar não aceitou o pedido. Tenta de novo.')
@@ -153,6 +170,7 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
     try {
       await guardarPessoais(novos)
       setConfig((c) => (c ? { ...c, pessoais: novos } : c))
+      onMudou?.()
       return true
     } catch {
       setErroGuardar('Não foi possível guardar. Verifica a internet e tenta de novo.')
@@ -160,26 +178,7 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
     }
   }
 
-  return (
-    <div className="pagina">
-      <div className="dia-topo">
-        <h2 className="titulo-pagina">Calendário</h2>
-        {locais.length ? (
-          <button type="button" className="secundario" onClick={descarregarIcs}>Descarregar calendário (.ics)</button>
-        ) : null}
-      </div>
-      {erro ? <p role="alert" className="erro">{erro}</p> : null}
-      {erroGuardar ? <p role="alert" className="erro">{erroGuardar}</p> : null}
-      {erroGoogle ? <p role="alert" className="erro">{erroGoogle}</p> : null}
-      <div className="dia-colunas">
-        <main className="dia-principal">
-          <section className="cartao">
-            <h3>Próximos eventos</h3>
-            {!erro && !config ? <p role="status" className="vazio">A carregar…</p> : null}
-            {config && !eventos.length ? <p className="vazio">Ainda não há eventos. Cria o primeiro aqui ao lado.</p> : null}
-            {eventos.length ? (
-              <ul>
-                {eventos.map((e) => (
+  const linhaEvento = (e: Evento) => (
                   <li className="sessao" key={`${e.tipo}-${e.id ?? `${e.data}-${e.inicio}`}`}>
                     <div className="item-nome">
                       <span>{e.titulo}</span>
@@ -198,13 +197,82 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
                       <button type="button" className="remover" aria-label={`Apagar ${e.titulo}`} onClick={() => void mudarPessoais(pessoais.filter((p) => p.id !== e.id))}>×</button>
                     ) : null}
                   </li>
-                ))}
-              </ul>
+  )
+
+  // na grelha contam também os eventos pessoais já passados, e cada evento aparece uma só vez
+  const passados = pessoais.filter((p) => p.data < hoje).flatMap((p) => recolherEventos(null, null, p.data, [p]))
+  const naGrelha = [...passados, ...eventos].filter((e) => e.tipo === 'google' || !jaNoGoogle(e, noGoogle))
+  const doDia = naGrelha.filter((e) => e.data === escolhido)
+
+  function mudarMes(delta: number) {
+    const d = new Date(mesVisivel.ano, mesVisivel.mes + delta, 1)
+    setMesVisivel({ ano: d.getFullYear(), mes: d.getMonth() })
+  }
+
+  async function mudarAviso(minutos: number) {
+    setMinutosAviso(minutos)
+    if (armazem && uid) guardarMinutosAviso(armazem, uid, minutos)
+    onMudou?.()
+    if (minutos > 0 && pedirPermissao && !(await pedirPermissao())) {
+      setAvisoPermissao('O Windows não autorizou notificações. Sem isso, os avisos não aparecem.')
+    } else {
+      setAvisoPermissao('')
+    }
+  }
+
+  return (
+    <div className="pagina">
+      <div className="dia-topo">
+        <h2 className="titulo-pagina">Calendário</h2>
+        {locais.length ? (
+          <button type="button" className="secundario" onClick={descarregarIcs}>Descarregar calendário (.ics)</button>
+        ) : null}
+      </div>
+      {erro ? <p role="alert" className="erro">{erro}</p> : null}
+      {erroGuardar ? <p role="alert" className="erro">{erroGuardar}</p> : null}
+      {erroGoogle ? <p role="alert" className="erro">{erroGoogle}</p> : null}
+      <div className="dia-colunas">
+        <main className="dia-principal">
+          <section className="cartao">
+            <MesCalendario
+              ano={mesVisivel.ano}
+              mes={mesVisivel.mes}
+              hoje={hoje}
+              escolhido={escolhido}
+              eventos={naGrelha}
+              onEscolher={setEscolhido}
+              onMudarMes={mudarMes}
+              onHoje={() => {
+                setMesVisivel({ ano: Number(hoje.slice(0, 4)), mes: Number(hoje.slice(5, 7)) - 1 })
+                setEscolhido(hoje)
+              }}
+            />
+            <h4>{formatarData(escolhido)}</h4>
+            {doDia.length ? <ul>{doDia.map(linhaEvento)}</ul> : <p className="vazio">Sem eventos neste dia.</p>}
+          </section>
+          <section className="cartao">
+            <h3>Próximos eventos</h3>
+            {!erro && !config ? <p role="status" className="vazio">A carregar…</p> : null}
+            {config && !eventos.length ? <p className="vazio">Ainda não há eventos. Cria o primeiro aqui ao lado.</p> : null}
+            {eventos.length ? (
+              <ul>{eventos.filter((e) => e.data !== escolhido).map(linhaEvento)}</ul>
             ) : null}
           </section>
         </main>
         <aside className="dia-lateral coluna-larga" aria-label="Novo evento">
           {google ? <LigarGoogle ligado={ligado} aLigar={aLigar} onLigar={(i, seg) => void ligar(i, seg)} onDesligar={() => void desligar()} /> : null}
+          {armazem && uid ? (
+            <section className="cartao">
+              <h3>Avisos</h3>
+              <label>Avisar antes de cada evento
+                <select name="aviso-eventos" value={minutosAviso} onChange={(e) => void mudarAviso(Number(e.target.value))}>
+                  {OPCOES_AVISO.map((o) => <option key={o.minutos} value={o.minutos}>{o.nome}</option>)}
+                </select>
+              </label>
+              {avisoPermissao ? <p role="alert" className="erro">{avisoPermissao}</p> : null}
+              <p className="detalhe">Vale para os teus eventos e os do Google, com a app aberta ou junto ao relógio. Com o computador desligado não há aviso aqui; no telemóvel, ficam os lembretes do Google Calendar.</p>
+            </section>
+          ) : null}
           <section className="cartao">
             <h3>Novo evento</h3>
             {config ? <FormEvento hoje={hoje} onCriar={criarEvento} /> : null}

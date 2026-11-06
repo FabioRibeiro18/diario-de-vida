@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { formatarEuros } from '../compras/lista'
-import { anosDe, categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, resumoPeriodo } from './estatisticas'
-import type { EstadoFinancas } from './movimentos'
+import { anosDe, categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, matrizCategorias, movimentosDaCategoria, resumoPeriodo } from './estatisticas'
+import { Seccao } from './Seccao'
+import type { EstadoFinancas, Tipo } from './movimentos'
 import { estadoInvestimentos, evolucao, type Orcamento } from './orcamento'
 import { EvolucaoCarteira, RendimentosDespesas } from './OrcamentoView'
 
@@ -18,6 +19,8 @@ export function EstatisticasFinancas({ estado, orc, hoje }: { estado: EstadoFina
   // abre no ano mais recente; null é "Tudo"
   const ano = escolhido === undefined ? anos[anos.length - 1] ?? null : escolhido
   const [categoria, setCategoria] = useState<string | null>(null)
+  const [tipoMatriz, setTipoMatriz] = useState<Tipo>('despesa')
+  const [naMatriz, setNaMatriz] = useState<string | null>(null)
 
   const meses = todos.filter((m) => !ano || m.mes.startsWith(ano))
   const r = resumoPeriodo(meses)
@@ -30,6 +33,9 @@ export function EstatisticasFinancas({ estado, orc, hoje }: { estado: EstadoFina
   const maiorComerciante = Math.max(1, ...comerciantes.map((c) => c.centimos))
   const subiram = categoriasQueSubiram(estado, ano, hoje)
   const daFolha = meses.filter((m) => m.origem === 'folha').length
+  const matriz = matrizCategorias(estado, ano, tipoMatriz)
+  const abertaMatriz = matriz.linhas.some((l) => l.categoria === naMatriz) ? naMatriz : null
+  const movimentos = abertaMatriz ? movimentosDaCategoria(estado, abertaMatriz, ano, tipoMatriz) : []
 
   if (!todos.length && !orc.historicoCarteira?.length) {
     return <p className="vazio">Ainda não há dados. Importa extratos em Finanças, ou o Budget no separador Orçamento.</p>
@@ -107,6 +113,46 @@ export function EstatisticasFinancas({ estado, orc, hoje }: { estado: EstadoFina
           ) : null}
         </section>
       ) : meses.length ? <section className="cartao bloco-financas"><p className="vazio">Importa extratos para veres as despesas por categoria.</p></section> : null}
+
+      {matriz.meses.length ? (
+        <section className="cartao bloco-financas">
+          <Seccao id="fin-categorias" titulo="Por categoria">
+            <div className="navegacao" role="group" aria-label="Despesas ou entradas">
+              <button type="button" className="separador" aria-pressed={tipoMatriz === 'despesa'} onClick={() => setTipoMatriz('despesa')}>Despesas</button>
+              <button type="button" className="separador" aria-pressed={tipoMatriz === 'entrada'} onClick={() => setTipoMatriz('entrada')}>Entradas</button>
+            </div>
+            <div className="tabela-rolar">
+              <table className="tabela-orcamento tabela-grelha">
+                <thead><tr><th scope="col">Categoria</th>{matriz.meses.map((m) => <th scope="col" key={m}>{nomeMes(m)}</th>)}<th scope="col">Total</th><th scope="col">Média</th><th scope="col">%</th></tr></thead>
+                <tbody>
+                  {matriz.linhas.map((l) => (
+                    <tr key={l.categoria}>
+                      <th scope="row"><button type="button" className="botao-categoria" aria-pressed={abertaMatriz === l.categoria} onClick={() => setNaMatriz(abertaMatriz === l.categoria ? null : l.categoria)}>{l.categoria}</button></th>
+                      {l.porMes.map((v, i) => <td key={matriz.meses[i]}>{v ? formatarEuros(v) : '—'}</td>)}
+                      <td><strong>{formatarEuros(l.total)}</strong></td>
+                      <td>{formatarEuros(l.media)}</td>
+                      <td>{matriz.total ? pct((l.total / matriz.total) * 100) : '—'}</td>
+                    </tr>
+                  ))}
+                  <tr className="linha-total"><th scope="row">Total</th>{matriz.totais.map((v, i) => <td key={matriz.meses[i]}>{formatarEuros(v)}</td>)}<td>{formatarEuros(matriz.total)}</td><td>{formatarEuros(Math.round(matriz.total / matriz.meses.length))}</td><td /></tr>
+                </tbody>
+              </table>
+            </div>
+            <p className="detalhe">Valores dos extratos, sem transferências internas nem o que marcaste para ignorar. Carrega numa categoria para veres os movimentos.</p>
+            {abertaMatriz ? (
+              <>
+                <h4>{abertaMatriz}: {movimentos.length} {movimentos.length === 1 ? 'movimento' : 'movimentos'}</h4>
+                <div className="tabela-rolar">
+                  <table className="tabela-orcamento">
+                    <thead><tr><th scope="col">Data</th><th scope="col">Descrição</th><th scope="col">Valor</th></tr></thead>
+                    <tbody>{movimentos.map((m) => <tr key={m.id}><td>{m.data.split('-').reverse().join('/')}</td><th scope="row">{m.comerciante}</th><td>{formatarEuros(Math.abs(m.centimos))}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </>
+            ) : null}
+          </Seccao>
+        </section>
+      ) : null}
 
       {subiram?.linhas.length ? (
         <section className="cartao bloco-financas">

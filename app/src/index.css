@@ -399,3 +399,19 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .cor-faixa { background: var(--serie); opacity: 0.35; }
 .cor-base { height: 0 !important; border-top: 2px dashed var(--suave); background: none; }
 .regras-ca { display: flex; flex-direction: column; gap: 6px; margin: 0; padding-left: 18px; font-size: 14px; }
+.mes-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.mes-nome { display: inline-block; min-width: 150px; text-align: center; }
+.mes-nome::first-letter { text-transform: uppercase; }
+.mes-topo .sugestao { margin-left: auto; }
+.mes-grelha { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 12px; }
+.mes-semana { padding: 2px 4px; font-size: 12px; color: var(--suave); text-align: center; }
+.mes-dia { display: flex; flex-direction: column; align-items: stretch; gap: 2px; min-height: 76px; min-width: 0; padding: 4px; font: inherit; color: var(--texto); text-align: left; background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; cursor: pointer; }
+.mes-dia:hover { border-color: var(--suave); }
+.mes-dia.fora { opacity: 0.45; }
+.mes-dia[aria-pressed="true"] { border-color: var(--acento); }
+.mes-numero { font-size: 13px; }
+.mes-dia.hoje .mes-numero { font-weight: 700; color: var(--acento); }
+.mes-evento { overflow: hidden; padding: 1px 4px; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; background: var(--borda); border-radius: 4px; }
+.mes-dia small { font-size: 11px; color: var(--suave); }
+.botao-categoria { padding: 0; font: inherit; font-weight: 500; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--borda); }
+.botao-categoria:hover, .botao-categoria[aria-pressed="true"] { color: var(--acento); text-decoration-color: currentColor; }

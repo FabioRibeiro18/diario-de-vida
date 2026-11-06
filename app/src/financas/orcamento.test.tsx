@@ -1,5 +1,5 @@
 import { SubmenuFinancas } from './SubmenuFinancas'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { strToU8, zipSync } from 'fflate'
 import { useState } from 'react'
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { CopiaFinancas } from './CopiaFinancas'
 import { cifrarCopia, decifrarCopia } from './cifraCopia'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
-import { categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, resumoPeriodo } from './estatisticas'
+import { categoriaPorMes, categoriasQueSubiram, despesasPorCategoria, maioresComerciantes, matrizCategorias, movimentosDaCategoria, resumoPeriodo } from './estatisticas'
 import { CertificadosPage } from './CertificadosPage'
 import { avisosConta, dataParaAlvo, depoisDeImposto, estimarCarteira, limitarTaxaBase, normalizarCertificados, premioDoAno, projetar, proximoVencimento, valorEm, type Certificados } from './certificados'
 import { crescimentoAnual, lerHistoricoDaPagina, lerHistoricos, mediaDaCarteira, resumirAcao, simbolosDigrin } from './historicoAcoes'
@@ -632,18 +632,51 @@ describe('estatísticas', () => {
     expect(categoriasQueSubiram(estado, '2025', '2026-11-06')).toBeNull()
   })
 
+  it('monta a tabela por categoria e mês, com totais', () => {
+    const m = matrizCategorias(estado, '2026', 'despesa')
+    expect(m.meses).toEqual(['2026-08', '2026-09', '2026-10', '2026-11'])
+    const casa = m.linhas[0]
+    expect(casa).toEqual({ categoria: 'Casa', porMes: [1000, 3000, 9000, 50000], total: 63000, media: 15750 })
+    expect(m.linhas.find((l) => l.categoria === 'Lazer')?.porMes).toEqual([0, 1000, 0, 0])
+    expect(m.linhas.map((l) => l.categoria)).not.toContain('Transferência interna')
+    expect(m.total).toBe(m.linhas.reduce((s, l) => s + l.total, 0))
+    expect(m.totais.reduce((s, v) => s + v, 0)).toBe(m.total)
+    expect(matrizCategorias(estado, '2026', 'entrada').linhas[0]).toMatchObject({ categoria: 'Rendimento', total: 100000 })
+  })
+
+  it('lista os movimentos de uma categoria, os mais recentes primeiro', () => {
+    expect(movimentosDaCategoria(estado, 'Casa', '2026', 'despesa').map((m) => m.id)).toEqual(['h', 'e', 'b', 'a'])
+    expect(movimentosDaCategoria(estado, 'Casa', null, 'despesa')).toHaveLength(5)
+    const sem = matrizCategorias(estado, '2026', 'despesa').linhas.find((l) => l.total === 500)!
+    expect(movimentosDaCategoria(estado, sem.categoria, '2026', 'despesa').map((m) => m.id)).toEqual(['f'])
+  })
+
+  it('no ecrã: troca entradas e despesas e abre os movimentos', async () => {
+    render(<EstatisticasFinancas estado={estado} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
+    const user = userEvent.setup()
+    const seccao = within(screen.getByRole('heading', { name: 'Por categoria' }).closest('details') as HTMLElement)
+    await user.click(seccao.getByRole('button', { name: 'Lazer' }))
+    expect(seccao.getByRole('heading', { name: 'Lazer: 1 movimento' })).toBeInTheDocument()
+    expect(seccao.getByText('Loja B')).toBeInTheDocument()
+    await user.click(seccao.getByRole('button', { name: 'Lazer' }))
+    expect(seccao.queryByText('Loja B')).toBeNull()
+    await user.click(seccao.getByRole('button', { name: 'Entradas' }))
+    expect(seccao.getByRole('button', { name: 'Rendimento' })).toBeInTheDocument()
+    expect(seccao.queryByRole('button', { name: 'Lazer' })).toBeNull()
+  })
+
   it('no ecrã: muda o ano e abre outra categoria', async () => {
     render(<EstatisticasFinancas estado={estado} orc={ORCAMENTO_VAZIO} hoje="2026-11-06" />)
     const user = userEvent.setup()
     expect(screen.getByRole('button', { name: '2026' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('heading', { name: 'Casa, mês a mês' })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Lazer/ }))
+    await user.click(screen.getByRole('button', { name: /^Lazer.*%/ }))
     expect(screen.getByRole('heading', { name: 'Lazer, mês a mês' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '2025' }))
     expect(screen.getByRole('heading', { name: 'Casa, mês a mês' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Lazer/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Lazer.*%/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Tudo' }))
-    expect(screen.getByRole('button', { name: /^Lazer/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Lazer.*%/ })).toBeInTheDocument()
   })
 
   it('sem dados, explica', () => {

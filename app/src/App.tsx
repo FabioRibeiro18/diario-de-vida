@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { LoginForm } from './auth/LoginForm'
 import { CalendarioPage, type ConfigCalendario } from './calendario/CalendarioPage'
 import { validarPessoais } from './calendario/calendario'
@@ -15,6 +15,9 @@ import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
 import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
+import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './calendario/avisosEventos'
+import { recolherEventos, type Evento } from './calendario/calendario'
+import { lerEventosGoogle } from './calendario/googleCalendar'
 import { remoteFinancas } from './financas/financasSupabase'
 import { DiaPage } from './dados/DiaPage'
 import { createDayStore } from './dados/dayStore'
@@ -155,6 +158,45 @@ export default function App() {
     return () => clearInterval(t)
   }, [uid, store, prefs, config])
 
+  // Avisos dos eventos: funcionam com a app junto ao relógio, em qualquer secção
+  const eventosAviso = useRef<Evento[]>([])
+  const atualizarEventosAviso = useCallback(async () => {
+    if (!uid) return
+    const dia = dataLocal(new Date())
+    try {
+      const c = await configCalendario()
+      let doGoogle: Evento[] = []
+      if (googleApi && await googleApi.estado().catch(() => false)) {
+        doGoogle = lerEventosGoogle(await googleApi.eventos(dia, somarDias(dia, 2)).catch(() => ''))
+      }
+      eventosAviso.current = [...recolherEventos(null, null, dia, c.pessoais ?? []), ...doGoogle]
+    } catch {
+      // sem rede: fica a última lista conhecida
+    }
+  }, [uid, configCalendario, googleApi])
+
+  useEffect(() => {
+    if (!uid) return
+    const verificar = () => {
+      const minutos = lerMinutosAviso(window.localStorage, uid)
+      const enviados = lerAvisados(window.localStorage, uid)
+      const devidos = avisosDevidos(eventosAviso.current, new Date(), minutos, enviados)
+      if (!devidos.length) return
+      devidos.forEach((a) => notificar(a.titulo, a.corpo))
+      guardarAvisados(window.localStorage, uid, [...enviados, ...devidos.map((a) => a.id)])
+    }
+    const buscar = () => void atualizarEventosAviso().then(verificar)
+    buscar()
+    const t1 = setInterval(verificar, 60_000)
+    const t2 = setInterval(buscar, 15 * 60_000)
+    window.addEventListener('focus', buscar)
+    return () => {
+      clearInterval(t1)
+      clearInterval(t2)
+      window.removeEventListener('focus', buscar)
+    }
+  }, [uid, atualizarEventosAviso])
+
   const plano = useMemo(() => () => (uid ? carregarPlano(uid, window.localStorage) : Promise.resolve(null)), [uid])
   const [sincronizacao, setSincronizacao] = useState('')
 
@@ -277,6 +319,10 @@ export default function App() {
             hoje={hoje}
             carregar={configCalendario}
             google={googleApi}
+            uid={session.user.id}
+            armazem={window.localStorage}
+            pedirPermissao={pedirPermissaoNotificacoes}
+            onMudou={() => void atualizarEventosAviso()}
             abrirExterno={abrirExterno}
             guardarFicheiro={guardarFicheiro}
             guardarPessoais={async (eventos) => {

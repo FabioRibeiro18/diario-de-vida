@@ -1,4 +1,4 @@
-import { NEUTRAS, mesesComDados, resumirMes, tipoDe, type EstadoFinancas } from './movimentos'
+import { NEUTRAS, SEM_CATEGORIA, mesesComDados, resumirMes, tipoDe, type EstadoFinancas, type Movimento, type Tipo } from './movimentos'
 import type { MesOrcamento } from './orcamento'
 
 // Totais por mês vêm de evolucao() (a folha vale mais do que o extrato).
@@ -37,6 +37,32 @@ export function despesasPorCategoria(estado: EstadoFinancas, ano: string | null)
   return [...totais]
     .map(([categoria, centimos]) => ({ categoria, centimos, pct: total ? (centimos / total) * 100 : 0, mediaMes: Math.round(centimos / Math.max(1, meses.length)) }))
     .sort((a, b) => b.centimos - a.centimos)
+}
+
+export type LinhaMatriz = { categoria: string; porMes: number[]; total: number; media: number }
+export type Matriz = { meses: string[]; linhas: LinhaMatriz[]; totais: number[]; total: number }
+
+// Categorias nas linhas e meses nas colunas, como na folha
+export function matrizCategorias(estado: EstadoFinancas, ano: string | null, tipo: Tipo): Matriz {
+  const meses = mesesComDados(estado).filter((m) => doAno(m, ano))
+  const resumos = meses.map((mes) => {
+    const r = resumirMes(estado, mes)
+    return tipo === 'despesa' ? r.despesas : r.entradas
+  })
+  const nomes = [...new Set(resumos.flatMap((r) => r.porCategoria.map((c) => c.categoria)))]
+  const linhas = nomes.map((categoria) => {
+    const porMes = resumos.map((r) => r.porCategoria.find((c) => c.categoria === categoria)?.centimos ?? 0)
+    const total = porMes.reduce((s, v) => s + v, 0)
+    return { categoria, porMes, total, media: Math.round(total / Math.max(1, meses.length)) }
+  }).sort((a, b) => b.total - a.total)
+  const totais = resumos.map((r) => r.total)
+  return { meses, linhas, totais, total: totais.reduce((s, v) => s + v, 0) }
+}
+
+export function movimentosDaCategoria(estado: EstadoFinancas, categoria: string, ano: string | null, tipo: Tipo): Movimento[] {
+  return estado.movimentos
+    .filter((m) => doAno(m.data, ano) && tipoDe(m.centimos) === tipo && (m.categoria ?? SEM_CATEGORIA) === categoria)
+    .sort((a, b) => b.data.localeCompare(a.data))
 }
 
 export function categoriaPorMes(estado: EstadoFinancas, categoria: string, ano: string | null): { mes: string; centimos: number }[] {

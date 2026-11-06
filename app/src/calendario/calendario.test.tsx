@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CalendarioPage } from './CalendarioPage'
+import { avisosDevidos, diasDoMes, guardarAvisados, guardarMinutosAviso, lerAvisados, lerMinutosAviso } from './avisosEventos'
 import { lerEventosGoogle, type ApiGoogle } from './googleCalendar'
 import { fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, validarPessoais } from './calendario'
 
@@ -174,7 +175,7 @@ describe('Google Calendar', () => {
     await user.click(ligar)
     expect(g.ligar).toHaveBeenCalledWith('x.apps.googleusercontent.com', 'segredo')
     expect(await screen.findByText('Dentista')).toBeInTheDocument()
-    expect(g.eventos).toHaveBeenCalledWith(HOJE, '2027-01-04')
+    expect(g.eventos).toHaveBeenCalledWith('2026-10-26', '2027-01-04')
   })
 
   it('um erro do Google aparece e não finge que ligou', async () => {
@@ -207,5 +208,89 @@ describe('Google Calendar', () => {
     expect(g.apagar).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Apagar do Google' }))
     expect(g.apagar).toHaveBeenCalledWith('a1')
+  })
+})
+
+describe('grelha do mês', () => {
+  it('começa à segunda e termina em semanas completas', () => {
+    const d = diasDoMes(2026, 10) // novembro de 2026 começa a um domingo
+    expect(d[0]).toEqual({ data: '2026-10-26', doMes: false })
+    expect(d[6]).toEqual({ data: '2026-11-01', doMes: true })
+    expect(d.length % 7).toBe(0)
+    expect(d[d.length - 1].data).toBe('2026-12-06')
+    expect(d.filter((x) => x.doMes)).toHaveLength(30)
+  })
+  it('funciona num fevereiro certo e na viragem do ano', () => {
+    expect(diasDoMes(2027, 1).filter((x) => x.doMes)).toHaveLength(28)
+    expect(diasDoMes(2026, 11).filter((x) => x.doMes).pop()?.data).toBe('2026-12-31')
+  })
+})
+
+describe('avisos dos eventos', () => {
+  const ev = (p: object) => ({ tipo: 'google' as const, id: 'a', data: '2026-11-07', inicio: '10:00', dataFim: '2026-11-07', fim: '11:00', titulo: 'Dentista', detalhes: '', ...p })
+  const em = (h: number, m: number, d = 7) => new Date(2026, 10, d, h, m)
+
+  it('avisa dentro do período e não antes nem depois de começar', () => {
+    expect(avisosDevidos([ev({})], em(9, 29), 30, [])).toEqual([])
+    expect(avisosDevidos([ev({})], em(9, 30), 30, [])[0]).toMatchObject({ titulo: 'Dentista', corpo: 'Daqui a 30 min, às 10:00.' })
+    expect(avisosDevidos([ev({})], em(9, 59), 30, [])[0].corpo).toBe('Daqui a 1 min, às 10:00.')
+    expect(avisosDevidos([ev({})], em(10, 1), 30, [])).toEqual([])
+  })
+  it('não repete, e volta a avisar se o evento mudar de hora', () => {
+    const [a] = avisosDevidos([ev({})], em(9, 45), 30, [])
+    expect(avisosDevidos([ev({})], em(9, 46), 30, [a.id])).toEqual([])
+    expect(avisosDevidos([ev({ inicio: '10:15' })], em(9, 46), 30, [a.id])).toHaveLength(1)
+  })
+  it('desligado não avisa, e treinos e pesagens têm os seus próprios lembretes', () => {
+    expect(avisosDevidos([ev({})], em(9, 45), 0, [])).toEqual([])
+    expect(avisosDevidos([ev({ tipo: 'treino' }), ev({ tipo: 'pesagem' })], em(9, 45), 30, [])).toEqual([])
+    expect(avisosDevidos([ev({ tipo: 'pessoal' })], em(9, 45), 30, [])).toHaveLength(1)
+  })
+  it('um dia antes usa horas, e o dia inteiro avisa de manhã', () => {
+    expect(avisosDevidos([ev({})], em(10, 0, 6), 1440, [])[0].corpo).toBe('Daqui a 24 h, às 10:00.')
+    expect(avisosDevidos([ev({})], em(9, 0, 7), 120, [])[0].corpo).toBe('Daqui a 1 h, às 10:00.')
+    const diaInteiro = ev({ inicio: '', fim: '' })
+    expect(avisosDevidos([diaInteiro], em(8, 59), 30, [])).toEqual([])
+    expect(avisosDevidos([diaInteiro], em(9, 0), 30, [])[0].corpo).toMatch(/Hoje/)
+    expect(avisosDevidos([diaInteiro], em(9, 0, 6), 30, [])).toEqual([])
+  })
+  it('guarda a escolha, recusa lixo e limita o histórico', () => {
+    const d = new Map<string, string>()
+    const s = { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => void d.set(k, v) }
+    expect(lerMinutosAviso(s, 'u')).toBe(30)
+    guardarMinutosAviso(s, 'u', 0)
+    expect(lerMinutosAviso(s, 'u')).toBe(0)
+    guardarMinutosAviso(s, 'u', 7)
+    expect(lerMinutosAviso(s, 'u')).toBe(30)
+    guardarAvisados(s, 'u', Array.from({ length: 300 }, (_, i) => String(i)))
+    expect(lerAvisados(s, 'u')).toHaveLength(200)
+    d.set('dv2:u:avisos-enviados', 'lixo')
+    expect(lerAvisados(s, 'u')).toEqual([])
+  })
+
+  it('no ecrã: mostra o mês, escolhe um dia, muda de mês e pede permissão', async () => {
+    const d = new Map<string, string>()
+    const armazem = { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => void d.set(k, v) }
+    const eventos = vi.fn(async () => JSON.stringify({ items: [{ id: 'a1', summary: 'Dentista', start: { dateTime: '2026-11-07T10:00:00Z' }, end: { dateTime: '2026-11-07T10:30:00Z' } }] }))
+    const g: ApiGoogle = { estado: async () => true, ligar: vi.fn(), desligar: vi.fn(), eventos, criar: vi.fn(), apagar: vi.fn() }
+    const pedir = vi.fn(async () => false)
+    const onMudou = vi.fn()
+    render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null, pessoais: [{ id: 'p', titulo: 'Passado', data: '2026-11-01', inicio: '09:00', minutos: 30, notas: '' }] })} abrirExterno={vi.fn(async () => {})} guardarFicheiro={vi.fn()} guardarPessoais={vi.fn(async () => {})} google={g} uid="u" armazem={armazem} pedirPermissao={pedir} onMudou={onMudou} />)
+    const user = userEvent.setup()
+    const dia = await screen.findByRole('button', { name: /^7 de novembro, 1 evento/ })
+    expect(screen.getByRole('button', { name: /^1 de novembro, 1 evento/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^5 de novembro/ })).toHaveAttribute('aria-current', 'date')
+    expect(screen.getByText('Sem eventos neste dia.')).toBeInTheDocument()
+    await user.click(dia)
+    expect(screen.getByText('Dentista')).toBeInTheDocument()
+    expect(screen.queryByText('Sem eventos neste dia.')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Mês seguinte' }))
+    expect(screen.getByText(/dezembro de 2026/i)).toBeInTheDocument()
+    await screen.findByRole('button', { name: /^25 de dezembro/ })
+    expect((eventos.mock.calls.at(-1) as unknown as string[])[1] >= '2026-12-31').toBe(true)
+    await user.selectOptions(screen.getByLabelText('Avisar antes de cada evento'), '60')
+    expect(d.get('dv2:u:aviso-eventos')).toBe('60')
+    expect(onMudou).toHaveBeenCalled()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/não autorizou/)
   })
 })
