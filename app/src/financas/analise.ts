@@ -49,12 +49,13 @@ export function analisarGastos(estado: EstadoFinancas, hoje: string): Analise | 
   const anteriores = meses.slice(0, -1).slice(-MESES_REFERENCIA).map(doMes)
   const gasto = somar(atuais)
 
+  // O que já se gastou mais o que costuma faltar gastar a partir deste dia. Assim, um gasto
+  // fora do normal conta uma vez, em vez de fazer parecer que o resto do mês também sobe.
   let previsao: number | null = gasto
   if (!completo) {
     const parte = parteAteAoDia(anteriores, ateDia)
-    if (parte !== null && parte >= 0.05) previsao = Math.round(gasto / parte)
+    if (parte !== null) previsao = Math.round(gasto + mediaDe(anteriores.map(somar)) * (1 - parte))
     else previsao = ateDia >= 5 ? Math.round((gasto / ateDia) * diasNoMes) : null
-    if (previsao !== null) previsao = Math.max(previsao, gasto)
   }
 
   const alertas: Alerta[] = []

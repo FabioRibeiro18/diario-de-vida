@@ -22,6 +22,15 @@ describe('previsão do mês', () => {
     expect(r.previsao).toBe(100000)
   })
 
+  it('um gasto fora do normal conta uma vez e não inflaciona o resto do mês', () => {
+    const r = analisarGastos(estado([
+      mov('2026-09-01', 'Senhorio', -500, 'Renda/hipoteca'), mov('2026-09-20', 'Loja', -500),
+      mov('2026-10-01', 'Senhorio', -500, 'Renda/hipoteca'), mov('2026-10-20', 'Loja', -500),
+      mov('2026-11-02', 'Senhorio', -500, 'Renda/hipoteca'), mov('2026-11-02', 'Televisão', -300),
+    ]), '2026-11-06')!
+    expect(r.previsao).toBe(130000)
+  })
+
   it('sem meses anteriores usa o ritmo, mas não adivinha nos primeiros dias', () => {
     expect(analisarGastos(estado([mov('2026-11-02', 'Loja', -10)]), '2026-11-03')!.previsao).toBeNull()
     expect(analisarGastos(estado([mov('2026-11-10', 'Loja', -100)]), '2026-11-11')!.previsao).toBe(30000)
