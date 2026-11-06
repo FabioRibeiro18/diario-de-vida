@@ -1,4 +1,4 @@
-import { adicionarDespensa, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
+import { adicionarDespensa, definirLink, produtosConhecidos, definirMinimo, definirQuantidade, estaAAcabar, estaNaLista, marcarDespensa, porComprar } from './lista'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
@@ -189,6 +189,21 @@ describe('ComprasPage', () => {
     expect(screen.getByText('Na lista de compras')).toBeInTheDocument()
     expect(screen.getByText('A acabar')).toBeInTheDocument()
     expect(store.obter().months['2026-11'].items[0].name).toBe('Papel')
+  })
+
+  it('o preço define-se na despensa e a lista lê-o de lá', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Produto da despensa' }), 'Leite{Enter}')
+    await user.click(screen.getByRole('button', { name: 'Definir preço de Leite' }))
+    await user.type(screen.getByRole('textbox', { name: 'Preço de Leite' }), '1,20{Enter}')
+    expect(screen.getByText(/1,20.*escrito por ti/)).toBeInTheDocument()
+    await user.click(screen.getByRole('checkbox', { name: 'Tenho Leite' }))
+    expect(store.obter().months['2026-11'].items[0].name).toBe('Leite')
+    await user.click(screen.getByRole('button', { name: 'Lista de compras' }))
+    const linhaLista = screen.getByRole('button', { name: 'Remover Leite' }).closest('li')
+    expect(linhaLista?.textContent).toMatch(/1,20.*escrito por ti/)
+    expect(screen.queryByRole('button', { name: 'Definir preço de Leite' })).toBeNull()
   })
 
   it('na despensa, o que acaba vai para a lista e Anular repõe', async () => {
@@ -490,5 +505,15 @@ describe('quantidades da despensa', () => {
     expect(lido?.despensa?.[0].qtd).toBeUndefined()
     expect(lido?.despensa?.[0].minimo).toBeUndefined()
     expect(lido?.despensa?.[1]).toMatchObject({ qtd: 3, minimo: 1 })
+  })
+})
+
+describe('links na despensa', () => {
+  it('um produto só da despensa guarda o link e fica entre os conhecidos', () => {
+    const base = adicionarDespensa(LISTA_VAZIA, 'Leite', 'auto', { id: 'd', agora: 1 }).lista
+    const comLink = definirLink(base, 'leite', 'https://loja.pt/leite')
+    expect(produtosConhecidos(comLink).find((p) => p.name === 'Leite')?.link).toBe('https://loja.pt/leite')
+    expect(produtosConhecidos(definirLink(comLink, 'Leite', '')).find((p) => p.name === 'Leite')?.link).toBeUndefined()
+    expect(produtosConhecidos(definirLink(base, 'Leite', ''))).toEqual([])
   })
 })

@@ -264,6 +264,20 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
     const e = precos.porProduto[normalizar(nomeProduto)]
     return e ? `≈ ${formatarEuros(e)}` : ''
   }
+  const naDespensa = new Set((lista.despensa ?? []).map((x) => normalizar(x.name)))
+  const formPreco = (nomeProduto: string) => (
+    <FormPreco
+      nome={nomeProduto}
+      link={conhecidos.find((p) => normalizar(p.name) === normalizar(nomeProduto))?.link ?? ''}
+      onLink={(link) => store.alterar((l) => definirLink(l, nomeProduto, link))}
+      onLerAgora={async (link) => {
+        const preco = await lerProduto({ nome: nomeProduto, link }, mesAtual, hoje, lerPagina, pedirLocal)
+        if (preco) gravarLido(nomeProduto, preco)
+        return !!preco && preco.centimos !== null
+      }}
+      onManual={(centimos) => gravarLido(nomeProduto, { centimos, origem: 'manual', loja: '', data: hoje, mes: mesAtual })}
+    />
+  )
   const estimativa = pendentes.reduce((s, x) => s + (precoDe(x.name) ?? 0), 0)
   const anteriorD = new Date(ano, mesN - 1, 1)
   const anterior = chaveDe(anteriorD.getFullYear(), anteriorD.getMonth())
@@ -398,7 +412,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
         ) : aviso ? <span>{aviso}</span> : null}
       </div>
 
-      {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} /> : null}
+      {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} /> : null}
 
       <div className="dia-colunas" hidden={painel !== 'lista'}>
         <main className="dia-principal">
@@ -452,21 +466,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
                         <Quantidade qty={x.qty} />{x.name}
                       </label>
                       <small>{[x.store, textoPreco(x.name)].filter(Boolean).join(' · ')}</small>
-                      <button type="button" className="sugestao" aria-expanded={aEditarPreco === x.name} aria-label={`Definir preço de ${x.name}`} onClick={() => setAEditarPreco(aEditarPreco === x.name ? null : x.name)}>€</button>
+                      {naDespensa.has(normalizar(x.name)) ? null : <button type="button" className="sugestao" aria-expanded={aEditarPreco === x.name} aria-label={`Definir preço de ${x.name}`} onClick={() => setAEditarPreco(aEditarPreco === x.name ? null : x.name)}>€</button>}
                       <button type="button" className="remover" aria-label={`Remover ${x.name}`} onClick={() => comDesfazer(`Removido: ${x.name}`, () => store.alterar((l) => removerItem(l, chave, x.id)))}>×</button>
-                      {aEditarPreco === x.name ? (
-                        <FormPreco
-                          nome={x.name}
-                          link={conhecidos.find((p) => normalizar(p.name) === normalizar(x.name))?.link ?? ''}
-                          onLink={(link) => store.alterar((l) => definirLink(l, x.name, link))}
-                          onLerAgora={async (link) => {
-                            const preco = await lerProduto({ nome: x.name, link }, mesAtual, hoje, lerPagina, pedirLocal)
-                            if (preco) gravarLido(x.name, preco)
-                            return !!preco && preco.centimos !== null
-                          }}
-                          onManual={(centimos) => gravarLido(x.name, { centimos, origem: 'manual', loja: '', data: hoje, mes: mesAtual })}
-                        />
-                      ) : null}
+                      {aEditarPreco === x.name && !naDespensa.has(normalizar(x.name)) ? formPreco(x.name) : null}
                     </li>
                   ))}
                 </ul>

@@ -101,7 +101,13 @@ function lembrarProduto(lista: Lista, item: ItemLista): Lista {
 
 export function definirLink(lista: Lista, nome: string, link: string): Lista {
   const k = normalizar(nome)
-  const produtos = produtosConhecidos(lista).map((p) => {
+  const conhecidos = produtosConhecidos(lista)
+  const naDespensa = lista.despensa?.find((x) => normalizar(x.name) === k)
+  // um produto que só está na despensa ainda não é conhecido: o link cria-o
+  if (link && naDespensa && !conhecidos.some((p) => normalizar(p.name) === k)) {
+    return { ...lista, produtos: [...conhecidos, { name: naDespensa.name, qty: '', cat: naDespensa.cat, store: '', vezes: 0, at: naDespensa.at, link }] }
+  }
+  const produtos = conhecidos.map((p) => {
     if (normalizar(p.name) !== k) return p
     const { link: _antigo, ...resto } = p
     return link ? { ...resto, link } : resto

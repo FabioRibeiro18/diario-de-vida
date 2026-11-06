@@ -349,13 +349,16 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .form-despensa { display: grid; grid-template-columns: 72px 84px minmax(0, 1fr) auto; gap: 8px; }
 .form-despensa > input[name="despensa"] { grid-column: 1 / -1; }
 .form-despensa input, .form-despensa select { min-width: 0; padding: 8px 10px; font-size: 14px; }
-.itens .linha-despensa { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "nome estado remover" "contagem contagem contagem"; align-items: center; gap: 4px 8px; }
+.itens .linha-despensa { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "nome estado preco remover" "contagem contagem contagem contagem"; align-items: center; gap: 4px 8px; }
 .linha-despensa > .item-nome { grid-area: nome; flex-direction: row; }
 .linha-despensa > .contagem { grid-area: contagem; }
 .linha-despensa > .estado-despensa { grid-area: estado; }
 .linha-despensa > .remover { grid-area: remover; }
 .contagem { display: flex; align-items: center; gap: 4px; }
 .minimo { display: flex; flex-direction: row; align-items: center; gap: 4px; margin-left: 8px; font-size: 12px; color: var(--suave); }
-.campo-inteiro { width: 44px; padding: 4px 6px; text-align: center; font-size: 14px; }
+.campo-contagem { width: 44px; padding: 4px 6px; text-align: center; font-size: 14px; }
 .estado-despensa { display: flex; align-items: center; gap: 8px; }
 .lateral-numero { margin-left: 6px; padding: 0 7px; font-size: 12px; font-weight: 600; background: var(--borda); border-radius: 10px; }
+.linha-despensa > .botao-preco { grid-area: preco; }
+.linha-despensa > .form-preco { grid-column: 1 / -1; }
+.preco-despensa { margin-left: auto; padding-left: 8px; text-align: right; }
