@@ -480,3 +480,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .linhas-cartao .linhas-objetivo li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 28px; gap: 8px; align-items: center; padding: 0; border: 0; }
 .linhas-cartao .linhas-objetivo li .remover { padding: 0; justify-self: center; }
 .linhas-cartao .linhas-objetivo-nova { grid-template-columns: minmax(0, 1fr) 110px auto; }
+
+/* Temas a acompanhar */
+.tema-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.tema-topo h3 { margin: 0; overflow-wrap: anywhere; }
+.cartao h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 500; color: var(--suave); }

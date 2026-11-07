@@ -46,13 +46,16 @@ import { calcularCalorias } from './ia/ia'
 import { IaCard } from './ia/IaCard'
 import { criarIaLocal, criarPedirIa, lerModo } from './ia/iaLocal'
 import { pedirIaSupabase } from './ia/iaSupabase'
+import { TemasPage } from './temas/TemasPage'
+import { temasSupabase } from './temas/temasSupabase'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
-type Pagina = 'dia' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
+type Pagina = 'dia' | 'temas' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
 const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'dia', nome: 'Dia' },
+  { id: 'temas', nome: 'Temas' },
   { id: 'passadeira', nome: 'Passadeira' },
   { id: 'estatisticas', nome: 'Estatísticas' },
   { id: 'financas', nome: 'Finanças' },
@@ -399,6 +402,8 @@ export default function App() {
             painelHoje={<PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} />}
             carregarPlano={plano}
             calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
+        ) : pagina === 'temas' ? (
+          <TemasPage api={temasSupabase} hoje={hoje} uid={session.user.id} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage
             uid={session.user.id}
