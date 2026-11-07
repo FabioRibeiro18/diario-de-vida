@@ -7,7 +7,7 @@ import { EmprestimosPage } from './EmprestimosPage'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, criarSincro, juntarFinancas, type RemoteFinancas } from './sincroFinancas'
-import { OrcamentoView } from './OrcamentoView'
+import { LinhasObjetivos, OrcamentoView } from './OrcamentoView'
 import { TodosMovimentos } from './TodosMovimentos'
 import { VistaSimples } from './VistaSimples'
 import { ORCAMENTO_VAZIO } from './orcamento'
@@ -150,6 +150,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
   const [estado, setEstado] = useState<EstadoFinancas | null>(null)
   const [erroCofre, setErroCofre] = useState(false)
   const [mesEscolhido, setMesEscolhido] = useState<string | null>(null)
+  const [abaObjetivos, setAbaObjetivos] = useState<'objetivos' | 'linhas'>('objetivos')
   const [vista, setVista] = useState<Vista>(() => (pesquisa ? 'movimentos' : 'despesas'))
   const [hoje] = useState(() => dataLocal(new Date()))
   const [aviso, setAviso] = useState('')
@@ -449,7 +450,15 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
       <div className="pagina">
         <h2 className="titulo-pagina">{parte === 'objetivos' ? 'Objetivos' : 'Investimentos'}</h2>
         {erro ? <p role="alert" className="erro">{erro}</p> : null}
-        <OrcamentoView key={parte} parte={parte} estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
+        {parte === 'objetivos' ? (
+          <div className="navegacao" role="group" aria-label="Abas dos objetivos">
+            <button type="button" className="separador" aria-pressed={abaObjetivos === 'objetivos'} onClick={() => setAbaObjetivos('objetivos')}>Objetivos</button>
+            <button type="button" className="separador" aria-pressed={abaObjetivos === 'linhas'} onClick={() => setAbaObjetivos('linhas')}>Linhas</button>
+          </div>
+        ) : null}
+        {parte === 'objetivos' && abaObjetivos === 'linhas'
+          ? <LinhasObjetivos orc={atual.orcamento ?? ORCAMENTO_VAZIO} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
+          : <OrcamentoView key={parte} parte={parte} estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />}
       </div>
     )
   }

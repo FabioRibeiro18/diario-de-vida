@@ -14,6 +14,7 @@ import {
   estadoObjetivos,
   evolucao,
   adicionarParcela,
+  alvoDe,
   comParcelas,
   manterDaApp,
   importarBudget,
@@ -170,12 +171,11 @@ const cambioTexto = (c: number) => c.toLocaleString('pt-PT', { minimumFractionDi
 
 const dataCurtaMes = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`
 
-function LinhasObjetivo({ o, editar, onMudar }: { o: Objetivo; editar: boolean; onMudar: (novo: Objetivo) => void }) {
+function LinhasObjetivo({ o, onMudar }: { o: Objetivo; onMudar: (novo: Objetivo) => void }) {
   const [nome, setNome] = useState('')
   const [valor, setValor] = useState('')
   const [erro, setErro] = useState('')
   const parcelas = o.parcelas ?? []
-  if (!editar && !parcelas.length) return null
 
   function adicionar(e: FormEvent) {
     e.preventDefault()
@@ -192,36 +192,50 @@ function LinhasObjetivo({ o, editar, onMudar }: { o: Objetivo; editar: boolean; 
   const mudar = (id: string, p: Partial<LinhaValor>) => onMudar(comParcelas(o, parcelas.map((x) => (x.id === id ? { ...x, ...p } : x))))
 
   return (
-    <Seccao id={`obj-linhas-${o.id}`} titulo={`Linhas (${parcelas.length})`}>
+    <section className="cartao linhas-cartao" aria-label={`Linhas de ${o.nome}`}>
+      <div className="momento-topo">
+        <h3>{o.nome}</h3>
+        <strong>{euros(alvoDe(o))}{parcelas.length ? null : <small> · sem linhas</small>}</strong>
+      </div>
       {parcelas.length ? (
         <ul className="linhas-objetivo">
           {parcelas.map((p) => (
             <li key={p.id}>
-              {editar ? (
+              {(
                 <>
                   <CampoTexto rotulo={`Nome da linha ${p.nome} de ${o.nome}`} valor={p.nome} onMudar={(n) => mudar(p.id, { nome: n })} />
                   <CampoNumero rotulo={`Valor de ${p.nome} em ${o.nome}`} valor={p.valor / 100} onMudar={(n) => mudar(p.id, { valor: Math.round(n * 100) })} />
                   <button type="button" className="remover" aria-label={`Apagar linha ${p.nome} de ${o.nome}`} onClick={() => onMudar(comParcelas(o, parcelas.filter((x) => x.id !== p.id)))}>×</button>
                 </>
-              ) : (
-                <>
-                  <span className="item-nome">{p.nome}</span>
-                  <strong>{euros(p.valor)}</strong>
-                </>
               )}
             </li>
           ))}
         </ul>
-      ) : <p className="detalhe">Divide o objetivo em linhas. O total passa a ser a soma delas.</p>}
-      {editar ? (
+      ) : null}
+      {(
         <form className="linhas-objetivo-nova" onSubmit={adicionar}>
           <input autoComplete="off" maxLength={60} aria-label={`Nova linha de ${o.nome}`} placeholder="Nova linha…" value={nome} onChange={(e) => setNome(e.target.value)} />
           <input inputMode="decimal" autoComplete="off" aria-label={`Valor da nova linha de ${o.nome}`} placeholder="€" value={valor} onChange={(e) => setValor(e.target.value)} />
           <button type="submit" className="secundario">Adicionar</button>
         </form>
-      ) : null}
+      )}
       {erro ? <p role="alert" className="erro">{erro}</p> : null}
-    </Seccao>
+    </section>
+  )
+}
+
+// A aba Linhas: cada objetivo com as suas linhas, sempre editáveis
+export function LinhasObjetivos({ orc, onMudar }: { orc: Orcamento; onMudar: (o: Orcamento) => void }) {
+  if (!orc.objetivos.length) return <p className="vazio">Ainda não há objetivos. Cria-os na aba Objetivos.</p>
+  return (
+    <>
+      <p className="detalhe">Divide cada objetivo em linhas. O valor do objetivo passa a ser a soma delas.</p>
+      <div className="grelha-emprestimos">
+        {orc.objetivos.map((o) => (
+          <LinhasObjetivo key={o.id} o={o} onMudar={(novo) => onMudar({ ...orc, objetivos: orc.objetivos.map((x) => (x.id === o.id ? novo : x)) })} />
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -503,11 +517,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>
                 </div>
               ) : null}
-              <LinhasObjetivo
-                o={orc.objetivos.find((x) => x.id === o.id) ?? o}
-                editar={editarObjetivos}
-                onMudar={(novo) => onMudar({ ...orc, objetivos: orc.objetivos.map((x) => (x.id === o.id ? novo : x)) })}
-              />
+              {o.parcelas?.length ? <p className="detalhe">Dividido em {o.parcelas.length} {o.parcelas.length === 1 ? 'linha' : 'linhas'}: vê a aba Linhas.</p> : null}
             </article>
           ))}
         </div>

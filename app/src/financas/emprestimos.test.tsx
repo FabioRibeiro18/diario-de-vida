@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { EmprestimosPage } from './EmprestimosPage'
-import { OrcamentoView } from './OrcamentoView'
+import { LinhasObjetivos, OrcamentoView } from './OrcamentoView'
 import { ordenarEmprestimos, prazosProximos, situacaoPrazo, totaisEmprestimos, validarPagamento } from './emprestimos'
 import { ESTADO_VAZIO } from './movimentos'
 import { ORCAMENTO_VAZIO, adicionarParcela, alvoDe, comParcelas, estadoObjetivos, manterDaApp, normalizarOrcamento, type Cobranca, type Objetivo, type Orcamento } from './orcamento'
@@ -75,7 +75,7 @@ describe('linhas dos objetivos', () => {
   it('no ecrã, adicionar e mudar linhas altera o total', async () => {
     function Ecra() {
       const [orc, setOrc] = useState<Orcamento>({ ...ORCAMENTO_VAZIO, objetivos: [obj()] })
-      return <OrcamentoView parte="objetivos" estado={ESTADO_VAZIO} orc={orc} hoje={HOJE} onMudar={setOrc} />
+      return <><LinhasObjetivos orc={orc} onMudar={setOrc} /><OrcamentoView parte="objetivos" estado={ESTADO_VAZIO} orc={orc} hoje={HOJE} onMudar={setOrc} /></>
     }
     render(<Ecra />)
     const total = () => (screen.getByRole('textbox', { name: 'Objetivo de Casamento, soma das linhas' }) as HTMLInputElement).value.replace(/\s/g, '')
@@ -92,6 +92,7 @@ describe('linhas dos objetivos', () => {
     expect(total()).toBe('6000,00€')
     await userEvent.click(screen.getByRole('button', { name: 'Apagar linha Quinta de Casamento' }))
     expect(total()).toBe('1000,00€')
+    expect(screen.getByText('Dividido em 1 linha: vê a aba Linhas.')).toBeInTheDocument()
   })
 })
 

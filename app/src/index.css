@@ -475,8 +475,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .tabela-movimentos th[scope="row"] { min-width: 240px; max-width: 420px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tabela-movimentos td:first-child, .tabela-movimentos td:nth-child(3) { white-space: nowrap; }
 .rotulo-pausa { align-self: center; margin-right: 6px; font-size: 13px; color: var(--suave); }
-.ficha-objetivo .linhas-objetivo li { display: grid; grid-template-columns: minmax(0, 1fr) 84px 24px; gap: 6px; align-items: center; padding: 0; border: 0; }
-.ficha-objetivo .linhas-objetivo li:has(> strong) { grid-template-columns: minmax(0, 1fr) auto; }
-.ficha-objetivo .linhas-objetivo li .remover { padding: 0; justify-self: center; }
-.ficha-objetivo .linhas-objetivo-nova { grid-template-columns: minmax(0, 1fr) 84px; }
-.ficha-objetivo .linhas-objetivo-nova button { grid-column: 1 / -1; }
+.linhas-cartao { display: flex; flex-direction: column; gap: 10px; }
+.linhas-cartao .momento-topo h3 { margin: 0; }
+.linhas-cartao .linhas-objetivo li { display: grid; grid-template-columns: minmax(0, 1fr) 110px 28px; gap: 8px; align-items: center; padding: 0; border: 0; }
+.linhas-cartao .linhas-objetivo li .remover { padding: 0; justify-self: center; }
+.linhas-cartao .linhas-objetivo-nova { grid-template-columns: minmax(0, 1fr) 110px auto; }
