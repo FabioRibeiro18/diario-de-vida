@@ -3,6 +3,7 @@ import { dataLocal } from '../dados/resumoDia'
 import { AnaliseGastos } from './AnaliseGastos'
 import { CertificadosPage } from './CertificadosPage'
 import { CopiaFinancas } from './CopiaFinancas'
+import { EmprestimosPage } from './EmprestimosPage'
 import { EstatisticasFinancas } from './EstatisticasFinancas'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, criarSincro, juntarFinancas, type RemoteFinancas } from './sincroFinancas'
@@ -418,6 +419,17 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
         {erro ? <p role="alert" className="erro">{erro}</p> : null}
         {erroPartilha ? <p role="alert" className="erro">{erroPartilha}</p> : null}
         <CertificadosPage estado={atual} orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
+      </div>
+    )
+  }
+
+  if (parte === 'emprestimos') {
+    return (
+      <div className="pagina">
+        <h2 className="titulo-pagina">Empréstimos</h2>
+        {erro ? <p role="alert" className="erro">{erro}</p> : null}
+        {erroPartilha ? <p role="alert" className="erro">{erroPartilha}</p> : null}
+        <EmprestimosPage orc={atual.orcamento ?? ORCAMENTO_VAZIO} hoje={hoje} onMudar={(orcamento) => atualizar({ ...atual, orcamento })} />
       </div>
     )
   }

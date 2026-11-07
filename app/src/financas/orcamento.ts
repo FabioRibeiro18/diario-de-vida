@@ -7,7 +7,9 @@ import { mesesComDados, resumirMes, type EstadoFinancas } from './movimentos'
 // e a poupança reparte-se pelos objetivos em percentagem. Valores em cêntimos.
 
 // `meses` e `compras` guardam o que veio da folha, mês a mês
-export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number>; prazo?: string }
+// Com linhas, o valor do objetivo é sempre a soma delas
+export type LinhaValor = { id: string; nome: string; valor: number }
+export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number>; prazo?: string; parcelas?: LinhaValor[] }
 export type Compra = { mes: string; qtd: number; valor: number }
 export type MesFolha = { mes: string; entradas: number; despesas: number; poupanca: number }
 // O preço guarda-se em euros; isto guarda a cotação de onde veio
@@ -15,7 +17,8 @@ export type PrecoOrigem = { valor: number; moeda: 'EUR' | 'USD'; cambio?: number
 export type Investimento = { id: string; nome: string; ticker: string; pctObjetivo: number; qtd: number; preco: number; precoData: string; compras?: Compra[]; foraDaCarteira?: boolean; simbolo?: string; cotacaoEm?: string; precoOrigem?: PrecoOrigem; precoMedio?: number }
 export type PontoCarteira = { data: string; total: number; carteira: number }
 export type Pagamento = { valor: number; data: string }
-export type Cobranca = { id: string; nome: string; valor: number; pagamentos: Pagamento[] }
+// Sem `sentido`, é dinheiro a receber: foi assim que as cobranças vieram da folha
+export type Cobranca = { id: string; nome: string; valor: number; pagamentos: Pagamento[]; sentido?: 'devo'; prazo?: string; notas?: string }
 export type Desejo = { id: string; quem: string; oque: string; site: string; qtd: number; valor: number; prioridade: string }
 
 export type Orcamento = {
@@ -56,9 +59,9 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
     ...(normalizarHistorico(o.historicoAcoes) ? { historicoAcoes: normalizarHistorico(o.historicoAcoes) } : {}),
     ...(normalizarEstimativa(o.estimativa) ? { estimativa: normalizarEstimativa(o.estimativa) } : {}),
     ...(Array.isArray(o.historicoCarteira) ? { historicoCarteira: lista(o.historicoCarteira, (x) => ({ data: texto(x.data), total: numero(x.total), carteira: numero(x.carteira) })) } : {}),
-    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}) })),
+    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}), ...(Array.isArray(x.parcelas) && x.parcelas.length ? { parcelas: lista(x.parcelas, (p) => ({ id: texto(p.id), nome: texto(p.nome), valor: numero(p.valor) })) } : {}) })),
     investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(numero(x.precoMedio) > 0 ? { precoMedio: numero(x.precoMedio) } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
-    cobrancas: lista(o.cobrancas, (x) => ({ id: texto(x.id), nome: texto(x.nome), valor: numero(x.valor), pagamentos: lista(x.pagamentos, (p) => ({ valor: numero(p.valor), data: texto(p.data) })) })),
+    cobrancas: lista(o.cobrancas, (x) => ({ id: texto(x.id), nome: texto(x.nome), valor: numero(x.valor), pagamentos: lista(x.pagamentos, (p) => ({ valor: numero(p.valor), data: texto(p.data) })), ...(x.sentido === 'devo' ? { sentido: 'devo' as const } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(texto(x.notas) ? { notas: texto(x.notas) } : {}) })),
     desejos: lista(o.desejos, (x) => ({ id: texto(x.id), quem: texto(x.quem), oque: texto(x.oque), site: texto(x.site), qtd: numero(x.qtd), valor: numero(x.valor), prioridade: texto(x.prioridade) })),
   }
 }
@@ -93,24 +96,67 @@ function somarMeses(mes: string, n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
 
+export function alvoDe(o: Objetivo): number {
+  return o.parcelas?.length ? o.parcelas.reduce((s, p) => s + p.valor, 0) : o.alvo
+}
+
+// Sem linhas, o último total fica como valor do objetivo, para continuar a poder editar-se.
+export function comParcelas(o: Objetivo, parcelas: LinhaValor[]): Objetivo {
+  const { parcelas: _antigas, ...resto } = o
+  if (!parcelas.length) return resto
+  return { ...resto, parcelas, alvo: parcelas.reduce((s, p) => s + p.valor, 0) }
+}
+
+// Ao detalhar um objetivo que já tinha valor, o que falta detalhar fica numa linha própria,
+// para o total não cair de repente para o valor da primeira linha.
+export function adicionarParcela(o: Objetivo, nome: string, valor: number, novoId: () => string): Objetivo {
+  const nova = { id: novoId(), nome, valor }
+  if (o.parcelas?.length) return comParcelas(o, [...o.parcelas, nova])
+  return comParcelas(o, o.alvo > valor ? [nova, { id: novoId(), nome: 'Por detalhar', valor: o.alvo - valor }] : [nova])
+}
+
+// Importar o Budget substitui o que veio da folha, mas o que só existe na app não pode desaparecer:
+// as linhas dos objetivos, os empréstimos criados aqui, os prazos e as notas.
+export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
+  const chave = (s: string) => s.trim().toLowerCase()
+  const cobrancasAntes = new Map(anterior.cobrancas.map((c) => [chave(c.nome), c]))
+  const nomesNovos = new Set(novo.cobrancas.map((c) => chave(c.nome)))
+  return {
+    ...novo,
+    objetivos: novo.objetivos.map((o) => {
+      const antes = anterior.objetivos.find((a) => chave(a.nome) === chave(o.nome))
+      return antes?.parcelas?.length ? { ...o, parcelas: antes.parcelas, alvo: alvoDe(antes) } : o
+    }),
+    cobrancas: [
+      ...novo.cobrancas.map((c) => {
+        const antes = cobrancasAntes.get(chave(c.nome))
+        return antes ? { ...c, ...(antes.sentido ? { sentido: antes.sentido } : {}), ...(antes.prazo ? { prazo: antes.prazo } : {}), ...(antes.notas ? { notas: antes.notas } : {}) } : c
+      }),
+      ...anterior.cobrancas.filter((c) => !nomesNovos.has(chave(c.nome))),
+    ],
+  }
+}
+
 export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoObjetivo[] {
   return orc.objetivos.map((o) => {
+    const alvo = alvoDe(o)
     let acumulado = o.inicial
     const linhas = meses.map((m) => {
       // o valor do mês vem da folha ou foi escrito à mão; sem ele, usa a percentagem geral
       const noMes = o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100
       acumulado += noMes
-      return { mes: m.mes, noMes, acumulado, falta: Math.max(0, o.alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct }
+      return { mes: m.mes, noMes, acumulado, falta: Math.max(0, alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct }
     })
     const ultimo = linhas[linhas.length - 1]
-    const falta = Math.max(0, o.alvo - acumulado)
+    const falta = Math.max(0, alvo - acumulado)
     const porMes = ultimo?.noMes ?? 0
     const mesesEmFalta = falta === 0 ? 0 : porMes > 0 ? Math.ceil(falta / porMes) : null
     return {
       ...o,
+      alvo,
       guardado: acumulado,
       falta,
-      progresso: o.alvo > 0 ? Math.max(0, Math.min(1, acumulado / o.alvo)) : 0,
+      progresso: alvo > 0 ? Math.max(0, Math.min(1, acumulado / alvo)) : 0,
       porMes,
       mesesEmFalta,
       previsao: ultimo && mesesEmFalta ? somarMeses(ultimo.mes, mesesEmFalta) : null,

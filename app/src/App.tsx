@@ -25,6 +25,7 @@ import { recolherEventos, type Evento } from './calendario/calendario'
 import { lerEventosGoogle } from './calendario/googleCalendar'
 import { remoteFinancas } from './financas/financasSupabase'
 import { analisarGastos, gastoEntre } from './financas/analise'
+import { prazosProximos } from './financas/emprestimos'
 import { balancoDevido, contextoDaSemana } from './estatisticas/balanco'
 import { descricaoSessao, lerPlano } from './passadeira/passadeira'
 import { normalizarEstado } from './financas/movimentos'
@@ -301,7 +302,8 @@ export default function App() {
       uid ? cofreFinancas.ler(uid).catch(() => null) : null,
     ])
     await atualizarEventosAviso()
-    const analise = cofre ? analisarGastos(normalizarEstado(cofre), agora) : null
+    const estadoFin = cofre ? normalizarEstado(cofre) : null
+    const analise = estadoFin ? analisarGastos(estadoFin, agora) : null
     return {
       eventos: [
         ...(c ? recolherEventos(c.plano, c.preferencias, agora, c.pessoais ?? []) : []),
@@ -310,6 +312,7 @@ export default function App() {
       gastoMes: analise?.gasto ?? null,
       previsao: analise?.previsao ?? null,
       alertas: analise?.alertas.length ?? 0,
+      prazos: estadoFin?.orcamento ? prazosProximos(estadoFin.orcamento.cobrancas, agora) : 0,
     }
   }, [uid, configCalendario, atualizarEventosAviso])
 
@@ -506,6 +509,7 @@ export default function App() {
           seccoes={[
             ...seccoesVisiveis.map((s) => ({ nome: s.nome, destino: { pagina: s.id } })),
             { nome: 'Finanças: Objetivos', destino: { pagina: 'financas', parte: 'objetivos' } },
+            { nome: 'Finanças: Empréstimos', destino: { pagina: 'financas', parte: 'emprestimos' } },
             { nome: 'Finanças: Investimentos', destino: { pagina: 'financas', parte: 'investimentos' } },
             { nome: 'Finanças: Certificados de Aforro', destino: { pagina: 'financas', parte: 'certificados' } },
             { nome: 'Finanças: Gráficos e estatísticas', destino: { pagina: 'financas', parte: 'estatisticas' } },

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatarEuros } from '../compras/lista'
 import type { Evento } from '../calendario/calendario'
 
-export type DadosPainel = { eventos: Evento[]; gastoMes: number | null; previsao: number | null; alertas: number }
+export type DadosPainel = { eventos: Evento[]; gastoMes: number | null; previsao: number | null; alertas: number; prazos?: number }
 
 type Props = {
   hoje: string
@@ -46,6 +46,7 @@ export function PainelHoje({ hoje, porComprar, carregar, onAbrir }: Props) {
           <small>
             {formatarEuros(dados.gastoMes)} gastos{dados.previsao !== null && dados.previsao !== dados.gastoMes ? `, previsão ${formatarEuros(dados.previsao)}` : ''}
             {dados.alertas ? ` · ${dados.alertas} ${dados.alertas === 1 ? 'aviso' : 'avisos'}` : ''}
+            {dados.prazos ? ` · ${dados.prazos} ${dados.prazos === 1 ? 'prazo de empréstimo' : 'prazos de empréstimos'}` : ''}
           </small>
         </button>
       ) : null}

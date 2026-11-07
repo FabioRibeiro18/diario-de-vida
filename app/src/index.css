@@ -76,6 +76,23 @@ textarea { padding: 10px 12px; font: inherit; font-size: 15px; color: var(--text
 .janela-registo { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--superficie); border: 1px solid var(--acento); }
 .janela-registo input { width: 100%; }
 .janela-registo p { margin: 0; font-size: 13px; }
+.linhas-objetivo { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.linhas-objetivo li { display: grid; grid-template-columns: 1fr 100px auto; gap: 6px; align-items: center; }
+.linhas-objetivo li input { width: 100%; min-width: 0; padding: 6px 8px; font-size: 14px; }
+.linhas-objetivo li:has(> strong) { grid-template-columns: 1fr auto; font-size: 14px; }
+.linhas-objetivo-nova { display: grid; grid-template-columns: 1fr 100px auto; gap: 6px; }
+.linhas-objetivo-nova input { width: 100%; min-width: 0; padding: 6px 8px; font-size: 14px; }
+.grelha-emprestimos { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; align-items: start; margin-top: 14px; }
+.emprestimo .valor { margin: 4px 0; }
+.emprestimo .movimento { display: flex; align-items: center; gap: 10px; }
+.emprestimo-editar { margin-top: 10px; font-size: 13px; color: var(--suave); }
+.emprestimo-editar summary { cursor: pointer; }
+.emprestimo-editar .campos-orcamento { margin-top: 8px; }
+.emprestimo-editar select, .form-campos select { padding: 10px 12px; font: inherit; font-size: 15px; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 8px; }
+.etiqueta-prazo { font-size: 12px; padding: 2px 8px; border: 1px solid var(--borda); border-radius: 999px; color: var(--suave); white-space: nowrap; }
+.prazo-atrasado .etiqueta-prazo { color: var(--erro); border-color: var(--erro); }
+.prazo-hoje .etiqueta-prazo, .prazo-breve .etiqueta-prazo { color: #d9a441; border-color: #d9a441; }
+.prazo-pago .etiqueta-prazo { color: var(--acento); border-color: var(--acento); }
 .dia-data { padding: 5px 8px; font-size: 13px; color-scheme: dark; }
 .estado { font-size: 13px; color: var(--suave); }
 .estado-offline { color: #d9a441; }
@@ -458,3 +475,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .tabela-movimentos th[scope="row"] { min-width: 240px; max-width: 420px; font-weight: 400; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .tabela-movimentos td:first-child, .tabela-movimentos td:nth-child(3) { white-space: nowrap; }
 .rotulo-pausa { align-self: center; margin-right: 6px; font-size: 13px; color: var(--suave); }
+.ficha-objetivo .linhas-objetivo li { display: grid; grid-template-columns: minmax(0, 1fr) 84px 24px; gap: 6px; align-items: center; padding: 0; border: 0; }
+.ficha-objetivo .linhas-objetivo li:has(> strong) { grid-template-columns: minmax(0, 1fr) auto; }
+.ficha-objetivo .linhas-objetivo li .remover { padding: 0; justify-self: center; }
+.ficha-objetivo .linhas-objetivo-nova { grid-template-columns: minmax(0, 1fr) 84px; }
+.ficha-objetivo .linhas-objetivo-nova button { grid-column: 1 / -1; }

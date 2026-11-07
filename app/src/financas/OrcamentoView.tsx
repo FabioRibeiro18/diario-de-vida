@@ -13,13 +13,15 @@ import {
   ritmoDoObjetivo,
   estadoObjetivos,
   evolucao,
-  faltaCobrar,
+  adicionarParcela,
+  comParcelas,
+  manterDaApp,
   importarBudget,
   investidoPorMes,
   repartir,
   totaisGerais,
   totalDesejos,
-  type Cobranca,
+  type LinhaValor,
   type Desejo,
   type Investimento,
   type PontoCarteira,
@@ -43,7 +45,7 @@ const pct = (n: number) => `${PCT.format(n)}%`
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d)
 
 // Aceita 1500 · 1500,50 · 1.500,50 · 1 500 € · 1500.50
-function lerNumero(s: string): number | null {
+export function lerNumero(s: string): number | null {
   const limpo = s.replace(/\s|€/g, '')
   const semMilhares = limpo.includes(',') ? limpo.replace(/\./g, '') : /^\d{1,3}(\.\d{3})+$/.test(limpo) ? limpo.replace(/\./g, '') : limpo
   const n = Number(semMilhares.replace(',', '.'))
@@ -51,7 +53,7 @@ function lerNumero(s: string): number | null {
 }
 
 // Grava ao sair do campo ou com Enter, se o valor for válido; um valor inválido volta ao anterior.
-function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {
+export function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {
   const [texto, setTexto] = useState<string | null>(null)
   return (
     <input
@@ -118,7 +120,7 @@ export function EvolucaoCarteira({ pontos }: { pontos: PontoCarteira[] }) {
   )
 }
 
-function CampoTexto({ rotulo, valor, onMudar }: { rotulo: string; valor: string; onMudar: (s: string) => void }) {
+export function CampoTexto({ rotulo, valor, onMudar }: { rotulo: string; valor: string; onMudar: (s: string) => void }) {
   const [texto, setTexto] = useState<string | null>(null)
   return (
     <input
@@ -168,6 +170,61 @@ const cambioTexto = (c: number) => c.toLocaleString('pt-PT', { minimumFractionDi
 
 const dataCurtaMes = (m: string) => `${m.slice(5, 7)}/${m.slice(0, 4)}`
 
+function LinhasObjetivo({ o, editar, onMudar }: { o: Objetivo; editar: boolean; onMudar: (novo: Objetivo) => void }) {
+  const [nome, setNome] = useState('')
+  const [valor, setValor] = useState('')
+  const [erro, setErro] = useState('')
+  const parcelas = o.parcelas ?? []
+  if (!editar && !parcelas.length) return null
+
+  function adicionar(e: FormEvent) {
+    e.preventDefault()
+    const limpo = nome.replace(/\s+/g, ' ').trim()
+    const v = lerNumero(valor)
+    if (!limpo) { setErro('Escreve o nome da linha.'); return }
+    if (v === null) { setErro('Escreve o valor da linha.'); return }
+    setErro('')
+    onMudar(adicionarParcela(o, limpo, Math.round(v * 100), () => crypto.randomUUID()))
+    setNome('')
+    setValor('')
+  }
+
+  const mudar = (id: string, p: Partial<LinhaValor>) => onMudar(comParcelas(o, parcelas.map((x) => (x.id === id ? { ...x, ...p } : x))))
+
+  return (
+    <Seccao id={`obj-linhas-${o.id}`} titulo={`Linhas (${parcelas.length})`}>
+      {parcelas.length ? (
+        <ul className="linhas-objetivo">
+          {parcelas.map((p) => (
+            <li key={p.id}>
+              {editar ? (
+                <>
+                  <CampoTexto rotulo={`Nome da linha ${p.nome} de ${o.nome}`} valor={p.nome} onMudar={(n) => mudar(p.id, { nome: n })} />
+                  <CampoNumero rotulo={`Valor de ${p.nome} em ${o.nome}`} valor={p.valor / 100} onMudar={(n) => mudar(p.id, { valor: Math.round(n * 100) })} />
+                  <button type="button" className="remover" aria-label={`Apagar linha ${p.nome} de ${o.nome}`} onClick={() => onMudar(comParcelas(o, parcelas.filter((x) => x.id !== p.id)))}>×</button>
+                </>
+              ) : (
+                <>
+                  <span className="item-nome">{p.nome}</span>
+                  <strong>{euros(p.valor)}</strong>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="detalhe">Divide o objetivo em linhas. O total passa a ser a soma delas.</p>}
+      {editar ? (
+        <form className="linhas-objetivo-nova" onSubmit={adicionar}>
+          <input autoComplete="off" maxLength={60} aria-label={`Nova linha de ${o.nome}`} placeholder="Nova linha…" value={nome} onChange={(e) => setNome(e.target.value)} />
+          <input inputMode="decimal" autoComplete="off" aria-label={`Valor da nova linha de ${o.nome}`} placeholder="€" value={valor} onChange={(e) => setValor(e.target.value)} />
+          <button type="submit" className="secundario">Adicionar</button>
+        </form>
+      ) : null}
+      {erro ? <p role="alert" className="erro">{erro}</p> : null}
+    </Seccao>
+  )
+}
+
 function origemDoPreco(i: Investimento): string {
   const o = i.precoOrigem
   if (!o) return `Preço de ${dataCurta(i.precoData)}`
@@ -186,7 +243,6 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
   const [novoObjetivo, setNovoObjetivo] = useState('')
   const [novoInv, setNovoInv] = useState('')
   const [compra, setCompra] = useState<Record<string, string>>({})
-  const [pagamento, setPagamento] = useState<Record<string, string>>({})
   const [vistaGrelha, setVistaGrelha] = useState<VistaGrelha>('acumulado')
   const [editarObjetivos, setEditarObjetivos] = useState(parte === 'objetivos')
   const [editarInvestimentos, setEditarInvestimentos] = useState(parte === 'investimentos')
@@ -282,7 +338,6 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
 
   const mudarObjetivo = (id: string, p: Partial<Objetivo>) => onMudar({ ...orc, objetivos: orc.objetivos.map((o) => (o.id === id ? { ...o, ...p } : o)) })
   const mudarInvestimento = (id: string, p: Partial<Investimento>) => onMudar({ ...orc, investimentos: orc.investimentos.map((i) => (i.id === id ? { ...i, ...p } : i)) })
-  const mudarCobranca = (id: string, p: Partial<Cobranca>) => onMudar({ ...orc, cobrancas: orc.cobrancas.map((c) => (c.id === id ? { ...c, ...p } : c)) })
 
   async function importar(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
@@ -294,7 +349,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
     try {
       const r = importarBudget(new Uint8Array(await f.arrayBuffer()), hoje, () => crypto.randomUUID())
       setAntesDeImportar(orc)
-      onMudar({ ...r, pctPoupanca: orc.pctPoupanca })
+      onMudar({ ...manterDaApp(orc, r), pctPoupanca: orc.pctPoupanca })
       setAviso(`Importei ${r.historico.length} meses, ${r.objetivos.length} objetivos, ${r.investimentos.length} investimentos, ${r.cobrancas.length} cobrança e ${r.desejos.length} desejos. O ficheiro não foi alterado.`)
     } catch (err) {
       setErro(`${err instanceof Error ? err.message : 'Não foi possível ler o ficheiro.'} Nada foi alterado.`)
@@ -322,13 +377,6 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
     if (!q) return
     mudarInvestimento(i.id, { qtd: i.qtd + q, compras: [...(i.compras ?? []), { mes: hoje.slice(0, 7), qtd: q, valor: Math.round(q * i.preco) }] })
     setCompra({ ...compra, [i.id]: '' })
-  }
-
-  function registarPagamento(c: Cobranca) {
-    const v = lerNumero(pagamento[c.id] ?? '')
-    if (!v) return
-    mudarCobranca(c.id, { pagamentos: [...c.pagamentos, { valor: Math.round(v * 100), data: hoje }] })
-    setPagamento({ ...pagamento, [c.id]: '' })
   }
 
   function adicionarDesejo(e: FormEvent) {
@@ -446,13 +494,20 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
               {editarObjetivos ? (
                 <div className="campos-orcamento">
                   <label>Nome<CampoTexto rotulo={`Nome do objetivo ${o.nome}`} valor={o.nome} onMudar={(nome) => mudarObjetivo(o.id, { nome })} /></label>
-                  <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>
+                  {o.parcelas?.length
+                    ? <label>Soma das linhas<input readOnly aria-label={`Objetivo de ${o.nome}, soma das linhas`} value={euros(o.alvo)} /></label>
+                    : <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>}
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
                   <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
                   <label>Guardado até agora (€)<CampoNumero rotulo={`Guardado em ${o.nome}`} valor={o.guardado / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: o.inicial + Math.round(n * 100) - o.guardado })} /></label>
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>
                 </div>
               ) : null}
+              <LinhasObjetivo
+                o={orc.objetivos.find((x) => x.id === o.id) ?? o}
+                editar={editarObjetivos}
+                onMudar={(novo) => onMudar({ ...orc, objetivos: orc.objetivos.map((x) => (x.id === o.id ? novo : x)) })}
+              />
             </article>
           ))}
         </div>
@@ -670,20 +725,6 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
       </section> : null}
 
       {verResumo ? <>
-      {orc.cobrancas.map((c) => (
-        <section className="cartao" key={c.id}>
-          <div className="momento-topo">
-            <h3>A receber: {c.nome}</h3>
-            <p className="valor">{euros(faltaCobrar(c))} <small>de {euros(c.valor)}</small></p>
-          </div>
-          <div className="form-lista-curta">
-            <input inputMode="decimal" autoComplete="off" aria-label={`Pagamento de ${c.nome}`} placeholder="Valor recebido (€)" value={pagamento[c.id] ?? ''} onChange={(e) => setPagamento({ ...pagamento, [c.id]: e.target.value })} />
-            <button type="button" className="secundario" onClick={() => registarPagamento(c)}>Registar</button>
-          </div>
-          <small className="detalhe">{c.pagamentos.length} {c.pagamentos.length === 1 ? 'pagamento' : 'pagamentos'} registados</small>
-        </section>
-      ))}
-
       <section className="cartao">
         <div className="momento-topo">
           <h3>Desejos para projetos</h3>
