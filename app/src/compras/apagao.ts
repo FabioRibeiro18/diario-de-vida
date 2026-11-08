@@ -4,7 +4,17 @@ import type { Lista, Novo } from './lista'
 // Plano Apagão: o kit de emergência da casa, o que fazer durante um corte de luz e a revisão periódica.
 // Fica dentro da lista da Casa, por isso é partilhado com quem está na casa.
 
-export type ItemKit = { id: string; nome: string; qtd: string; tem: boolean; validade?: string }
+export const GRUPOS_KIT = [
+  { id: 'comida', nome: 'Comida e bebida' },
+  { id: 'energia', nome: 'Luz e energia' },
+  { id: 'saude', nome: 'Saúde' },
+  { id: 'gato', nome: 'Gato' },
+  { id: 'outros', nome: 'Outros' },
+] as const
+export type GrupoKit = (typeof GRUPOS_KIT)[number]['id']
+
+/** `paraLista`: quantidade curta que segue para a lista de compras (máximo 14 caracteres). */
+export type ItemKit = { id: string; nome: string; qtd: string; tem: boolean; validade?: string; grupo?: GrupoKit; paraLista?: string }
 export type PlanoApagao = { kit: ItemKit[]; revistoEm?: string; mesesRevisao?: number }
 
 export const MESES_REVISAO = 6
@@ -15,25 +25,39 @@ export const DIAS_AVISO_VALIDADE = 30
 export const DIAS_RESERVA = 5
 
 // Ids fixos: se os dois computadores começarem o plano ao mesmo tempo, os itens juntam-se em vez de duplicar.
+// Comida para 2 pessoas e 5 dias, sem fogão e sem frio: 10 pequenos-almoços e 20 refeições (almoço e jantar).
+// Cada refeição para os dois: 1 frasco de grão ou feijão + 2 latas de atum ou 1 de salsichas, milho e tostas.
+// Há intolerância à lactose: leite e bolachas sem lactose (confirmar o rótulo das bolachas e das salsichas).
 export const KIT_SUGERIDO: ItemKit[] = [
-  { id: 'k-agua', nome: 'Água engarrafada para beber', qtd: '20 L (2 L por pessoa por dia, 5 dias)', tem: true },
-  { id: 'k-comida', nome: 'Comida que se come sem cozinhar', qtd: 'Para 5 dias: a placa é elétrica', tem: true },
-  { id: 'k-abre-latas', nome: 'Abre-latas manual', qtd: '1', tem: false },
-  { id: 'k-lanternas', nome: 'Lanternas', qtd: '2 frontais e 1 de mão', tem: true },
-  { id: 'k-pilhas', nome: 'Pilhas de reserva', qtd: 'Das medidas das lanternas e do rádio', tem: false },
-  { id: 'k-radio', nome: 'Rádio a pilhas', qtd: '1', tem: true },
-  { id: 'k-powerbank', nome: 'Powerbanks atuais', qtd: 'Fracas: só para emergência', tem: true },
-  { id: 'k-powerbank-forte', nome: 'Powerbank de 20 000 mAh', qtd: '1, dá vários carregamentos aos dois telemóveis', tem: false },
-  { id: 'k-carro-usb', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens)', tem: false },
-  { id: 'k-dinheiro', nome: 'Dinheiro em notas e moedas', qtd: 'Para 5 dias', tem: true },
-  { id: 'k-medicamentos', nome: 'Medicação diária de reserva', qtd: '1 semana além da caixa em uso', tem: false },
-  { id: 'k-socorros', nome: 'Kit de primeiros socorros', qtd: '1', tem: false },
-  { id: 'k-isqueiro', nome: 'Isqueiro ou fósforos', qtd: '1', tem: false },
-  { id: 'k-mantas', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
-  { id: 'k-gato-racao', nome: 'Ração extra do gato', qtd: '5 dias além da do dia a dia', tem: true },
-  { id: 'k-gato-agua', nome: 'Água para o gato', qtd: '2 L', tem: false },
-  { id: 'k-gato-areia', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', tem: false },
-  { id: 'k-documentos', nome: 'Saco à prova de água para documentos', qtd: 'Com cópia dos documentos e da lista da medicação', tem: false },
+  { id: 'k-agua', grupo: 'comida', nome: 'Água engarrafada para beber', qtd: '20 L (2 L por pessoa por dia, 5 dias)', paraLista: '20 L', tem: true },
+  { id: 'k-c-grao', grupo: 'comida', nome: 'Grão cozido em frasco', qtd: '10 frascos (cerca de 500 g), 1 por refeição', paraLista: '10 frascos', tem: false },
+  { id: 'k-c-feijao', grupo: 'comida', nome: 'Feijão cozido em frasco', qtd: '10 frascos (cerca de 500 g), 1 por refeição', paraLista: '10 frascos', tem: false },
+  { id: 'k-c-atum', grupo: 'comida', nome: 'Atum em lata', qtd: '20 latas (cerca de 120 g), 2 por refeição', paraLista: '20 latas', tem: false },
+  { id: 'k-c-salsichas', grupo: 'comida', nome: 'Salsichas em lata (sem lactose)', qtd: '10 latas, 1 por refeição', paraLista: '10 latas', tem: false },
+  { id: 'k-c-milho', grupo: 'comida', nome: 'Milho em lata', qtd: '10 latas pequenas, 1 a cada duas refeições', paraLista: '10 latas', tem: false },
+  { id: 'k-c-tostas', grupo: 'comida', nome: 'Tostas ou pão embalado de longa duração', qtd: '4 pacotes', paraLista: '4 pacotes', tem: false },
+  { id: 'k-c-aveia', grupo: 'comida', nome: 'Flocos de aveia', qtd: '1 pacote de 500 g (pequeno-almoço dela)', paraLista: '500 g', tem: false },
+  { id: 'k-c-leite', grupo: 'comida', nome: 'Leite UHT sem lactose', qtd: '5 pacotes de 1 L: 1 por dia, porque aberto e sem frio não aguenta', paraLista: '5 L', tem: false },
+  { id: 'k-c-bolachas', grupo: 'comida', nome: 'Bolachas sem lactose', qtd: '5 pacotes: pequeno-almoço e lanches', paraLista: '5 pacotes', tem: false },
+  { id: 'k-c-ananas', grupo: 'comida', nome: 'Ananás em lata', qtd: '4 latas: sobremesa e lanche', paraLista: '4 latas', tem: false },
+  { id: 'k-c-pessego', grupo: 'comida', nome: 'Pêssego em calda', qtd: '4 latas: sobremesa e lanche', paraLista: '4 latas', tem: false },
+  { id: 'k-c-cafe', grupo: 'comida', nome: 'Café solúvel', qtd: '1 frasco: dissolve em água fria', paraLista: '1 frasco', tem: false },
+  { id: 'k-abre-latas', grupo: 'comida', nome: 'Abre-latas manual', qtd: '1', paraLista: '1', tem: false },
+  { id: 'k-lanternas', grupo: 'energia', nome: 'Lanternas', qtd: '2 frontais e 1 de mão', tem: true },
+  { id: 'k-pilhas', grupo: 'energia', nome: 'Pilhas de reserva', qtd: 'Das medidas das lanternas e do rádio', tem: false },
+  { id: 'k-radio', grupo: 'energia', nome: 'Rádio a pilhas', qtd: '1', tem: true },
+  { id: 'k-powerbank', grupo: 'energia', nome: 'Powerbanks atuais', qtd: 'Fracas: só para emergência', tem: true },
+  { id: 'k-powerbank-forte', grupo: 'energia', nome: 'Powerbank de 20 000 mAh', qtd: '1, dá vários carregamentos aos dois telemóveis', paraLista: '1', tem: false },
+  { id: 'k-carro-usb', grupo: 'energia', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens)', paraLista: '1', tem: false },
+  { id: 'k-isqueiro', grupo: 'energia', nome: 'Isqueiro ou fósforos', qtd: '1', paraLista: '1', tem: false },
+  { id: 'k-medicamentos', grupo: 'saude', nome: 'Medicação diária de reserva', qtd: '1 semana além da caixa em uso', tem: false },
+  { id: 'k-socorros', grupo: 'saude', nome: 'Kit de primeiros socorros', qtd: '1', paraLista: '1', tem: false },
+  { id: 'k-gato-racao', grupo: 'gato', nome: 'Ração extra do gato', qtd: '5 dias além da do dia a dia', tem: true },
+  { id: 'k-gato-agua', grupo: 'gato', nome: 'Água para o gato', qtd: '2 L', paraLista: '2 L', tem: false },
+  { id: 'k-gato-areia', grupo: 'gato', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', paraLista: '1 saco', tem: false },
+  { id: 'k-dinheiro', grupo: 'outros', nome: 'Dinheiro em notas e moedas', qtd: 'Para 5 dias', tem: true },
+  { id: 'k-mantas', grupo: 'outros', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
+  { id: 'k-documentos', grupo: 'outros', nome: 'Saco à prova de água para documentos', qtd: 'Com cópia dos documentos e da lista da medicação', paraLista: '1', tem: false },
 ]
 
 export const PASSOS_APAGAO: { titulo: string; detalhe: string }[] = [
@@ -41,7 +65,7 @@ export const PASSOS_APAGAO: { titulo: string; detalhe: string }[] = [
   { titulo: 'Liga o rádio a pilhas', detalhe: 'É por aí que chegam as indicações oficiais (Antena 1 e Proteção Civil).' },
   { titulo: 'Desliga os aparelhos da tomada', detalhe: 'Evita estragos quando a luz voltar. Deixa uma luz ligada para saberes quando volta.' },
   { titulo: 'Mantém o frigorífico fechado', detalhe: 'O frigorífico aguenta cerca de 4 horas e o congelador do combinado cerca de 24, se não os abrires. Come primeiro o que está no frigorífico.' },
-  { titulo: 'Come o que não precisa de fogão', detalhe: 'A placa é elétrica. Nada de fogareiros ou grelhadores dentro de casa: libertam monóxido de carbono.' },
+  { titulo: 'Come o que não precisa de fogão', detalhe: 'A placa é elétrica: grão ou feijão com atum ou salsichas, milho e tostas. Lata aberta e sem frio come-se no próprio dia. Nada de fogareiros ou grelhadores dentro de casa: libertam monóxido de carbono.' },
   { titulo: 'Toma a medicação à hora de sempre', detalhe: 'Usa a reserva do kit se a farmácia estiver fechada. Sem luz, as farmácias podem não conseguir vender.' },
   { titulo: 'Poupa a bateria do telemóvel', detalhe: 'Modo de poupança, só chamadas essenciais, um telemóvel de cada vez. Liga o 112 só em emergência.' },
   { titulo: 'Carrega os telemóveis no carro', detalhe: 'Com o carro ao ar livre; nunca com o motor ligado numa garagem fechada.' },
@@ -73,7 +97,7 @@ export function alterarItemKit(lista: Lista, id: string, mudanca: Partial<Omit<I
 export function adicionarItemKit(lista: Lista, nome: string, qtd: string, novo: Novo): Lista {
   const limpo = nome.trim()
   if (!limpo) return lista
-  return comPlano(lista, (p) => ({ ...p, kit: [...p.kit, { id: novo.id, nome: limpo, qtd: qtd.trim(), tem: false }] }))
+  return comPlano(lista, (p) => ({ ...p, kit: [...p.kit, { id: novo.id, nome: limpo, qtd: qtd.trim(), tem: false, grupo: 'outros' }] }))
 }
 
 export function removerItemKit(lista: Lista, id: string): Lista {
@@ -86,6 +110,10 @@ export function marcarRevisto(lista: Lista, hoje: string): Lista {
 
 export function definirMesesRevisao(lista: Lista, meses: number): Lista {
   return comPlano(lista, (p) => ({ ...p, mesesRevisao: Math.min(24, Math.max(1, Math.round(meses))) }))
+}
+
+export function porGrupo(kit: ItemKit[]): { id: GrupoKit; nome: string; itens: ItemKit[] }[] {
+  return GRUPOS_KIT.map((g) => ({ ...g, itens: kit.filter((x) => (x.grupo ?? 'outros') === g.id) })).filter((g) => g.itens.length)
 }
 
 export function emFalta(p: PlanoApagao): ItemKit[] {
@@ -147,6 +175,8 @@ export function validarApagao(v: unknown): PlanoApagao | undefined {
       qtd: typeof x.qtd === 'string' ? x.qtd : '',
       tem: x.tem === true,
       ...(typeof x.validade === 'string' && DATA.test(x.validade) ? { validade: x.validade } : {}),
+      ...(GRUPOS_KIT.some((g) => g.id === x.grupo) ? { grupo: x.grupo } : {}),
+      ...(typeof x.paraLista === 'string' && x.paraLista ? { paraLista: x.paraLista.slice(0, 14) } : {}),
     })),
     ...(typeof revistoEm === 'string' && DATA.test(revistoEm) ? { revistoEm } : {}),
     ...(Number(mesesRevisao) >= 1 ? { mesesRevisao: Number(mesesRevisao) } : {}),

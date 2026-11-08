@@ -12,10 +12,12 @@ import {
   estadoValidade,
   marcarRevisto,
   planoDe,
+  porGrupo,
   proximaRevisao,
   removerItemKit,
 } from './apagao'
 import { adicionarItem, estaNaLista, type Lista, type ListaStore } from './lista'
+import type { ItemKit } from './apagao'
 
 type Props = {
   store: ListaStore
@@ -38,8 +40,8 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
   const falta = emFalta(plano)
   const porPor = falta.filter((x) => !estaNaLista(lista, chave, x.nome))
 
-  function porNaLista(nomes: string[]) {
-    store.alterar((l) => nomes.reduce((acc, n) => adicionarItem(acc, chave, n, '', '', novo()).lista, l))
+  function porNaLista(itens: ItemKit[]) {
+    store.alterar((l) => itens.reduce((acc, x) => adicionarItem(acc, chave, x.nome, x.paraLista ?? '', '', novo()).lista, l))
   }
 
   function adicionar(e: FormEvent) {
@@ -63,8 +65,11 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               ))}
             </ul>
           ) : null}
-          <ul className="itens apagao-kit">
-            {plano.kit.map((x) => {
+          {porGrupo(plano.kit).map((g) => (
+            <div key={g.id} className="grupo-lista">
+              <h4>{g.nome}</h4>
+              <ul className="itens apagao-kit">
+            {g.itens.map((x) => {
               const estado = estadoValidade(x, hoje)
               return (
                 <li key={x.id} className="linha-apagao">
@@ -88,7 +93,9 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
                 </li>
               )
             })}
-          </ul>
+              </ul>
+            </div>
+          ))}
           <form className="form-despensa" onSubmit={adicionar}>
             <input autoComplete="off" aria-label="Novo item do kit" placeholder="Outro item" value={nome} onChange={(e) => setNome(e.target.value)} />
             <input autoComplete="off" aria-label="Quantidade do novo item" placeholder="Quantidade" value={qtd} onChange={(e) => setQtd(e.target.value)} />
@@ -114,14 +121,14 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               <ul className="itens apagao-falta">
                 {falta.map((x) => (
                   <li key={x.id}>
-                    <span>{x.nome}{x.qtd ? <small className="detalhe"> · {x.qtd}</small> : null}</span>
+                    <span>{x.nome}{x.paraLista || x.qtd ? <small className="detalhe"> · {x.paraLista ?? x.qtd}</small> : null}</span>
                     {estaNaLista(lista, chave, x.nome)
                       ? <small className="estado">Na lista</small>
-                      : <button type="button" className="sugestao" aria-label={`Pôr ${x.nome} na lista de compras`} onClick={() => porNaLista([x.nome])}>Pôr na lista</button>}
+                      : <button type="button" className="sugestao" aria-label={`Pôr ${x.nome} na lista de compras`} onClick={() => porNaLista([x])}>Pôr na lista</button>}
                   </li>
                 ))}
               </ul>
-              {porPor.length > 1 ? <div className="acoes"><button type="button" className="secundario" onClick={() => porNaLista(porPor.map((x) => x.nome))}>Pôr tudo na lista de compras</button></div> : null}
+              {porPor.length > 1 ? <div className="acoes"><button type="button" className="secundario" onClick={() => porNaLista(porPor)}>Pôr tudo na lista de compras</button></div> : null}
               <p className="detalhe">Vai para a lista de compras deste mês. Quando o tiveres em casa, marca-o no kit.</p>
             </>
           ) : <p className="vazio">O kit está completo.</p>}

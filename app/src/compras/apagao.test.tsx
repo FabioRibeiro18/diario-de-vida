@@ -19,7 +19,7 @@ import {
 import { ApagaoCard } from '../conta/ApagaoCard'
 import { ComprasPage } from './ComprasPage'
 import { juntarListas } from './juntar'
-import { LISTA_VAZIA, criarListaStore, estaNaLista, validarLista, type Lista } from './lista'
+import { LISTA_VAZIA, criarListaStore, estaNaLista, mesDe, validarLista, type Lista } from './lista'
 import { partesCasa } from './SubmenuCasa'
 
 function memoria() {
@@ -38,7 +38,7 @@ describe('Plano Apagão: dados', () => {
 
   it('adiciona, retira e limpa a validade', () => {
     let l = adicionarItemKit(LISTA_VAZIA, '  Gás de campismo ', '1 botija', { id: 'n1', agora: 1 })
-    expect(planoDe(l).kit.at(-1)).toEqual({ id: 'n1', nome: 'Gás de campismo', qtd: '1 botija', tem: false })
+    expect(planoDe(l).kit.at(-1)).toEqual({ id: 'n1', nome: 'Gás de campismo', qtd: '1 botija', tem: false, grupo: 'outros' })
     expect(adicionarItemKit(l, '   ', '', { id: 'n2', agora: 2 })).toBe(l)
     l = alterarItemKit(l, 'n1', { validade: '2027-01-01' })
     l = alterarItemKit(l, 'n1', { validade: undefined })
@@ -133,6 +133,7 @@ describe('Plano Apagão: ecrã', () => {
     expect(falta.map((x) => x.id)).not.toContain('k-radio')
     await userEvent.click(screen.getByRole('button', { name: 'Pôr Abre-latas manual na lista de compras' }))
     expect(estaNaLista(store.obter(), '2026-11', 'Abre-latas manual')).toBe(true)
+    expect(mesDe(store.obter(), '2026-11').items.find((x) => x.name === 'Abre-latas manual')?.qty).toBe('1')
     await userEvent.click(screen.getByRole('button', { name: 'Pôr tudo na lista de compras' }))
     expect(falta.filter((x) => !estaNaLista(store.obter(), "2026-11", x.nome)).map((x) => x.nome)).toEqual([])
     expect(screen.queryByRole('button', { name: 'Pôr tudo na lista de compras' })).toBeNull()
