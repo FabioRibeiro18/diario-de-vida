@@ -1,0 +1,121 @@
+import { useState, type FormEvent } from 'react'
+import { formatarData } from '../dados/resumoDia'
+import {
+  MESES_REVISAO,
+  PASSOS_APAGAO,
+  adicionarItemKit,
+  alterarItemKit,
+  avisosApagao,
+  definirMesesRevisao,
+  estadoValidade,
+  marcarRevisto,
+  planoDe,
+  proximaRevisao,
+  removerItemKit,
+} from './apagao'
+import type { Lista, ListaStore } from './lista'
+
+type Props = {
+  store: ListaStore
+  lista: Lista
+  hoje: string
+  comDesfazer: (texto: string, alteracao: () => void) => void
+}
+
+const novo = () => ({ id: crypto.randomUUID(), agora: Date.now() })
+
+export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
+  const [nome, setNome] = useState('')
+  const [qtd, setQtd] = useState('')
+  const plano = planoDe(lista)
+  const avisos = avisosApagao(plano, hoje)
+  const proxima = proximaRevisao(plano)
+  const meses = plano.mesesRevisao ?? MESES_REVISAO
+  const tenho = plano.kit.length - avisos.emFalta
+
+  function adicionar(e: FormEvent) {
+    e.preventDefault()
+    if (!nome.trim()) return
+    store.alterar((l) => adicionarItemKit(l, nome, qtd, novo()))
+    setNome('')
+    setQtd('')
+  }
+
+  return (
+    <div className="dia-colunas">
+      <main className="dia-principal">
+        <section className="cartao">
+          <div className="momento-topo"><h3>Kit de emergência</h3><span className="estado">{tenho} de {plano.kit.length} em casa</span></div>
+          <p className="detalhe">O suficiente para aguentar 3 dias sem luz. Marca o que já tens e põe a validade no que se estraga.</p>
+          {avisos.validades.length ? (
+            <ul className="apagao-avisos" aria-label="Validades">
+              {avisos.validades.map(({ item, estado }) => (
+                <li key={item.id} className={estado}>{item.nome}: {estado === 'passou' ? 'passou da validade' : 'acaba em breve'} ({formatarData(item.validade!)})</li>
+              ))}
+            </ul>
+          ) : null}
+          <ul className="itens apagao-kit">
+            {plano.kit.map((x) => {
+              const estado = estadoValidade(x, hoje)
+              return (
+                <li key={x.id} className="linha-apagao">
+                  <label className="opcao item-nome">
+                    <input type="checkbox" checked={x.tem} onChange={(e) => store.alterar((l) => alterarItemKit(l, x.id, { tem: e.target.checked }))} />
+                    <span>
+                      {x.nome}
+                      {x.qtd ? <small className="detalhe"> · {x.qtd}</small> : null}
+                    </span>
+                  </label>
+                  <label className={`apagao-validade ${estado ?? ''}`}>
+                    Validade
+                    <input
+                      type="date"
+                      aria-label={`Validade de ${x.nome}`}
+                      value={x.validade ?? ''}
+                      onChange={(e) => store.alterar((l) => alterarItemKit(l, x.id, { validade: e.target.value || undefined }))}
+                    />
+                  </label>
+                  <button type="button" className="remover" aria-label={`Retirar ${x.nome} do kit`} onClick={() => comDesfazer(`Retirado do kit: ${x.nome}`, () => store.alterar((l) => removerItemKit(l, x.id)))}>×</button>
+                </li>
+              )
+            })}
+          </ul>
+          <form className="form-despensa" onSubmit={adicionar}>
+            <input autoComplete="off" aria-label="Novo item do kit" placeholder="Outro item" value={nome} onChange={(e) => setNome(e.target.value)} />
+            <input autoComplete="off" aria-label="Quantidade do novo item" placeholder="Quantidade" value={qtd} onChange={(e) => setQtd(e.target.value)} />
+            <button type="submit" className="secundario">Adicionar</button>
+          </form>
+        </section>
+
+        <section className="cartao">
+          <h3>O que fazer num apagão</h3>
+          <ol className="apagao-passos">
+            {PASSOS_APAGAO.map((p) => (
+              <li key={p.titulo}><strong>{p.titulo}</strong><span className="detalhe">{p.detalhe}</span></li>
+            ))}
+          </ol>
+        </section>
+      </main>
+
+      <aside className="dia-lateral" aria-label="Revisão do kit">
+        <section className="cartao">
+          <h3>Revisão</h3>
+          {avisos.revisao === 'nunca' ? <p role="status" className="apagao-alerta">Ainda não reviste o kit.</p> : null}
+          {avisos.revisao === 'em-atraso' ? <p role="status" className="apagao-alerta">Está na altura de rever o kit.</p> : null}
+          <dl className="metricas">
+            <div><dt>Última</dt><dd>{plano.revistoEm ? formatarData(plano.revistoEm) : '—'}</dd></div>
+            <div><dt>Próxima</dt><dd>{proxima ? formatarData(proxima) : '—'}</dd></div>
+          </dl>
+          <label className="apagao-intervalo">
+            Rever a cada
+            <select aria-label="Intervalo da revisão" value={meses} onChange={(e) => store.alterar((l) => definirMesesRevisao(l, Number(e.target.value)))}>
+              {[3, 6, 12].map((m) => <option key={m} value={m}>{m} meses</option>)}
+            </select>
+          </label>
+          <p className="detalhe">Ao rever: confirma as validades, testa as lanternas e o rádio, carrega o powerbank e troca a água.</p>
+          <div className="acoes"><button type="button" className="secundario" onClick={() => store.alterar((l) => marcarRevisto(l, hoje))}>Revi o kit hoje</button></div>
+        </section>
+      </aside>
+    </div>
+  )
+}

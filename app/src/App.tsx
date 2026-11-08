@@ -51,6 +51,8 @@ import { temasSupabase } from './temas/temasSupabase'
 import { ReceitasPage } from './receitas/ReceitasPage'
 import { receitasSupabase } from './receitas/receitasSupabase'
 import { SubmenuCasa, partesCasa, type ParteCasa } from './compras/SubmenuCasa'
+import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
+import { ApagaoCard } from './conta/ApagaoCard'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
@@ -95,6 +97,7 @@ export default function App() {
   const [pagina, setPagina] = useState<Pagina>(() => lerUltimaPagina(window.localStorage, SEPARADORES.map((s) => s.id), 'dia'))
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
   const [parteCasa, setParteCasa] = useState<ParteCasa>('lista')
+  const [apagaoAtivo, setApagaoAtivo] = useState(() => lerApagaoAtivo(window.localStorage))
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [irParaDia, setIrParaDia] = useState<{ data: string; n: number } | null>(null)
   const [pesquisaFinancas, setPesquisaFinancas] = useState<{ texto: string; n: number } | null>(null)
@@ -285,6 +288,12 @@ export default function App() {
     window.scrollTo(0, 0)
   }
 
+  function mudarApagao(ativo: boolean) {
+    guardarApagaoAtivo(window.localStorage, ativo)
+    setApagaoAtivo(ativo)
+    if (!ativo && parteCasa === 'apagao') setParteCasa('lista')
+  }
+
   function escolherParteCasa(p: ParteCasa) {
     setParteCasa(p)
     window.scrollTo(0, 0)
@@ -387,7 +396,7 @@ export default function App() {
           <Fragment key={s.id}>
             <button type="button" className="lateral-item" aria-current={pagina === s.id && s.id !== 'compras' && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' || s.id === 'compras' ? pagina === s.id : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
-            {s.id === 'compras' && pagina === 'compras' ? <SubmenuCasa parte={parteCasa} partes={partesCasa({ receitas: true, partilha: true })} onEscolher={escolherParteCasa} /> : null}
+            {s.id === 'compras' && pagina === 'compras' ? <SubmenuCasa parte={parteCasa} partes={partesCasa({ receitas: true, partilha: true, apagao: apagaoAtivo })} onEscolher={escolherParteCasa} /> : null}
           </Fragment>
         ))}
         <div className="lateral-fim">
@@ -441,7 +450,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} apagao={apagaoAtivo} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}
@@ -453,6 +462,7 @@ export default function App() {
               <>
               <AparenciaCard storage={window.localStorage} />
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
+              <ApagaoCard ativo={apagaoAtivo} onMudar={mudarApagao} />
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard
                 key={config === null ? 'a-carregar' : 'pronto'}

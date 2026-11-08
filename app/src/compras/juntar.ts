@@ -1,3 +1,4 @@
+import { juntarApagao } from './apagao'
 import { normalizar, type ItemDespensa, type ItemLista, type Lista, type Loja, type Mes } from './lista'
 
 // Junta o que dois computadores alteraram desde a última vez que ficaram iguais (`base`).
@@ -87,6 +88,7 @@ export function juntarListas(base: Lista, local: Lista, remota: Lista): Lista {
   const porId = (x: { id: string }) => x.id
   const receitas = juntarPorChave(base.receitas ?? [], local.receitas ?? [], remota.receitas ?? [], porId)
   const ementa = juntarPorChave(base.ementa ?? [], local.ementa ?? [], remota.ementa ?? [], porId)
+  const apagao = juntarApagao(base.apagao, local.apagao, remota.apagao)
   return {
     months,
     updatedAt: Math.max(local.updatedAt, remota.updatedAt),
@@ -95,6 +97,7 @@ export function juntarListas(base: Lista, local: Lista, remota: Lista): Lista {
     ...(local.produtos || remota.produtos ? { produtos } : {}),
     ...(local.despensa || remota.despensa ? { despensa } : {}),
     ...(local.lojas || remota.lojas ? { lojas } : {}),
+    ...(apagao ? { apagao } : {}),
   }
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { formatarData } from '../dados/resumoDia'
+import { ApagaoPainel } from './ApagaoPainel'
 import { DespensaPainel } from './DespensaPainel'
 import { EmentaPainel } from './EmentaPainel'
 import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
@@ -56,6 +57,8 @@ type Props = {
   onPainel?: (p: ParteCasa) => void
   /** Conteúdo da parte Receitas; sem ele, a parte não aparece. */
   receitas?: ReactNode
+  /** Plano Apagão ativado nas definições. */
+  apagao?: boolean
 }
 
 // Em destaque antes do nome: um número simples lê-se como "2 ×", o resto (1 kg) fica como foi escrito.
@@ -197,7 +200,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, apagao = false }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -476,7 +479,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       </div>
 
       <div className="registar" role="group" aria-label="Partes de Casa">
-        {partesCasa({ receitas: Boolean(receitas), partilha: Boolean(partilha) }).map((p) => (
+        {partesCasa({ receitas: Boolean(receitas), partilha: Boolean(partilha), apagao }).map((p) => (
           <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(p.id)}>{p.nome}</button>
         ))}
       </div>
@@ -510,6 +513,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
 
       {painel === 'ementa' ? <EmentaPainel store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
       {painel === 'receitas' ? receitas : null}
+      {painel === 'apagao' && apagao ? <ApagaoPainel store={store} lista={lista} hoje={hoje} comDesfazer={comAnularTudo} /> : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 
       {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}

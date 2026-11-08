@@ -525,3 +525,20 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
   .receitas-grelha .form-campos { grid-template-columns: minmax(0, 1fr); }
   .estrela { font-size: 30px; padding: 6px; }
 }
+
+/* Plano Apagão */
+.apagao-kit .linha-apagao { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.linha-apagao .item-nome { flex: 1 1 260px; min-width: 0; }
+.linha-apagao .item-nome span { overflow-wrap: anywhere; }
+.apagao-validade { flex-direction: row; align-items: center; gap: 6px; font-size: 12px; color: var(--suave); }
+.apagao-validade input { padding: 4px 6px; font-size: 13px; }
+.apagao-validade.a-acabar input { border-color: var(--acento); }
+.apagao-validade.passou input { border-color: var(--erro); }
+.apagao-avisos { margin: 8px 0; padding-left: 18px; font-size: 13px; }
+.apagao-avisos .a-acabar { color: var(--acento); }
+.apagao-avisos .passou { color: var(--erro); }
+.apagao-passos { margin: 4px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; }
+.apagao-passos li { display: list-item; }
+.apagao-passos strong { display: block; font-weight: 500; }
+.apagao-alerta { color: var(--acento); font-weight: 500; margin: 0 0 8px; }
+.apagao-intervalo { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
