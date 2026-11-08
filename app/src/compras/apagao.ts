@@ -10,33 +10,43 @@ export type PlanoApagao = { kit: ItemKit[]; revistoEm?: string; mesesRevisao?: n
 export const MESES_REVISAO = 6
 export const DIAS_AVISO_VALIDADE = 30
 
+// Pensado para esta casa (respostas de 2026-11-08): 2 adultos e um gato, apartamento sem elevador,
+// placa elétrica, água da rede sem bomba, frigorífico combinado, carro, medicação diária, 5 dias de reserva.
+export const DIAS_RESERVA = 5
+
 // Ids fixos: se os dois computadores começarem o plano ao mesmo tempo, os itens juntam-se em vez de duplicar.
 export const KIT_SUGERIDO: ItemKit[] = [
-  { id: 'k-agua', nome: 'Água engarrafada', qtd: '3 L por pessoa por dia, para 3 dias', tem: false },
-  { id: 'k-comida', nome: 'Comida que não precisa de frio nem de fogão', qtd: 'Para 3 dias (enlatados, bolachas, frutos secos)', tem: false },
+  { id: 'k-agua', nome: 'Água engarrafada para beber', qtd: '20 L (2 L por pessoa por dia, 5 dias)', tem: true },
+  { id: 'k-comida', nome: 'Comida que se come sem cozinhar', qtd: 'Para 5 dias: a placa é elétrica', tem: true },
   { id: 'k-abre-latas', nome: 'Abre-latas manual', qtd: '1', tem: false },
-  { id: 'k-lanternas', nome: 'Lanternas', qtd: '1 por pessoa', tem: false },
-  { id: 'k-pilhas', nome: 'Pilhas de reserva', qtd: 'Para lanternas e rádio', tem: false },
-  { id: 'k-radio', nome: 'Rádio a pilhas', qtd: '1', tem: false },
-  { id: 'k-powerbank', nome: 'Powerbank carregado', qtd: '1 ou 2', tem: false },
-  { id: 'k-dinheiro', nome: 'Dinheiro em notas e moedas', qtd: 'Para alguns dias', tem: false },
-  { id: 'k-medicamentos', nome: 'Medicamentos habituais', qtd: 'Para 1 semana', tem: false },
+  { id: 'k-lanternas', nome: 'Lanternas', qtd: '2 frontais e 1 de mão', tem: true },
+  { id: 'k-pilhas', nome: 'Pilhas de reserva', qtd: 'Das medidas das lanternas e do rádio', tem: false },
+  { id: 'k-radio', nome: 'Rádio a pilhas', qtd: '1', tem: true },
+  { id: 'k-powerbank', nome: 'Powerbanks atuais', qtd: 'Fracas: só para emergência', tem: true },
+  { id: 'k-powerbank-forte', nome: 'Powerbank de 20 000 mAh', qtd: '1, dá vários carregamentos aos dois telemóveis', tem: false },
+  { id: 'k-carro-usb', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens)', tem: false },
+  { id: 'k-dinheiro', nome: 'Dinheiro em notas e moedas', qtd: 'Para 5 dias', tem: true },
+  { id: 'k-medicamentos', nome: 'Medicação diária de reserva', qtd: '1 semana além da caixa em uso', tem: false },
   { id: 'k-socorros', nome: 'Kit de primeiros socorros', qtd: '1', tem: false },
   { id: 'k-isqueiro', nome: 'Isqueiro ou fósforos', qtd: '1', tem: false },
-  { id: 'k-mantas', nome: 'Mantas ou cobertores', qtd: '1 por pessoa', tem: false },
-  { id: 'k-documentos', nome: 'Cópia dos documentos importantes', qtd: 'Num saco à prova de água', tem: false },
-  { id: 'k-apito', nome: 'Apito', qtd: '1', tem: false },
+  { id: 'k-mantas', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
+  { id: 'k-gato-racao', nome: 'Ração extra do gato', qtd: '5 dias além da do dia a dia', tem: true },
+  { id: 'k-gato-agua', nome: 'Água para o gato', qtd: '2 L', tem: false },
+  { id: 'k-gato-areia', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', tem: false },
+  { id: 'k-documentos', nome: 'Saco à prova de água para documentos', qtd: 'Com cópia dos documentos e da lista da medicação', tem: false },
 ]
 
 export const PASSOS_APAGAO: { titulo: string; detalhe: string }[] = [
   { titulo: 'Confirma se é só em casa', detalhe: 'Vê o quadro elétrico e se os vizinhos e a rua também estão sem luz.' },
   { titulo: 'Liga o rádio a pilhas', detalhe: 'É por aí que chegam as indicações oficiais (Antena 1 e Proteção Civil).' },
   { titulo: 'Desliga os aparelhos da tomada', detalhe: 'Evita estragos quando a luz voltar. Deixa uma luz ligada para saberes quando volta.' },
-  { titulo: 'Mantém o frigorífico e a arca fechados', detalhe: 'O frigorífico aguenta cerca de 4 horas; uma arca cheia, cerca de 48 horas.' },
-  { titulo: 'Poupa a bateria do telemóvel', detalhe: 'Modo de poupança, só chamadas essenciais. Liga o 112 só em emergência.' },
-  { titulo: 'Prefere lanternas a velas', detalhe: 'Se usares velas, nunca as deixes sem vigilância.' },
-  { titulo: 'Nada de fogareiros ou geradores dentro de casa', detalhe: 'Libertam monóxido de carbono, que não se vê nem se cheira.' },
-  { titulo: 'Evita elevadores e vê como estão os vizinhos', detalhe: 'Sobretudo pessoas idosas ou que vivem sozinhas.' },
+  { titulo: 'Mantém o frigorífico fechado', detalhe: 'O frigorífico aguenta cerca de 4 horas e o congelador do combinado cerca de 24, se não os abrires. Come primeiro o que está no frigorífico.' },
+  { titulo: 'Come o que não precisa de fogão', detalhe: 'A placa é elétrica. Nada de fogareiros ou grelhadores dentro de casa: libertam monóxido de carbono.' },
+  { titulo: 'Toma a medicação à hora de sempre', detalhe: 'Usa a reserva do kit se a farmácia estiver fechada. Sem luz, as farmácias podem não conseguir vender.' },
+  { titulo: 'Poupa a bateria do telemóvel', detalhe: 'Modo de poupança, só chamadas essenciais, um telemóvel de cada vez. Liga o 112 só em emergência.' },
+  { titulo: 'Carrega os telemóveis no carro', detalhe: 'Com o carro ao ar livre; nunca com o motor ligado numa garagem fechada.' },
+  { titulo: 'Nas escadas, usa a lanterna frontal', detalhe: 'Ficas com as mãos livres para o corrimão. Prefere lanternas a velas.' },
+  { titulo: 'Cuida do gato', detalhe: 'Água fresca à mão e um sítio calmo; a areia de reserva evita sair à procura.' },
   { titulo: 'Quando a luz voltar, liga os aparelhos aos poucos', detalhe: 'Deita fora a comida do frigorífico que tenha aquecido durante horas.' },
 ]
 
@@ -76,6 +86,10 @@ export function marcarRevisto(lista: Lista, hoje: string): Lista {
 
 export function definirMesesRevisao(lista: Lista, meses: number): Lista {
   return comPlano(lista, (p) => ({ ...p, mesesRevisao: Math.min(24, Math.max(1, Math.round(meses))) }))
+}
+
+export function emFalta(p: PlanoApagao): ItemKit[] {
+  return p.kit.filter((x) => !x.tem)
 }
 
 // Datas em AAAA-MM-DD; o dia mantém-se, ou passa para o último do mês se não existir (31 de agosto + 6 meses → 28 de fevereiro).

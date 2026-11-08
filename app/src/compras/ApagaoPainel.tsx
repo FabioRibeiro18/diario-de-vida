@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import {
+  DIAS_RESERVA,
   MESES_REVISAO,
   PASSOS_APAGAO,
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
   definirMesesRevisao,
+  emFalta,
   estadoValidade,
   marcarRevisto,
   planoDe,
   proximaRevisao,
   removerItemKit,
 } from './apagao'
-import type { Lista, ListaStore } from './lista'
+import { adicionarItem, estaNaLista, type Lista, type ListaStore } from './lista'
 
 type Props = {
   store: ListaStore
@@ -32,6 +34,13 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
   const proxima = proximaRevisao(plano)
   const meses = plano.mesesRevisao ?? MESES_REVISAO
   const tenho = plano.kit.length - avisos.emFalta
+  const chave = hoje.slice(0, 7)
+  const falta = emFalta(plano)
+  const porPor = falta.filter((x) => !estaNaLista(lista, chave, x.nome))
+
+  function porNaLista(nomes: string[]) {
+    store.alterar((l) => nomes.reduce((acc, n) => adicionarItem(acc, chave, n, '', '', novo()).lista, l))
+  }
 
   function adicionar(e: FormEvent) {
     e.preventDefault()
@@ -46,7 +55,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
       <main className="dia-principal">
         <section className="cartao">
           <div className="momento-topo"><h3>Kit de emergência</h3><span className="estado">{tenho} de {plano.kit.length} em casa</span></div>
-          <p className="detalhe">O suficiente para aguentar 3 dias sem luz. Marca o que já tens e põe a validade no que se estraga.</p>
+          <p className="detalhe">{`O suficiente para aguentarem ${DIAS_RESERVA} dias sem luz, os dois e o gato.`} Marca o que já tens e põe a validade no que se estraga.</p>
           {avisos.validades.length ? (
             <ul className="apagao-avisos" aria-label="Validades">
               {avisos.validades.map(({ item, estado }) => (
@@ -97,7 +106,27 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
         </section>
       </main>
 
-      <aside className="dia-lateral" aria-label="Revisão do kit">
+      <aside className="dia-lateral" aria-label="Falta comprar e revisão do kit">
+        <section className="cartao">
+          <div className="momento-topo"><h3>Falta comprar ({falta.length})</h3></div>
+          {falta.length ? (
+            <>
+              <ul className="itens apagao-falta">
+                {falta.map((x) => (
+                  <li key={x.id}>
+                    <span>{x.nome}{x.qtd ? <small className="detalhe"> · {x.qtd}</small> : null}</span>
+                    {estaNaLista(lista, chave, x.nome)
+                      ? <small className="estado">Na lista</small>
+                      : <button type="button" className="sugestao" aria-label={`Pôr ${x.nome} na lista de compras`} onClick={() => porNaLista([x.nome])}>Pôr na lista</button>}
+                  </li>
+                ))}
+              </ul>
+              {porPor.length > 1 ? <div className="acoes"><button type="button" className="secundario" onClick={() => porNaLista(porPor.map((x) => x.nome))}>Pôr tudo na lista de compras</button></div> : null}
+              <p className="detalhe">Vai para a lista de compras deste mês. Quando o tiveres em casa, marca-o no kit.</p>
+            </>
+          ) : <p className="vazio">O kit está completo.</p>}
+        </section>
+
         <section className="cartao">
           <h3>Revisão</h3>
           {avisos.revisao === 'nunca' ? <p role="status" className="apagao-alerta">Ainda não reviste o kit.</p> : null}
@@ -112,7 +141,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               {[3, 6, 12].map((m) => <option key={m} value={m}>{m} meses</option>)}
             </select>
           </label>
-          <p className="detalhe">Ao rever: confirma as validades, testa as lanternas e o rádio, carrega o powerbank e troca a água.</p>
+          <p className="detalhe">Ao rever: confirma as validades, testa as lanternas e o rádio, carrega as powerbanks, troca a água e renova a medicação de reserva. No dia a dia, mantém o depósito do carro acima de metade.</p>
           <div className="acoes"><button type="button" className="secundario" onClick={() => store.alterar((l) => marcarRevisto(l, hoje))}>Revi o kit hoje</button></div>
         </section>
       </aside>

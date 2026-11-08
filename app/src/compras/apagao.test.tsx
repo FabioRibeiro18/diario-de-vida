@@ -6,6 +6,7 @@ import {
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
+  emFalta,
   guardarApagaoAtivo,
   juntarApagao,
   lerApagaoAtivo,
@@ -18,7 +19,7 @@ import {
 import { ApagaoCard } from '../conta/ApagaoCard'
 import { ComprasPage } from './ComprasPage'
 import { juntarListas } from './juntar'
-import { LISTA_VAZIA, criarListaStore, validarLista, type Lista } from './lista'
+import { LISTA_VAZIA, criarListaStore, estaNaLista, validarLista, type Lista } from './lista'
 import { partesCasa } from './SubmenuCasa'
 
 function memoria() {
@@ -96,7 +97,8 @@ describe('Plano Apagão: dados', () => {
 
 describe('Plano Apagão: ecrã', () => {
   function pagina(apagao: boolean, inicial: Lista = LISTA_VAZIA) {
-    const remoto = { ler: async () => inicial, gravar: async () => {} }
+    let guardada: Lista = inicial
+    const remoto = { ler: async () => guardada, gravar: async (l: Lista) => { guardada = l } }
     const store = criarListaStore(remoto, memoria(), 'u1')
     render(<ComprasPage store={store} hoje="2026-11-08" copiar={async () => {}} guardarFicheiro={() => {}} uid="u1" armazem={memoria()} pedirLocal={async () => ''} lerPagina={async () => ''} apagao={apagao} />)
     return store
@@ -112,14 +114,28 @@ describe('Plano Apagão: ecrã', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Plano Apagão' }))
     expect(screen.getByText('Ainda não reviste o kit.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'O que fazer num apagão' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('checkbox', { name: /Rádio a pilhas/ }))
-    expect(planoDe(store.obter()).kit.find((x) => x.id === 'k-radio')?.tem).toBe(true)
+    await userEvent.click(screen.getByRole('checkbox', { name: /Pilhas de reserva/ }))
+    expect(planoDe(store.obter()).kit.find((x) => x.id === 'k-pilhas')?.tem).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Pôr Pilhas de reserva na lista de compras' })).toBeNull()
     await userEvent.type(screen.getByRole('textbox', { name: 'Novo item do kit' }), 'Gás de campismo')
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(screen.getByRole('checkbox', { name: /Gás de campismo/ })).toBeTruthy()
     await userEvent.click(screen.getByRole('button', { name: 'Revi o kit hoje' }))
     expect(screen.queryByText('Ainda não reviste o kit.')).toBeNull()
     expect(planoDe(store.obter()).revistoEm).toBe('2026-11-08')
+  })
+
+  it('põe o que falta na lista de compras do mês', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Plano Apagão' }))
+    const falta = emFalta(planoDe(store.obter()))
+    expect(falta.map((x) => x.id)).toContain('k-abre-latas')
+    expect(falta.map((x) => x.id)).not.toContain('k-radio')
+    await userEvent.click(screen.getByRole('button', { name: 'Pôr Abre-latas manual na lista de compras' }))
+    expect(estaNaLista(store.obter(), '2026-11', 'Abre-latas manual')).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Pôr tudo na lista de compras' }))
+    expect(falta.filter((x) => !estaNaLista(store.obter(), "2026-11", x.nome)).map((x) => x.nome)).toEqual([])
+    expect(screen.queryByRole('button', { name: 'Pôr tudo na lista de compras' })).toBeNull()
   })
 
   it('o cartão das definições liga e desliga', async () => {
