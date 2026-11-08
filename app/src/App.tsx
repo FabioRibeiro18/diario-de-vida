@@ -48,6 +48,9 @@ import { criarIaLocal, criarPedirIa, lerModo } from './ia/iaLocal'
 import { pedirIaSupabase } from './ia/iaSupabase'
 import { TemasPage } from './temas/TemasPage'
 import { temasSupabase } from './temas/temasSupabase'
+import { ReceitasPage } from './receitas/ReceitasPage'
+import { receitasSupabase } from './receitas/receitasSupabase'
+import { SubmenuCasa, partesCasa, type ParteCasa } from './compras/SubmenuCasa'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
@@ -91,6 +94,7 @@ export default function App() {
   const session = useSession()
   const [pagina, setPagina] = useState<Pagina>(() => lerUltimaPagina(window.localStorage, SEPARADORES.map((s) => s.id), 'dia'))
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
+  const [parteCasa, setParteCasa] = useState<ParteCasa>('lista')
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [irParaDia, setIrParaDia] = useState<{ data: string; n: number } | null>(null)
   const [pesquisaFinancas, setPesquisaFinancas] = useState<{ texto: string; n: number } | null>(null)
@@ -281,12 +285,18 @@ export default function App() {
     window.scrollTo(0, 0)
   }
 
+  function escolherParteCasa(p: ParteCasa) {
+    setParteCasa(p)
+    window.scrollTo(0, 0)
+  }
+
   function abrir(p: Pagina) {
     setHoje(dataLocal(new Date()))
     setPagina(p)
     guardarUltimaPagina(window.localStorage, p)
     setPesquisaFinancas(null)
     setParteFinancas('geral')
+    setParteCasa('lista')
     window.scrollTo(0, 0)
   }
 
@@ -375,8 +385,9 @@ export default function App() {
         <button type="button" className="lateral-procurar" onClick={() => setPaletaAberta(true)}>Procurar <kbd>Ctrl K</kbd></button>
         {seccoesVisiveis.filter((s) => s.id !== 'conta').map((s) => (
           <Fragment key={s.id}>
-            <button type="button" className="lateral-item" aria-current={pagina === s.id && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' ? pagina === 'financas' : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
+            <button type="button" className="lateral-item" aria-current={pagina === s.id && s.id !== 'compras' && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' || s.id === 'compras' ? pagina === s.id : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
+            {s.id === 'compras' && pagina === 'compras' ? <SubmenuCasa parte={parteCasa} partes={partesCasa({ receitas: true, partilha: true })} onEscolher={escolherParteCasa} /> : null}
           </Fragment>
         ))}
         <div className="lateral-fim">
@@ -430,7 +441,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}

@@ -485,3 +485,43 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .tema-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .tema-topo h3 { margin: 0; overflow-wrap: anywhere; }
 .cartao h4 { margin: 14px 0 4px; font-size: 13px; font-weight: 500; color: var(--suave); }
+
+/* Receitas */
+.receitas-grelha { display: grid; grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.receitas-grelha > .cartao { position: sticky; top: 20px; }
+.receitas-lista { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.receitas-filtros { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; }
+.receitas-filtros input { min-width: 0; width: 100%; padding: 8px 10px; font-size: 14px; }
+.receitas-cartoes { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+.estrelas-escolha { grid-column: 1 / -1; margin: 0; padding: 0; border: 0; min-width: 0; }
+.estrelas-escolha legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--suave); }
+.estrelas-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.estrelas-linha .secundario { margin-left: 8px; padding: 4px 10px; font-size: 13px; }
+.estrela { position: relative; flex-direction: row; font-size: 26px; line-height: 1; color: var(--borda); cursor: pointer; padding: 4px; border-radius: 6px; }
+.estrela.cheia { color: var(--acento); }
+.estrela input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.estrela:has(input:focus-visible) { outline: 2px solid var(--acento); outline-offset: 1px; }
+.estrela:hover { color: var(--texto); }
+.estrela.cheia:hover { color: var(--acento); }
+.receita-notas { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: 13px; }
+.estrelas-ver { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--suave); }
+.estrelas-ver strong { color: var(--texto); font-variant-numeric: tabular-nums; }
+.estrelas-icones { color: var(--acento); letter-spacing: 2px; white-space: nowrap; }
+.estrelas-icones .apagada { color: var(--borda); }
+.estrelas-ver .suave { color: var(--suave); font-style: italic; }
+.cartao ul.ingredientes { margin: 4px 0 0; gap: 2px; padding-left: 18px; list-style: disc; }
+.cartao ul.ingredientes li { display: list-item; }
+.receita-texto { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.receita-acoes { margin-top: 14px; }
+.etiqueta-receita.adoramos { color: var(--fundo); background: var(--acento); border-color: var(--acento); }
+.etiqueta-receita.gostamos { color: var(--acento); border-color: var(--acento); }
+.etiqueta-receita.nao-gostamos { color: var(--erro); border-color: var(--erro); }
+@media (max-width: 900px) {
+  .receitas-grelha { grid-template-columns: minmax(0, 1fr); }
+  .receitas-grelha > .cartao { position: static; }
+}
+@media (max-width: 520px) {
+  .receitas-filtros { grid-template-columns: minmax(0, 1fr); }
+  .receitas-grelha .form-campos { grid-template-columns: minmax(0, 1fr); }
+  .estrela { font-size: 30px; padding: 6px; }
+}

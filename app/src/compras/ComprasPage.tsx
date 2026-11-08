@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import { DespensaPainel } from './DespensaPainel'
 import { EmentaPainel } from './EmentaPainel'
@@ -7,6 +7,7 @@ import type { ApiPartilha } from './listaSupabase'
 import { IrAsCompras } from './IrAsCompras'
 import { LojasPainel } from './LojasPainel'
 import { PartilhaPainel } from './PartilhaPainel'
+import { partesCasa, type ParteCasa } from './SubmenuCasa'
 import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,
@@ -50,6 +51,11 @@ type Props = {
   pedirLocal: PedirIa
   lerPagina: (url: string) => Promise<string>
   partilha?: ApiPartilha
+  /** Parte aberta, quando é a app a controlá-la (submenu lateral). */
+  painel?: ParteCasa
+  onPainel?: (p: ParteCasa) => void
+  /** Conteúdo da parte Receitas; sem ele, a parte não aparece. */
+  receitas?: ReactNode
 }
 
 // Em destaque antes do nome: um número simples lê-se como "2 ×", o resto (1 kg) fica como foi escrito.
@@ -191,7 +197,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -209,7 +215,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
   const [aComprar, setAComprar] = useState(false)
-  const [painel, setPainel] = useState<'lista' | 'despensa' | 'ementa' | 'lojas' | 'partilha'>('lista')
+  const [painelInterno, setPainelInterno] = useState<ParteCasa>('lista')
+  const painel = painelExterno ?? painelInterno
+  const setPainel = (p: ParteCasa) => (onPainel ? onPainel(p) : setPainelInterno(p))
   const [desfazer, setDesfazer] = useState<Desfazer | null>(null)
   const campoNome = useRef<HTMLInputElement>(null)
 
@@ -468,11 +476,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       </div>
 
       <div className="registar" role="group" aria-label="Partes de Casa">
-        <button type="button" className="separador" aria-pressed={painel === 'lista'} onClick={() => setPainel('lista')}>Lista de compras</button>
-        <button type="button" className="separador" aria-pressed={painel === 'despensa'} onClick={() => setPainel('despensa')}>Despensa</button>
-        <button type="button" className="separador" aria-pressed={painel === 'ementa'} onClick={() => setPainel('ementa')}>Ementa</button>
-        <button type="button" className="separador" aria-pressed={painel === 'lojas'} onClick={() => setPainel('lojas')}>Lojas</button>
-        {partilha ? <button type="button" className="separador" aria-pressed={painel === 'partilha'} onClick={() => setPainel('partilha')}>Partilha</button> : null}
+        {partesCasa({ receitas: Boolean(receitas), partilha: Boolean(partilha) }).map((p) => (
+          <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(p.id)}>{p.nome}</button>
+        ))}
       </div>
 
       <div aria-live="polite" className="refeicoes-aviso">
@@ -503,6 +509,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
 
       {painel === 'ementa' ? <EmentaPainel store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
+      {painel === 'receitas' ? receitas : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 
       {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}
