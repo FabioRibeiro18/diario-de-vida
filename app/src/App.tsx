@@ -87,6 +87,10 @@ const VERIFICAR_LEMBRETES_MS = 30_000
 const pedirIaLocal = criarIaLocal(transporteOllama, window.localStorage)
 const pedirIa = criarPedirIa(pedirIaLocal, pedirIaSupabase, () => lerModo(window.localStorage))
 
+function calcularKcal(nome: string) {
+  return calcularCalorias(nome, pedirIa, window.localStorage)
+}
+
 function horaAgora() {
   return new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
 }
@@ -115,6 +119,8 @@ export default function App() {
   const lista = useMemo(() => (uid ? criarListaStore(remoteLista(uid), window.localStorage, uid) : null), [uid])
   // o número ao lado de Casa tem de estar certo mesmo antes de se abrir a secção
   const subscreverLista = useCallback((f: () => void) => lista?.subscrever(f) ?? (() => {}), [lista])
+  // A lista inteira, para o Dia voltar a desenhar quando a ementa chega da nuvem.
+  const listaAtual = useSyncExternalStore(subscreverLista, () => lista?.obter() ?? null)
   const numeroPorComprar = useSyncExternalStore(subscreverLista, () => (lista ? porComprar(lista.obter(), hoje.slice(0, 7)) : 0))
   useEffect(() => {
     if (!lista) return
@@ -429,8 +435,8 @@ export default function App() {
             }}
             painelHoje={<PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} />}
             carregarPlano={plano}
-            ementaDe={(d) => ementaDoDia(lista?.obter(), d)}
-            calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
+            ementaDe={(d) => ementaDoDia(listaAtual, d)}
+            calcularKcal={calcularKcal} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'trabalho' ? (
           <TrabalhoPage store={store} hoje={hoje} />
         ) : pagina === 'temas' ? (
@@ -461,7 +467,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} listarReceitas={receitasSupabase.listar} apagao={apagaoAtivo} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}

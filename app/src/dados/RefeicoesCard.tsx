@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { useEstimativa } from '../ia/useEstimativa'
 import type { PratoDoDia } from '../compras/ementa'
 import type { Estimativa } from '../ia/ia'
 import { kcalPara, type Alimento } from './alimentos'
@@ -177,20 +178,7 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal, pesquisarAliment
 
 // Um prato da ementa: a IA estima as calorias sozinha e um clique regista-o.
 function DaEmenta({ texto, calcularKcal, onRegistar }: { texto: string; calcularKcal?: (nome: string) => Promise<Estimativa>; onRegistar: (kcal: number | null) => void }) {
-  const [kcal, setKcal] = useState<number | null>(null)
-  const [estado, setEstado] = useState(calcularKcal ? 'a calcular…' : '')
-
-  // A função chega nova a cada render da App; só o texto deve voltar a pedir à IA.
-  const calcular = useRef(calcularKcal)
-  calcular.current = calcularKcal
-  useEffect(() => {
-    if (!calcular.current) return
-    let ativo = true
-    calcular.current(texto)
-      .then((r) => { if (ativo) { setKcal(r.kcal); setEstado('') } })
-      .catch(() => { if (ativo) setEstado('sem estimativa') })
-    return () => { ativo = false }
-  }, [texto])
+  const { kcal, estado } = useEstimativa(texto, calcularKcal)
 
   return (
     <div className="sugestoes ementa-sugestao">

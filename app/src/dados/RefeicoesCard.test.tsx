@@ -182,7 +182,7 @@ describe('RefeicoesCard com a ementa', () => {
   it('sem estimativa da IA regista na mesma, com 0 kcal e sem marca de IA', async () => {
     const guardado = vi.fn()
     render(<RefeicoesCard dia={{}} diaAnterior={{}} historico={[]} onGuardar={guardado} calcularKcal={vi.fn().mockRejectedValue(new Error('x'))} ementa={[{ momento: 'dinner', texto: 'Sopa' }]} />)
-    expect(await screen.findByText(/sem estimativa/)).toBeInTheDocument()
+    expect(await screen.findByText(/· x/)).toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Registar Sopa da ementa' }))
     expect(guardado).toHaveBeenCalledWith({ dinner: [{ name: 'Sopa', cal: 0, aiCalc: false }] })
   })

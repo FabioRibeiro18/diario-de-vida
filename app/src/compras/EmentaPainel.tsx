@@ -1,7 +1,16 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { formatarData, somarDias } from '../dados/resumoDia'
 import { MOMENTOS_EMENTA, definirRefeicao, emFalta, lerIngredientes, porNaListaDeCompras, semanaDe } from './ementa'
 import type { Lista, ListaStore, Novo } from './lista'
+import type { Estimativa } from '../ia/ia'
+import { useEstimativa } from '../ia/useEstimativa'
+
+function KcalPrato({ texto, calcularKcal, onKcal }: { texto: string; calcularKcal: (nome: string) => Promise<Estimativa>; onKcal: (kcal: number | null) => void }) {
+  const { kcal, estado } = useEstimativa(texto, calcularKcal)
+  useEffect(() => { onKcal(kcal) }, [kcal, onKcal])
+  if (!texto) return null
+  return <small className="ementa-kcal" title={estado || undefined}>{kcal !== null ? `~${kcal} kcal` : estado}</small>
+}
 
 type Props = {
   store: ListaStore
@@ -12,10 +21,14 @@ type Props = {
   comDesfazer: (texto: string, alteracao: () => void) => void
   /** As receitas vêm da aba Receitas; as antigas guardadas na lista continuam a contar. */
   listarReceitas?: () => Promise<{ nome: string; ingredientes: string }[]>
+  /** Calorias estimadas pela IA para cada prato (o mesmo cálculo do registo de refeições). */
+  calcularKcal?: (nome: string) => Promise<Estimativa>
 }
 
-export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, listarReceitas }: Props) {
+export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, listarReceitas, calcularKcal }: Props) {
   const [inicio, setInicio] = useState(hoje)
+  const [kcal, setKcal] = useState<Record<string, number | null>>({})
+  const guardarKcal = useCallback((id: string, v: number | null) => setKcal((k) => (k[id] === v ? k : { ...k, [id]: v })), [])
   const [daAba, setDaAba] = useState<{ nome: string; ingredientes: string[] }[]>([])
   const dias = semanaDe(inicio)
 
@@ -36,6 +49,12 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
   const falta = emFalta(lista, chave, dias, receitas)
   const textoDe = (data: string, momento: string) => lista.ementa?.find((r) => r.id === `${data}|${momento}`)?.texto ?? ''
 
+  function totalDoDia(d: string): string {
+    const valores = MOMENTOS_EMENTA.map((m) => (textoDe(d, m.id) ? kcal[`${d}|${m.id}`] ?? null : 0))
+    const soma = valores.reduce<number>((s, v) => s + (v ?? 0), 0)
+    return soma > 0 ? ` · ~${soma} kcal` : ''
+  }
+
   return (
     <section className="cartao" aria-label="Ementa da semana">
       <div className="dia-topo">
@@ -49,8 +68,9 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
       <div className="ementa">
         {dias.map((d) => (
           <div className="ementa-dia" key={d}>
-            <strong>{formatarData(d)}{d === hoje ? ' · hoje' : ''}</strong>
+            <strong>{formatarData(d)}{d === hoje ? ' · hoje' : ''}{calcularKcal ? totalDoDia(d) : ''}</strong>
             {MOMENTOS_EMENTA.map((m) => (
+              <div className="ementa-prato" key={m.id}>
               <input
                 key={`${d}|${m.id}|${textoDe(d, m.id)}`}
                 name={`ementa-${d}-${m.id}`}
@@ -61,6 +81,8 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
                 defaultValue={textoDe(d, m.id)}
                 onBlur={(e) => store.alterar((l) => definirRefeicao(l, d, m.id, e.target.value))}
               />
+              {calcularKcal ? <KcalPrato texto={textoDe(d, m.id)} calcularKcal={calcularKcal} onKcal={(v) => guardarKcal(`${d}|${m.id}`, v)} /> : null}
+              </div>
             ))}
           </div>
         ))}

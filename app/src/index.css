@@ -127,6 +127,8 @@ button.remover:hover:not(:disabled) { color: var(--erro); filter: none; }
 .form-refeicao input { min-width: 0; padding: 8px 10px; font-size: 14px; }
 .sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
 .ementa-sugestao { align-items: center; margin: 6px 0; }
+.ementa-prato { display: flex; flex-direction: column; gap: 2px; }
+.ementa-kcal { color: var(--texto); opacity: .7; font-size: .8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.sugestao { max-width: 100%; padding: 4px 10px; font-size: 12px; font-weight: 400; color: var(--suave); background: transparent; border: 1px solid var(--borda); border-radius: 999px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.sugestao:hover:not(:disabled) { color: var(--texto); border-color: var(--suave); filter: none; }
 .detalhe { margin: 4px 0 0; font-size: 13px; color: var(--suave); }

@@ -1,3 +1,4 @@
+import type { Estimativa } from '../ia/ia'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import { ApagaoPainel } from './ApagaoPainel'
@@ -59,6 +60,7 @@ type Props = {
   receitas?: ReactNode
   /** Receitas da aba Receitas, para a Ementa sugerir e saber os ingredientes. */
   listarReceitas?: () => Promise<{ nome: string; ingredientes: string }[]>
+  calcularKcal?: (nome: string) => Promise<Estimativa>
   /** Plano Apagão ativado nas definições. */
   apagao?: boolean
 }
@@ -202,7 +204,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, apagao = false }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, calcularKcal, apagao = false }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -513,7 +515,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
 
       {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
 
-      {painel === 'ementa' ? <EmentaPainel listarReceitas={listarReceitas} store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
+      {painel === 'ementa' ? <EmentaPainel listarReceitas={listarReceitas} calcularKcal={calcularKcal} store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
       {painel === 'receitas' ? receitas : null}
       {painel === 'apagao' && apagao ? <ApagaoPainel store={store} lista={lista} hoje={hoje} comDesfazer={comAnularTudo} /> : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
