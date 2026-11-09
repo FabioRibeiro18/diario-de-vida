@@ -176,7 +176,7 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
           </div>
           <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>
           <div hidden={painel !== 'sono'}><SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /></div>
-          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
+          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} data={data} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
 
           <section className="cartao" hidden={painel !== 'dia'}>
             <h3 className="so-leitor">O teu dia</h3>

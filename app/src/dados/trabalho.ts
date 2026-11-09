@@ -39,9 +39,11 @@ export function lerAusencia(d: DayData): Ausencia | null {
 
 export type DiaTrabalho = { trabalhado: number; saldo: number; invalido: boolean; etiqueta: string; ausencia?: Ausencia }
 
-export function calcularDia(d: DayData): DiaTrabalho | null {
+// Com a data, um fim de semana ou feriado não tem jornada: tudo o que se trabalha é extra.
+export function calcularDia(d: DayData, data?: string): DiaTrabalho | null {
+  const jornada = data && diaSemTrabalho(data) ? 0 : JORNADA_MIN
   const ausencia = lerAusencia(d)
-  if (ausencia === 'folga') return { trabalhado: 0, saldo: -JORNADA_MIN, invalido: false, etiqueta: 'Folga', ausencia }
+  if (ausencia === 'folga') return { trabalhado: 0, saldo: -jornada, invalido: false, etiqueta: 'Folga', ausencia }
   if (ausencia === 'ferias') return { trabalhado: 0, saldo: 0, invalido: false, etiqueta: 'Férias', ausencia }
   const entrada = paraMinutos(d.workStart)
   const saida = paraMinutos(d.workEnd)
@@ -49,7 +51,7 @@ export function calcularDia(d: DayData): DiaTrabalho | null {
   const liquido = saida - entrada - minutosDeAlmoco(d)
   const trabalhado = Math.max(0, liquido)
   const etiqueta = trabalhado > 540 ? 'Dia muito longo' : trabalhado >= 480 ? 'Dentro do horário' : trabalhado > 0 ? 'Dia curto' : ''
-  return { trabalhado, saldo: liquido - JORNADA_MIN, invalido: liquido < 0, etiqueta }
+  return { trabalhado, saldo: liquido - jornada, invalido: liquido < 0, etiqueta }
 }
 
 export function bancoDeHoras(dias: DiaDatado[]): { totalMin: number; dias: number } {
@@ -57,7 +59,7 @@ export function bancoDeHoras(dias: DiaDatado[]): { totalMin: number; dias: numbe
   let contagem = 0
   for (const { data, dados } of dias) {
     if (data < BANCO_INICIO) continue
-    const dia = calcularDia(dados)
+    const dia = calcularDia(dados, data)
     if (!dia || dia.invalido || dia.ausencia === 'ferias') continue
     totalMin += dia.saldo
     contagem += 1
@@ -85,7 +87,7 @@ export function diasDoMes(dias: DiaDatado[], mes: string) {
     if (!data.startsWith(`${mes}-`)) continue
     const entrada = typeof dados.workStart === 'string' ? dados.workStart : ''
     const saida = typeof dados.workEnd === 'string' ? dados.workEnd : ''
-    const dia = calcularDia(dados)
+    const dia = calcularDia(dados, data)
     if (!entrada && !saida && !dia?.ausencia) continue
     if (dia?.ausencia === 'folga') folgas += 1
     else if (dia?.ausencia === 'ferias') ferias += 1
@@ -105,14 +107,72 @@ export function feriasNoAno(dias: DiaDatado[], ano: string): number {
   return dias.filter((d) => d.data.startsWith(`${ano}-`) && lerAusencia(d.dados) === 'ferias').length
 }
 
-// Dias úteis (segunda a sexta) entre duas datas AAAA-MM-DD, inclusive.
+function paraTexto(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Domingo de Páscoa (calendário gregoriano, algoritmo de Meeus).
+export function pascoa(ano: number): string {
+  const a = ano % 19
+  const b = Math.floor(ano / 100)
+  const c = ano % 100
+  const d = Math.floor(b / 4)
+  const e = b % 4
+  const f = Math.floor((b + 8) / 25)
+  const g = Math.floor((b - f + 1) / 3)
+  const h = (19 * a + b - d - g + 15) % 30
+  const i = Math.floor(c / 4)
+  const k = c % 4
+  const l = (32 + 2 * e + 2 * i - h - k) % 7
+  const m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const mes = Math.floor((h + l - 7 * m + 114) / 31)
+  const dia = ((h + l - 7 * m + 114) % 31) + 1
+  return paraTexto(new Date(ano, mes - 1, dia, 12))
+}
+
+const FERIADOS_FIXOS: Record<string, string> = {
+  '01-01': 'Ano Novo',
+  '04-25': 'Dia da Liberdade',
+  '05-01': 'Dia do Trabalhador',
+  '06-10': 'Dia de Portugal',
+  '06-13': 'Santo António (Lisboa)',
+  '08-15': 'Assunção de Nossa Senhora',
+  '10-05': 'Implantação da República',
+  '11-01': 'Todos os Santos',
+  '12-01': 'Restauração da Independência',
+  '12-08': 'Imaculada Conceição',
+  '12-25': 'Natal',
+}
+
+// Feriados nacionais obrigatórios e o municipal de Lisboa; o Carnaval não é obrigatório.
+export function feriado(data: string): string | null {
+  const fixo = FERIADOS_FIXOS[data.slice(5)]
+  if (fixo) return fixo
+  const ano = Number(data.slice(0, 4))
+  const p = new Date(`${pascoa(ano)}T12:00`)
+  const mais = (n: number) => paraTexto(new Date(p.getFullYear(), p.getMonth(), p.getDate() + n, 12))
+  if (data === mais(-2)) return 'Sexta-feira Santa'
+  if (data === mais(0)) return 'Páscoa'
+  if (data === mais(60)) return 'Corpo de Deus'
+  return null
+}
+
+// Nome do dia em que não se trabalha (feriado ou fim de semana), ou null num dia útil.
+export function diaSemTrabalho(data: string): string | null {
+  const f = feriado(data)
+  if (f) return f
+  const semana = new Date(`${data}T12:00`).getDay()
+  return semana === 0 || semana === 6 ? 'Descanso' : null
+}
+
+// Dias úteis (sem fins de semana nem feriados) entre duas datas AAAA-MM-DD, inclusive.
 export function diasUteis(de: string, ate: string): string[] {
   const lista: string[] = []
   const d = new Date(`${de}T12:00`)
   const fim = new Date(`${ate}T12:00`)
   while (d <= fim && lista.length < 366) {
-    const dia = d.getDay()
-    if (dia !== 0 && dia !== 6) lista.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+    const t = paraTexto(d)
+    if (!diaSemTrabalho(t)) lista.push(t)
     d.setDate(d.getDate() + 1)
   }
   return lista

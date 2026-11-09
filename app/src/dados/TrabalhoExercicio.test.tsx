@@ -54,6 +54,12 @@ describe('TrabalhoCard', () => {
     expect(screen.getByText('Folga')).toBeInTheDocument()
   })
 
+  it('ao fim de semana mostra Descanso em vez do aviso', () => {
+    comEstado({ workStart: '09:00', workEnd: '00:00' }, (p) => <TrabalhoCard {...p} data="2026-11-07" todosOsDias={[]} horaAgora={() => '09:15'} />)
+    expect(screen.getByText('Descanso')).toBeInTheDocument()
+    expect(screen.queryByText(/não conta para o banco de horas/)).toBeNull()
+  })
+
   it('avisa quando a saída é anterior à entrada', () => {
     montar({ workStart: '18:00', workEnd: '09:00' })
     expect(screen.getByText(/não conta para o banco de horas/)).toBeInTheDocument()

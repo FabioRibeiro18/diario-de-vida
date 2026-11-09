@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
 import type { DiaDatado } from './pesoSono'
-import { AUSENCIAS, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
+import { AUSENCIAS, bancoDeHoras, diaSemTrabalho, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
 
 type Props = {
   dia: DayData
+  data?: string
   todosOsDias: DiaDatado[]
   horaAgora: () => string
   onGuardar: (patch: DayData) => void
@@ -52,9 +53,13 @@ function FormTrabalho({ dia, horaAgora, onGuardar }: Omit<Props, 'todosOsDias'>)
   )
 }
 
-export function TrabalhoCard({ dia, todosOsDias, horaAgora, onGuardar }: Props) {
-  const hoje = calcularDia(dia)
-  const ideal = hoje?.ausencia ? null : saidaIdeal(dia)
+export function TrabalhoCard({ dia, data, todosOsDias, horaAgora, onGuardar }: Props) {
+  const calculado = calcularDia(dia, data)
+  const livre = data ? diaSemTrabalho(data) : null
+  // Ao fim de semana ou feriado, sem horas válidas, é dia de descanso e não um erro
+  const descanso = !!livre && !calculado?.ausencia && (!calculado || calculado.invalido)
+  const hoje = descanso ? { trabalhado: 0, saldo: 0, invalido: false, etiqueta: livre! } : calculado
+  const ideal = hoje?.ausencia || descanso ? null : saidaIdeal(dia)
   const banco = bancoDeHoras(todosOsDias)
 
   return (

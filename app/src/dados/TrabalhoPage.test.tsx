@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TrabalhoPage } from './TrabalhoPage'
 import { createDayStore, type DayData, type RemoteDays } from './dayStore'
+import { calcularDia, diasUteis, feriado, pascoa } from './trabalho'
 
 const DIAS: Record<string, DayData> = {
   '2026-10-30': { workStart: '09:00', workEnd: '18:00' },
@@ -41,7 +42,7 @@ describe('TrabalhoPage', () => {
     expect(within(grelha).getByRole('button', { name: '2026-11-06, Folga, -8h' })).toBeInTheDocument()
     expect(within(grelha).getByRole('button', { name: '2026-11-09, 09:00, a trabalhar' })).toBeInTheDocument()
     expect(within(grelha).getByRole('button', { name: '2026-11-07, Descanso' })).toBeInTheDocument()
-    expect(within(grelha).getByRole('button', { name: '2026-11-08' })).toBeInTheDocument()
+    expect(within(grelha).getByRole('button', { name: '2026-11-08, Descanso' })).toBeInTheDocument()
     const resumo = screen.getByRole('region', { name: 'Resumo do trabalho' })
     // outubro +0h, novembro +2h e -8h da folga
     expect(resumo).toHaveTextContent('Banco de horas-6h')
@@ -57,6 +58,23 @@ describe('TrabalhoPage', () => {
     fireEvent.change(screen.getByLabelText('Saída'), { target: { value: '18:00' } })
     await user.click(screen.getByRole('button', { name: 'Guardar trabalho' }))
     expect(store.getDay('2026-11-02').workEnd).toBe('18:00')
+  })
+
+  it('mostra os feriados nacionais e de Lisboa', async () => {
+    expect(pascoa(2026)).toBe('2026-04-05')
+    expect(feriado('2026-04-03')).toBe('Sexta-feira Santa')
+    expect(feriado('2026-06-04')).toBe('Corpo de Deus')
+    expect(feriado('2026-06-13')).toBe('Santo António (Lisboa)')
+    expect(feriado('2026-12-08')).toBe('Imaculada Conceição')
+    expect(feriado('2026-11-09')).toBeNull()
+    expect(diasUteis('2026-12-07', '2026-12-09')).toEqual(['2026-12-07', '2026-12-09'])
+    // a trabalhar num sábado ou feriado, tudo conta como extra
+    expect(calcularDia({ workStart: '09:00', workEnd: '13:00', lunchStart: '13:00', lunchEnd: '13:00' }, '2026-11-07')?.saldo).toBe(240)
+    expect(calcularDia({ workOff: 'folga' }, '2026-12-08')?.saldo).toBe(-0)
+    montar()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Mês seguinte' }))
+    expect(await screen.findByRole('button', { name: '2026-12-08, Feriado, Imaculada Conceição' })).toBeInTheDocument()
   })
 
   it('muda de mês', async () => {

@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { DayData, DayStore } from './dayStore'
 import { TrabalhoCard } from './TrabalhoCard'
-import { AUSENCIAS, BANCO_INICIO, bancoDeHoras, calcularDia, diasDoMes, diasUteis, feriasNoAno, formatarHoras, formatarSaldo, type Ausencia } from './trabalho'
+import { AUSENCIAS, BANCO_INICIO, bancoDeHoras, calcularDia, diaSemTrabalho, diasDoMes, diasUteis, feriasNoAno, formatarHoras, formatarSaldo, type Ausencia } from './trabalho'
 
 type Props = {
   store: DayStore
@@ -33,10 +33,10 @@ function diasDoCalendario(mes: string): (string | null)[] {
 }
 
 function textoDoDia(d: DayData, data: string, hoje: string): { horas: string; detalhe: string } {
-  const dia = calcularDia(d)
-  const semana = new Date(`${data}T12:00`).getDay()
-  // Ao fim de semana, só aparecem horas se houver um dia de trabalho válido
-  if ((semana === 0 || semana === 6) && !dia?.ausencia && (d.workStart || d.workEnd) && (!dia || dia.invalido)) return { horas: 'Descanso', detalhe: '' }
+  const dia = calcularDia(d, data)
+  const livre = diaSemTrabalho(data)
+  // Ao fim de semana ou feriado, só aparecem horas se houver um dia de trabalho válido
+  if (livre && !dia?.ausencia && (!dia || dia.invalido)) return livre === 'Descanso' ? { horas: 'Descanso', detalhe: '' } : { horas: 'Feriado', detalhe: livre }
   if (dia?.ausencia === 'folga') return { horas: 'Folga', detalhe: formatarSaldo(dia.saldo) }
   if (dia?.ausencia === 'ferias') return { horas: 'Férias', detalhe: '' }
   if (dia) return dia.invalido ? { horas: 'inválido', detalhe: '' } : { horas: formatarHoras(dia.trabalhado), detalhe: formatarSaldo(dia.saldo) }
@@ -155,6 +155,7 @@ export function TrabalhoPage({ store, hoje }: Props) {
       <TrabalhoCard
         key={data}
         dia={store.getDay(data)}
+        data={data}
         todosOsDias={ateHoje}
         horaAgora={horaAgora}
         onGuardar={(patch) => store.update(data, patch)}
