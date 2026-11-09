@@ -101,4 +101,11 @@ describe('despesas recorrentes', () => {
     const [r] = detetarRecorrentes(estado([mov('2026-11-30', 'Ginásio', -30), mov('2026-12-31', 'Ginásio', -30), mov('2027-01-31', 'Ginásio', -30)]))
     expect(r.proxima).toBe('2027-02-28')
   })
+
+  it('a próxima data nunca fica no passado, mesmo que o extrato ainda não tenha o pagamento deste mês', () => {
+    const pagamentos = [netflix('2026-08-02', -10), netflix('2026-09-02', -10), netflix('2026-10-02', -10)]
+    expect(detetarRecorrentes(estado(pagamentos), '2026-11-09')[0].proxima).toBe('2026-12-02')
+    expect(detetarRecorrentes(estado(pagamentos), '2026-11-02')[0].proxima).toBe('2026-11-02')
+    expect(detetarRecorrentes(estado(pagamentos), '2026-10-20')[0].proxima).toBe('2026-11-02')
+  })
 })

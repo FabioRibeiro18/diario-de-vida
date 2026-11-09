@@ -93,18 +93,24 @@ function mediana(v: number[]): number {
   return o[Math.floor(o.length / 2)]
 }
 
-function proximaData(ultima: string, dia: number): string {
-  const a = Number(ultima.slice(0, 4))
-  const m = Number(ultima.slice(5, 7))
-  const seguinte = new Date(a, m, 1)
-  const ultimoDia = new Date(seguinte.getFullYear(), seguinte.getMonth() + 1, 0).getDate()
+function proximaData(ultima: string, dia: number, hoje = ''): string {
   const p = (n: number) => String(n).padStart(2, '0')
-  return `${seguinte.getFullYear()}-${p(seguinte.getMonth() + 1)}-${p(Math.min(dia, ultimoDia))}`
+  // o mês a seguir ao último pagamento; se essa data já passou (o extrato ainda não tem o
+  // pagamento deste mês), avança mês a mês até hoje ou depois
+  for (let ano = Number(ultima.slice(0, 4)), mes = Number(ultima.slice(5, 7)), i = 0; i < 240; i++) {
+    const seguinte = new Date(ano, mes, 1)
+    const ultimoDia = new Date(seguinte.getFullYear(), seguinte.getMonth() + 1, 0).getDate()
+    const data = `${seguinte.getFullYear()}-${p(seguinte.getMonth() + 1)}-${p(Math.min(dia, ultimoDia))}`
+    if (data >= hoje) return data
+    ano = seguinte.getFullYear()
+    mes = seguinte.getMonth() + 1
+  }
+  return hoje
 }
 
 // Recorrente: o mesmo comerciante em pelo menos 3 meses, quase só uma vez por mês e com valor
 // parecido. O supermercado fica de fora por aparecer várias vezes por mês e variar muito.
-export function detetarRecorrentes(estado: EstadoFinancas): Recorrente[] {
+export function detetarRecorrentes(estado: EstadoFinancas, hoje = ''): Recorrente[] {
   const despesas = estado.movimentos.filter((m) => conta(m) && !NAO_AVISAR.has(m.categoria ?? ''))
   const meses = mesesComDados({ ...estado, movimentos: despesas })
   const recentes = new Set(meses.slice(-2))
@@ -126,7 +132,7 @@ export function detetarRecorrentes(estado: EstadoFinancas): Recorrente[] {
     const valor = valores[valores.length - 1]
     const anterior = valores[valores.length - 2]
     const dia = mediana(ordem.map(diaDe))
-    fora.push({ chave, nome: ultimo.comerciante, valor, anterior, subiu: valor - anterior >= 50, dia, proxima: proximaData(ultimo.data, dia), meses: mesesDoGrupo.size })
+    fora.push({ chave, nome: ultimo.comerciante, valor, anterior, subiu: valor - anterior >= 50, dia, proxima: proximaData(ultimo.data, dia, hoje), meses: mesesDoGrupo.size })
   }
   return fora.sort((a, b) => b.valor - a.valor)
 }

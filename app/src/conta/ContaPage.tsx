@@ -3,6 +3,7 @@ import { mensagemDeErro } from '../auth/authErrors'
 import type { DayStore } from '../dados/dayStore'
 import { calcularImc, faltaParaObjetivo, formatarNumero, paraNumero } from '../dados/pesoSono'
 import { formatarData } from '../dados/resumoDia'
+import { textoVersao } from '../versao'
 import { gerarExportacao, lerPerfil, patchDeHoje, pesoInicial, pesoMaisRecente, progresso, validarPalavraPasse, validarPerfil, type Perfil } from './conta'
 
 export type ContaApi = {
@@ -197,6 +198,7 @@ export function ContaPage({ store, hoje, email, horaAgora, api, extra, topo }: P
           <p className="detalhe">Descarrega uma cópia dos teus registos do dia a dia. As Finanças ficam fora desta cópia, cifradas neste computador.</p>
           <div className="acoes"><button type="button" className="secundario" onClick={() => void exportar()}>Exportar cópia (JSON)</button></div>
           <p role="status" className="detalhe">{mensagemExportar}</p>
+          <p className="detalhe versao-app">{textoVersao()}</p>
         </section>
       </div>
     </div>

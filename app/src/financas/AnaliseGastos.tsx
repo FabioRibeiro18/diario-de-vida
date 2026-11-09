@@ -16,7 +16,7 @@ export function AnaliseGastos({ estado, hoje, children }: { estado: EstadoFinanc
   const [todas, setTodas] = useState(false)
   const a = analisarGastos(estado, hoje)
   if (!a) return <>{children}</>
-  const recorrentes = detetarRecorrentes(estado)
+  const recorrentes = detetarRecorrentes(estado, hoje)
   const totalRecorrente = recorrentes.reduce((s, r) => s + r.valor, 0)
   const subiram = recorrentes.filter((r) => r.subiu)
 
