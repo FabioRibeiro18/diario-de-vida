@@ -12,6 +12,9 @@ import { METRICAS, formatarHorasMin, resumoSerie, serie, tendencia } from '../es
 import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../passadeira/passadeira'
 import { eventosDoDia } from './linhaDoTempo'
 import { HUMORES, lerHumor, patchHumor } from './humor'
+import { MascoteCard } from '../mascote/MascoteCard'
+import { sequencia } from '../mascote/mascote'
+import type { KeyValue } from './dayStore'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
 import type { Favorita } from './refeicoes'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
@@ -53,9 +56,11 @@ type Props = {
   favoritas?: Favorita[]
   onFavoritas?: (f: Favorita[]) => void
   painelHoje?: ReactNode
+  /** Mascote no topo da coluna lateral (só no dia de hoje). */
+  mascote?: { storage: KeyValue; onPersonalizar?: () => void }
 }
 
-export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carregarPlano, irPara, metaKcal, favoritas, onFavoritas, painelHoje }: Props) {
+export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carregarPlano, irPara, metaKcal, favoritas, onFavoritas, painelHoje, mascote }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   const [painel, setPainel] = useState<Painel>('dia')
@@ -209,6 +214,13 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
         </main>
 
         <aside className="dia-lateral" aria-label="Progresso">
+          {data === hoje && mascote ? (
+            <MascoteCard
+              storage={mascote.storage}
+              onPersonalizar={mascote.onPersonalizar}
+              estado={{ humor, sono, copos: dia.copos, metaCopos: dia.metaCopos, sequencia: sequencia((d) => store.getDay(d), hoje, somarDias), hora: Number(horaAgora().slice(0, 2)) }}
+            />
+          ) : null}
           {data === hoje ? painelHoje : null}
           <section className="cartao">
             <h3>Como te sentes?</h3>

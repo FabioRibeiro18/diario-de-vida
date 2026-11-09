@@ -7,6 +7,7 @@ import { AparenciaCard } from './conta/AparenciaCard'
 import { ArranqueCard } from './conta/ArranqueCard'
 import { guardarUltimaPagina, lerUltimaPagina } from './conta/aparencia'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
+import { MascoteEditor } from './mascote/MascoteCard'
 import { lerPerfil } from './conta/conta'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
@@ -446,6 +447,7 @@ export default function App() {
             }}
             painelHoje={<><TempoCard hoje={hoje} local={localTempo.nome} carregar={carregarTempo} /><PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} /></>}
             carregarPlano={plano}
+            mascote={{ storage: window.localStorage, onPersonalizar: () => abrir('conta') }}
             ementaDe={(d) => ementaDoDia(listaAtual, d)}
             calcularKcal={calcularKcal} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'trabalho' ? (
@@ -488,6 +490,7 @@ export default function App() {
             api={contaApi}
             extra={(
               <>
+              <MascoteEditor storage={window.localStorage} />
               <AparenciaCard storage={window.localStorage} />
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <TempoLocalCard atual={localTempo} procurar={procurarLocais} onGuardar={guardarLocalTempo} />
