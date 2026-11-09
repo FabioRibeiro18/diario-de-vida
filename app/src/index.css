@@ -63,6 +63,14 @@ button.secundario:disabled { opacity: .35; }
 .painel-linha { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 8px 0; font-weight: 500; text-align: left; color: var(--texto); background: transparent; border-radius: 0; border-top: 1px solid var(--borda); }
 .painel-linha:hover:not(:disabled) { filter: none; color: var(--acento); }
 .painel-linha small { font-weight: 400; color: var(--suave); }
+.tempo-agora { display: flex; align-items: center; gap: 12px; }
+.tempo-agora .valor { margin: 0; }
+.tempo-agora > div > small { color: var(--suave); }
+.tempo-icone { font-size: 34px; line-height: 1; }
+.tempo-dias { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 0; padding: 10px 0 0; list-style: none; border-top: 1px solid var(--borda); }
+.tempo-dias li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
+.tempo-dias small { color: var(--suave); }
+.tempo-dias .tempo-chuva { color: var(--serie); }
 .ementa { display: grid; gap: 8px; }
 .ementa-dia { display: grid; grid-template-columns: minmax(170px, 1fr) 2fr 2fr; gap: 8px; align-items: center; }
 .ementa-dia strong { font-size: 13px; font-weight: 500; }

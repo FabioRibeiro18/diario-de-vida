@@ -32,6 +32,8 @@ import { descricaoSessao, lerPlano } from './passadeira/passadeira'
 import { normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
+import { TempoCard } from './tempo/TempoCard'
+import { pedirTempo } from './tempo/tempo'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
 import { lerFavoritas } from './dados/refeicoes'
@@ -57,6 +59,8 @@ import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
 import { ApagaoCard } from './conta/ApagaoCard'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
+
+const carregarTempo = () => pedirTempo()
 
 type Pagina = 'dia' | 'trabalho' | 'temas' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
@@ -433,7 +437,7 @@ export default function App() {
                 if (error) console.error('Favoritas:', error.message)
               })
             }}
-            painelHoje={<PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} />}
+            painelHoje={<><TempoCard hoje={hoje} carregar={carregarTempo} /><PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} /></>}
             carregarPlano={plano}
             ementaDe={(d) => ementaDoDia(listaAtual, d)}
             calcularKcal={calcularKcal} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
