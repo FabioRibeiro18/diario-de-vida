@@ -9,7 +9,7 @@ import { mesesComDados, resumirMes, type EstadoFinancas } from './movimentos'
 // `meses` e `compras` guardam o que veio da folha, mês a mês
 // Com linhas, o valor do objetivo é sempre a soma delas
 export type LinhaValor = { id: string; nome: string; valor: number }
-export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number>; prazo?: string; parcelas?: LinhaValor[] }
+export type Objetivo = { id: string; nome: string; alvo: number; pct: number; inicial: number; meses?: Record<string, number>; pctMeses?: Record<string, number>; prazo?: string; inicio?: string; parcelas?: LinhaValor[] }
 export type Compra = { mes: string; qtd: number; valor: number }
 export type MesFolha = { mes: string; entradas: number; despesas: number; poupanca: number }
 // O preço guarda-se em euros; isto guarda a cotação de onde veio
@@ -59,7 +59,7 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
     ...(normalizarHistorico(o.historicoAcoes) ? { historicoAcoes: normalizarHistorico(o.historicoAcoes) } : {}),
     ...(normalizarEstimativa(o.estimativa) ? { estimativa: normalizarEstimativa(o.estimativa) } : {}),
     ...(Array.isArray(o.historicoCarteira) ? { historicoCarteira: lista(o.historicoCarteira, (x) => ({ data: texto(x.data), total: numero(x.total), carteira: numero(x.carteira) })) } : {}),
-    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}), ...(Array.isArray(x.parcelas) && x.parcelas.length ? { parcelas: lista(x.parcelas, (p) => ({ id: texto(p.id), nome: texto(p.nome), valor: numero(p.valor) })) } : {}) })),
+    objetivos: lista(o.objetivos, (x) => ({ id: texto(x.id), nome: texto(x.nome), alvo: numero(x.alvo), pct: numero(x.pct), inicial: numero(x.inicial), ...(/^\d{4}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(texto(x.inicio)) ? { inicio: texto(x.inicio) } : {}), ...(x.meses && typeof x.meses === 'object' ? { meses: x.meses as Record<string, number> } : {}), ...(x.pctMeses && typeof x.pctMeses === 'object' ? { pctMeses: x.pctMeses as Record<string, number> } : {}), ...(Array.isArray(x.parcelas) && x.parcelas.length ? { parcelas: lista(x.parcelas, (p) => ({ id: texto(p.id), nome: texto(p.nome), valor: numero(p.valor) })) } : {}) })),
     investimentos: lista(o.investimentos, (x) => ({ id: texto(x.id), nome: texto(x.nome), ticker: texto(x.ticker), pctObjetivo: numero(x.pctObjetivo), qtd: numero(x.qtd), preco: numero(x.preco), precoData: texto(x.precoData), ...(x.foraDaCarteira === true ? { foraDaCarteira: true } : {}), ...(numero(x.precoMedio) > 0 ? { precoMedio: numero(x.precoMedio) } : {}), ...(x.simbolo ? { simbolo: texto(x.simbolo) } : {}), ...(x.cotacaoEm ? { cotacaoEm: texto(x.cotacaoEm) } : {}), ...(x.precoOrigem && typeof x.precoOrigem === 'object' ? { precoOrigem: x.precoOrigem as PrecoOrigem } : {}), ...(Array.isArray(x.compras) ? { compras: lista(x.compras, (c) => ({ mes: texto(c.mes), qtd: numero(c.qtd), valor: numero(c.valor) })) } : {}) })),
     cobrancas: lista(o.cobrancas, (x) => ({ id: texto(x.id), nome: texto(x.nome), valor: numero(x.valor), pagamentos: lista(x.pagamentos, (p) => ({ valor: numero(p.valor), data: texto(p.data) })), ...(x.sentido === 'devo' ? { sentido: 'devo' as const } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(texto(x.prazo)) ? { prazo: texto(x.prazo) } : {}), ...(texto(x.notas) ? { notas: texto(x.notas) } : {}) })),
     desejos: lista(o.desejos, (x) => ({ id: texto(x.id), quem: texto(x.quem), oque: texto(x.oque), site: texto(x.site), qtd: numero(x.qtd), valor: numero(x.valor), prioridade: texto(x.prioridade) })),
@@ -116,7 +116,7 @@ export function adicionarParcela(o: Objetivo, nome: string, valor: number, novoI
 }
 
 // Importar o Budget substitui o que veio da folha, mas o que só existe na app não pode desaparecer:
-// as linhas dos objetivos, os empréstimos criados aqui, os prazos e as notas.
+// as linhas e a data de início dos objetivos, os empréstimos criados aqui, os prazos e as notas.
 export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
   const chave = (s: string) => s.trim().toLowerCase()
   const cobrancasAntes = new Map(anterior.cobrancas.map((c) => [chave(c.nome), c]))
@@ -125,7 +125,9 @@ export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
     ...novo,
     objetivos: novo.objetivos.map((o) => {
       const antes = anterior.objetivos.find((a) => chave(a.nome) === chave(o.nome))
-      return antes?.parcelas?.length ? { ...o, parcelas: antes.parcelas, alvo: alvoDe(antes) } : o
+      // a data de início só existe na app: a folha de cálculo não a tem
+      const comInicio = antes?.inicio ? { ...o, inicio: antes.inicio } : o
+      return antes?.parcelas?.length ? { ...comInicio, parcelas: antes.parcelas, alvo: alvoDe(antes) } : comInicio
     }),
     cobrancas: [
       ...novo.cobrancas.map((c) => {

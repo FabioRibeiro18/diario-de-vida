@@ -46,6 +46,10 @@ const pct = (n: number) => `${PCT.format(n)}%`
 const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : d)
 
 // Aceita 1500 · 1500,50 · 1.500,50 · 1 500 € · 1500.50
+
+const FORMATO_DIA = new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })
+const dataLonga = (d: string) => FORMATO_DIA.format(new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))))
+
 export function lerNumero(s: string): number | null {
   const limpo = s.replace(/\s|€/g, '')
   const semMilhares = limpo.includes(',') ? limpo.replace(/\./g, '') : /^\d{1,3}(\.\d{3})+$/.test(limpo) ? limpo.replace(/\./g, '') : limpo
@@ -496,6 +500,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
               <div className="barra" role="progressbar" aria-label={`Progresso de ${o.nome}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(o.progresso * 100)}><i style={{ width: `${o.progresso * 100}%` }} /></div>
               <p className="valor-objetivo">{euros(o.guardado)} {o.alvo > 0 ? <small>de {euros(o.alvo)}</small> : <small>sem valor definido</small>}</p>
               <dl className="dados-ficha">
+                {o.inicio ? <div><dt>Início</dt><dd>{dataLonga(o.inicio)}</dd></div> : null}
                 <div><dt>Em falta</dt><dd>{o.alvo === 0 ? '—' : o.falta > 0 ? euros(o.falta) : 'Atingido'}</dd></div>
                 <div><dt>No último mês</dt><dd>{euros(o.porMes)}</dd></div>
                 <div><dt>Da poupança</dt><dd>{pct(o.pct)}</dd></div>
@@ -512,6 +517,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                     ? <label>Soma das linhas<input readOnly aria-label={`Objetivo de ${o.nome}, soma das linhas`} value={euros(o.alvo)} /></label>
                     : <label>Objetivo (€)<CampoNumero rotulo={`Objetivo de ${o.nome}`} valor={o.alvo / 100} onMudar={(n) => mudarObjetivo(o.id, { alvo: Math.round(n * 100) })} /></label>}
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
+                  <label>Data de início<input type="date" autoComplete="off" aria-label={`Data de início de ${o.nome}`} value={o.inicio ?? ''} onChange={(e) => mudarObjetivo(o.id, { inicio: e.target.value || undefined })} /></label>
                   <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
                   <label>Guardado até agora (€)<CampoNumero rotulo={`Guardado em ${o.nome}`} valor={o.guardado / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: o.inicial + Math.round(n * 100) - o.guardado })} /></label>
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>

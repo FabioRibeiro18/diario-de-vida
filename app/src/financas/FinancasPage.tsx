@@ -515,9 +515,10 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
 
       {vista === 'movimentos' ? <TodosMovimentos key={pesquisa?.n ?? 0} estado={atual} onMudar={atualizar} textoInicial={pesquisa?.texto} /> : null}
 
-      {vista === 'despesas' ? <AnaliseGastos estado={atual} hoje={hoje} /> : null}
-      {vista === 'despesas' && resumo ? (
-        <>
+      {vista === 'despesas' ? (
+        <AnaliseGastos estado={atual} hoje={hoje}>
+          {resumo ? (
+            <>
           <Lado estado={atual} dados={resumo.despesas} titulo="Para onde foi o dinheiro" ocupado={ocupado} onClassificar={(id, c) => atualizar(classificar(atual, id, c))} onSugerir={() => void sugerirDeNovo()} />
           <section className="cartao">
             <h3>Nova categoria de despesa</h3>
@@ -526,7 +527,9 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
               <button type="submit" className="secundario">Criar</button>
             </form>
           </section>
-        </>
+            </>
+          ) : null}
+        </AnaliseGastos>
       ) : null}
 
       {vista === 'entradas' && resumo ? (
