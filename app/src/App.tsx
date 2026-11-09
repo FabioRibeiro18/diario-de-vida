@@ -394,7 +394,12 @@ export default function App() {
       <nav className="lateral" aria-label="Secções">
         <h1 className="marca">Diário de Vida</h1>
         <button type="button" className="lateral-procurar" onClick={() => setPaletaAberta(true)}>Procurar <kbd>Ctrl K</kbd></button>
-        {seccoesVisiveis.filter((s) => s.id !== 'conta').map((s) => (
+        {seccoesVisiveis.filter((s) => s.id !== 'conta').map((s) => s.id === 'trabalho' ? (
+          // Trabalho fica como subsecção do Dia
+          <div key={s.id} className="lateral-sub" role="group" aria-label="Partes do Dia">
+            <button type="button" className="lateral-item" aria-current={pagina === 'trabalho' ? 'page' : undefined} onClick={() => abrir('trabalho')}>{s.nome}</button>
+          </div>
+        ) : (
           <Fragment key={s.id}>
             <button type="button" className="lateral-item" aria-current={pagina === s.id && s.id !== 'compras' && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' || s.id === 'compras' ? pagina === s.id : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
