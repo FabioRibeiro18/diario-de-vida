@@ -45,6 +45,15 @@ describe('TrabalhoCard', () => {
     expect(guardado).not.toHaveBeenCalled()
   })
 
+  it('marca o dia como folga e conta -8h', async () => {
+    const { guardado } = montar({})
+    await userEvent.setup().selectOptions(screen.getByLabelText('Tipo de dia'), 'folga')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Guardar trabalho' }))
+    expect(guardado).toHaveBeenCalledWith({ workOff: 'folga' })
+    expect(screen.getByText('-8h')).toBeInTheDocument()
+    expect(screen.getByText('Folga')).toBeInTheDocument()
+  })
+
   it('avisa quando a saída é anterior à entrada', () => {
     montar({ workStart: '18:00', workEnd: '09:00' })
     expect(screen.getByText(/não conta para o banco de horas/)).toBeInTheDocument()

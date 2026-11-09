@@ -179,7 +179,7 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
           <div hidden={painel !== 'sono'}><SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /></div>
           <div hidden={painel !== 'trabalho'} className="linhas-cartao">
             <TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} />
-            <TrabalhoHistorico todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} hoje={hoje} onAbrir={setData} />
+            <TrabalhoHistorico todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} hoje={hoje} onAbrir={setData} onMarcar={(datas, patch) => datas.forEach((d) => store.update(d, patch))} />
           </div>
 
           <section className="cartao" hidden={painel !== 'dia'}>

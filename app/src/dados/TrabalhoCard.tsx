@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import type { DayData } from './dayStore'
 import type { DiaDatado } from './pesoSono'
-import { bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
+import { AUSENCIAS, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo, saidaIdeal } from './trabalho'
 
 type Props = {
   dia: DayData
@@ -10,7 +10,7 @@ type Props = {
   onGuardar: (patch: DayData) => void
 }
 
-const CAMPOS = ['workStart', 'workEnd', 'lunchStart', 'lunchEnd', 'workNotes'] as const
+const CAMPOS = ['workOff', 'workStart', 'workEnd', 'lunchStart', 'lunchEnd', 'workNotes'] as const
 type Campo = (typeof CAMPOS)[number]
 
 function lerCampo(dia: DayData, campo: Campo): string {
@@ -30,6 +30,12 @@ function FormTrabalho({ dia, horaAgora, onGuardar }: Omit<Props, 'todosOsDias'>)
 
   return (
     <form className="form-campos" onSubmit={submeter}>
+      <label className="campo-inteiro">Tipo de dia
+        <select name="tipo-dia" value={form.workOff} onChange={(e) => mudar('workOff', e.target.value)}>
+          <option value="">Dia de trabalho</option>
+          {AUSENCIAS.map((a) => <option key={a.valor} value={a.valor}>{a.nome}</option>)}
+        </select>
+      </label>
       <div className="campo-hora">
         <label>Entrada<input name="entrada" type="time" autoComplete="off" value={form.workStart} onChange={(e) => mudar('workStart', e.target.value)} /></label>
         <button type="button" className="secundario" aria-label="Marcar entrada agora" onClick={() => mudar('workStart', horaAgora())}>Agora</button>
@@ -48,7 +54,7 @@ function FormTrabalho({ dia, horaAgora, onGuardar }: Omit<Props, 'todosOsDias'>)
 
 export function TrabalhoCard({ dia, todosOsDias, horaAgora, onGuardar }: Props) {
   const hoje = calcularDia(dia)
-  const ideal = saidaIdeal(dia)
+  const ideal = hoje?.ausencia ? null : saidaIdeal(dia)
   const banco = bancoDeHoras(todosOsDias)
 
   return (
