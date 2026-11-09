@@ -3580,30 +3580,58 @@ const FLOW_STEPS = [
 let activeFlowStep = null;
 
 // ═══════════════════════════════════════════════════════════════════
-// MASCOTE PIXEL ART — REATIVO & PERSONALIZÁVEL
+// MASCOTE GATO-ROBOT (SVG ANIMADO) — REAGE AO HUMOR, PERSONALIZÁVEL, DÁ DICAS
 // ═══════════════════════════════════════════════════════════════════
 
 const MASCOT_KEY = 'dvMascot';
-const MASCOT_DEFAULT = { name: 'Broto', palette: 'teal', accessory: 'none', animate: true };
-const MASCOT_STAGE_NAMES = ['rebento', 'jovem', 'florescer', 'pleno'];
+const MASCOT_DEFAULT_NAME = 'Byte';
+const MASCOT_DEFAULT = { name: MASCOT_DEFAULT_NAME, palette: 'teal', accessory: 'none', animate: true };
 
 const MASCOT_PALETTES = {
-  teal:  { base: '#2dd4bf', light: '#5eead4', dark: '#0f766e', cheek: '#f472b6', glow: '45,212,191' },
-  amber: { base: '#f59e0b', light: '#fcd34d', dark: '#92400e', cheek: '#fb7185', glow: '245,158,11' },
-  rose:  { base: '#f472b6', light: '#f9a8d4', dark: '#9d174d', cheek: '#fda4af', glow: '244,114,182' },
-  sky:   { base: '#60a5fa', light: '#93c5fd', dark: '#1e40af', cheek: '#f472b6', glow: '96,165,250' },
-  moss:  { base: '#84cc16', light: '#bef264', dark: '#3f6212', cheek: '#f59e0b', glow: '132,204,22' },
-  grape: { base: '#a78bfa', light: '#c4b5fd', dark: '#5b21b6', cheek: '#f472b6', glow: '167,139,250' },
+  teal:  { base: '#2dd4bf', light: '#99f6e4', dark: '#0f766e', cheek: '#f472b6', glow: '45,212,191' },
+  amber: { base: '#f59e0b', light: '#fde68a', dark: '#92400e', cheek: '#fb7185', glow: '245,158,11' },
+  rose:  { base: '#f472b6', light: '#fbcfe8', dark: '#9d174d', cheek: '#fda4af', glow: '244,114,182' },
+  sky:   { base: '#60a5fa', light: '#bfdbfe', dark: '#1e40af', cheek: '#f472b6', glow: '96,165,250' },
+  moss:  { base: '#84cc16', light: '#d9f99d', dark: '#3f6212', cheek: '#f59e0b', glow: '132,204,22' },
+  grape: { base: '#a78bfa', light: '#ddd6fe', dark: '#5b21b6', cheek: '#f472b6', glow: '167,139,250' },
 };
 
-const MASCOT_ACCESSORIES = { none: 'Nenhum', hat: 'Chapéu', glasses: 'Óculos', scarf: 'Cachecol', flower: 'Flor' };
+const MASCOT_ACCESSORIES = { none: 'Nenhum', bow: 'Laço', headphones: 'Auscultadores', scarf: 'Cachecol', crown: 'Coroa', glasses: 'Óculos' };
+
+const MASCOT_MOOD_LABELS = {
+  neutral: 'em espera', happy: 'contente', excited: 'animado', sad: 'preocupado contigo',
+  sleepy: 'com sono', thirsty: 'com sede', proud: 'orgulhoso'
+};
+
+const MASCOT_TIPS = [
+  'Bebe um copo de água antes de cada refeição. É o truque mais fácil para chegar à meta.',
+  'Uma caminhada de 10 minutos depois de comer ajuda a digestão e o humor.',
+  'Deita-te à mesma hora todos os dias. O corpo agradece mais do que dormir até tarde ao fim de semana.',
+  'Escreve uma coisa boa do dia, por pequena que seja. Treina o cérebro a reparar nelas.',
+  'Telemóvel fora do quarto 30 minutos antes de dormir: adormeces mais depressa.',
+  'Dia difícil? Respira fundo 4 segundos, segura 4, solta 4. Repete três vezes.',
+  'Divide tarefas grandes em passos de 15 minutos. Começar é a parte mais difícil.',
+  'Luz do sol de manhã acerta o relógio interno e dá mais energia à tarde.',
+  'Levanta-te e alonga-te a cada hora de ecrã. Os teus olhos e as costas agradecem.',
+  'Prepara a roupa e a lancheira à noite: menos decisões de manhã.',
+  'Registar o dia, mesmo pouco, mantém a sequência viva. Até 2 dias de pausa não contam.',
+  'Fala com alguém de quem gostas hoje. Uma mensagem curta já conta.',
+];
+let _mascotTipIdx = -1;
+let _mascotShowingTip = false;
 
 function getMascotConfig() {
+  let cfg;
   try {
-    return Object.assign({}, MASCOT_DEFAULT, JSON.parse(localStorage.getItem(MASCOT_KEY) || '{}'));
+    cfg = Object.assign({}, MASCOT_DEFAULT, JSON.parse(localStorage.getItem(MASCOT_KEY) || '{}'));
   } catch (e) {
-    return Object.assign({}, MASCOT_DEFAULT);
+    cfg = Object.assign({}, MASCOT_DEFAULT);
   }
+  // Migração do Broto (mascote antigo): nome por omissão e acessórios que já não existem.
+  if (!cfg.name || cfg.name === 'Broto') cfg.name = MASCOT_DEFAULT_NAME;
+  if (!(cfg.accessory in MASCOT_ACCESSORIES)) cfg.accessory = 'none';
+  if (!MASCOT_PALETTES[cfg.palette]) cfg.palette = 'teal';
+  return cfg;
 }
 function saveMascotConfig(cfg) {
   try { localStorage.setItem(MASCOT_KEY, JSON.stringify(cfg)); } catch (e) {}
@@ -3630,12 +3658,26 @@ function mascotTotalDays() {
   try { return Object.keys(DB).filter(k => DB[k] && DB[k].savedAt).length; } catch (e) { return 0; }
 }
 
-function mascotStage() {
-  const score = Math.max(mascotStreak(), Math.min(mascotTotalDays(), 30));
-  if (score >= 30) return 4;
-  if (score >= 14) return 3;
-  if (score >= 3) return 2;
-  return 1;
+// Humor do dia: 1 (muito mau) … 5 (excelente), ou 0 se não houver registo.
+function mascotMoodScore(today) {
+  // 1.º o cartão "Humor" da página inicial (mesma escala 1–5), depois o humor do trabalho.
+  try {
+    const e = (typeof hxMoodFor === 'function') ? hxMoodFor(TODAY) : null;
+    const v = e ? Number(e.mood) : 0;
+    if (v >= 1 && v <= 5) return v;
+  } catch (e) {}
+  let raw = '';
+  try {
+    const el = document.getElementById('workMood');
+    raw = (el && el.value) || today.workMood || today.selectedMood || (typeof selectedMood === 'string' ? selectedMood : '') || '';
+  } catch (e) {}
+  if (!raw) return 0;
+  if (/😫|😢|stressante/.test(raw)) return 1;
+  if (/😕|Difícil/.test(raw)) return 2;
+  if (/😐|Normal/.test(raw)) return 3;
+  if (/😊|🙂|Produtivo/.test(raw)) return 4;
+  if (/🚀|😄|🤩|Excelente/.test(raw)) return 5;
+  return 0;
 }
 
 function getMascotReaction() {
@@ -3679,176 +3721,130 @@ function getMascotReaction() {
     }
   } catch (e) {}
 
+  const mood = mascotMoodScore(today);
   const streak = mascotStreak();
   const hour = new Date().getHours();
   let expression = 'neutral';
   let text = '';
 
-  if (sleepH > 0 && sleepH < 6.5) {
+  if (mood && mood <= 2) {
+    expression = 'sad';
+    text = mood === 1
+      ? 'Dia pesado, não foi? Estou aqui contigo. Faz uma pausa, bebe água e respira fundo. Amanhã é outro dia. 🤖💙'
+      : 'Parece que hoje custou um bocadinho. Já conseguiste muito. Que tal uma pausa curta só para ti?';
+  } else if (sleepH > 0 && sleepH < 6.5) {
     expression = 'sleepy';
-    text = `Dormiste só ${sleepH.toFixed(1)}h… hoje vou devagar contigo. Se puderes, deita-te mais cedo.`;
+    text = `Dormiste só ${sleepH.toFixed(1)}h… as minhas baterias também estão em baixo. Hoje vamos com calma e deita-te mais cedo.`;
+  } else if (mood === 5) {
+    expression = 'excited';
+    text = 'Dia excelente! Os meus circuitos estão a brilhar. 🚀 Aponta o que correu bem para repetires.';
   } else if (hour >= 10 && wc < Math.ceil(wg * 0.5)) {
     expression = 'thirsty';
-    text = `Tenho sede! Só ${wc} de ${wg} copos de água. Bebe um gole por mim? 💧`;
+    text = `Preciso de óleo… quer dizer, de água! Só ${wc} de ${wg} copos. Bebes um comigo? 💧`;
   } else if (streak >= 7) {
     expression = 'proud';
-    text = `${streak} dias seguidos a registar! Estou a crescer contigo — continua assim. 🌱`;
-  } else if (flowPct >= 60 || wc >= wg || sleepH >= 7) {
+    text = `${streak} dias seguidos a registar! Sistema a 100% — continua assim. ⚡`;
+  } else if (mood === 4 || flowPct >= 60 || wc >= wg || sleepH >= 7) {
     expression = 'happy';
-    if (flowPct >= 60) text = `Já tens ${flowPct}% do dia preenchido. Que organização!`;
+    if (mood === 4) text = 'Dia produtivo! Ronrono de satisfação ativado. 😺';
+    else if (flowPct >= 60) text = `Já tens ${flowPct}% do dia preenchido. Que organização!`;
     else if (wc >= wg) text = `Meta de água batida (${wc}/${wg})! Estou orgulhoso.`;
     else text = `Dormiste ${sleepH.toFixed(1)}h — bem! Hoje rende mais.`;
   } else {
     expression = 'neutral';
-    text = 'Olá! Ainda há pouco registado hoje. Começa pela água ou por uma refeição?';
+    text = mood === 3
+      ? 'Dia normal, e está tudo bem com isso. Toca-me para uma dica.'
+      : 'Olá! Ainda há pouco registado hoje. Como te sentes? Toca-me para uma dica.';
   }
 
-  return { expression, text, waterCount: wc, waterGoal: wg, sleepH, streak, flowPct, stage: mascotStage(), name: cfg.name || 'Broto' };
+  return { expression, text, mood, waterCount: wc, waterGoal: wg, sleepH, streak, flowPct, name: cfg.name };
 }
 
-function _mRect(x, y, w, h, fill, cls, opacity) {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"`
-    + (cls ? ` class="${cls}"` : '')
-    + (opacity != null ? ` opacity="${opacity}"` : '')
-    + '/>';
-}
+// ── Desenho (viewBox 0 0 120 120) ──────────────────────────────────
 
-function _mLeaves(stage) {
-  const gd = '#15803d', gl = '#4ade80', gb = '#22c55e';
-  let s = '<g class="m-leaf">';
-  if (stage >= 2) {
-    // folha esquerda
-    s += _mRect(2, 7, 5, 1, gd) + _mRect(3, 6, 4, 1, gd) + _mRect(2, 8, 4, 1, gd);
-    s += _mRect(3, 7, 3, 1, gl) + _mRect(4, 6, 2, 1, gb) + _mRect(3, 8, 2, 1, gb);
-    // folha direita (espelhada)
-    s += _mRect(17, 7, 5, 1, gd) + _mRect(17, 6, 4, 1, gd) + _mRect(18, 8, 4, 1, gd);
-    s += _mRect(18, 7, 3, 1, gl) + _mRect(18, 6, 2, 1, gb) + _mRect(19, 8, 2, 1, gb);
-    // ligação das folhas ao corpo
-    s += _mRect(6, 8, 2, 1, gd) + _mRect(6, 8, 1, 1, gb);
-    s += _mRect(16, 8, 2, 1, gd) + _mRect(17, 8, 1, 1, gb);
-  } else {
-    // rebento: folhas pequenas
-    s += _mRect(3, 7, 4, 1, gd) + _mRect(4, 6, 3, 1, gd) + _mRect(3, 8, 3, 1, gd);
-    s += _mRect(4, 7, 2, 1, gl) + _mRect(4, 6, 1, 1, gb);
-    s += _mRect(17, 7, 4, 1, gd) + _mRect(17, 6, 3, 1, gd) + _mRect(18, 8, 3, 1, gd);
-    s += _mRect(18, 7, 2, 1, gl) + _mRect(19, 6, 1, 1, gb);
-    s += _mRect(6, 8, 2, 1, gd) + _mRect(16, 8, 2, 1, gd);
+function _mEyes(expression, c) {
+  const L = 47, R = 73, Y = 53;
+  const arc = (x) => `<path d="M${x - 6} ${Y + 3} Q${x} ${Y - 5} ${x + 6} ${Y + 3}" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
+  const star = (x) => `<path d="M${x} ${Y - 7} L${x + 2} ${Y - 2} L${x + 7} ${Y} L${x + 2} ${Y + 2} L${x} ${Y + 7} L${x - 2} ${Y + 2} L${x - 7} ${Y} L${x - 2} ${Y - 2}Z" fill="${c}"/>`;
+  const pill = (x, h) => `<rect x="${x - 4}" y="${Y - h / 2}" width="8" height="${h}" rx="4" fill="${c}"/>`;
+  switch (expression) {
+    case 'happy':
+    case 'proud':
+      return arc(L) + arc(R);
+    case 'excited':
+      return '<g class="m-twinkle">' + star(L) + star(R) + '</g>';
+    case 'sleepy':
+      return `<path d="M${L - 6} ${Y + 1} Q${L} ${Y + 5} ${L + 6} ${Y + 1}M${R - 6} ${Y + 1} Q${R} ${Y + 5} ${R + 6} ${Y + 1}" stroke="${c}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    case 'thirsty':
+      return `<circle cx="${L}" cy="${Y}" r="4.5" stroke="${c}" stroke-width="3" fill="none"/><circle cx="${R}" cy="${Y}" r="4.5" stroke="${c}" stroke-width="3" fill="none"/>`;
+    case 'sad':
+      return '<g class="m-eyes">' + pill(L, 9) + pill(R, 9) + '</g>'
+        + `<path d="M${L - 7} ${Y - 6} L${L + 4} ${Y - 10}M${R + 7} ${Y - 6} L${R - 4} ${Y - 10}" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`
+        + `<path class="m-tear" d="M${L - 2} ${Y + 7} q2 4 0 6 q-2 -2 0 -6Z" fill="#7dd3fc"/>`;
+    default:
+      return '<g class="m-eyes">' + pill(L, 12) + pill(R, 12) + '</g>';
   }
-  s += '</g>';
-
-  // caule
-  s += _mRect(11, 6, 2, 2, '#8b5e3c') + _mRect(11, 6, 1, 2, '#a16207');
-  if (stage < 2) {
-    s += _mRect(10, 5, 4, 1, gd) + _mRect(11, 5, 2, 1, gb);
-  }
-  if (stage >= 2) {
-    s += _mRect(11, 4, 2, 4, '#8b5e3c');
-    if (stage === 2) {
-      s += _mRect(11, 1, 2, 1, gd) + _mRect(10, 2, 4, 2, gd) + _mRect(11, 4, 2, 1, gd);
-      s += _mRect(11, 2, 2, 2, gb) + _mRect(11, 3, 2, 1, gl);
-    } else if (stage === 3) {
-      // ramo lateral com botão dourado
-      s += _mRect(12, 4, 4, 1, '#8b5e3c');
-      s += _mRect(16, 4, 2, 1, gd);
-      s += _mRect(16, 1, 2, 3, '#f59e0b');
-      s += _mRect(16, 2, 1, 1, '#fcd34d');
-    } else {
-      // flor aberta no topo (5 pétalas + centro)
-      s += _mRect(11, 0, 2, 2, '#f472b6');
-      s += _mRect(9, 2, 2, 2, '#f472b6');
-      s += _mRect(13, 2, 2, 2, '#f472b6');
-      s += _mRect(11, 4, 2, 2, '#f472b6');
-      s += _mRect(11, 2, 2, 2, '#fcd34d');
-    }
-  }
-  return s;
 }
 
-function _mBody(pal) {
-  let s = '';
-  const outlineRows = [[8, 8, 8], [9, 6, 12], [10, 5, 14], [11, 5, 14], [12, 5, 14], [13, 5, 14], [14, 5, 14], [15, 5, 14], [16, 6, 12], [17, 7, 10], [18, 8, 8]];
-  outlineRows.forEach(([y, x, w]) => { s += _mRect(x, y, w, 1, pal.dark); });
-  const innerRows = [[9, 7, 10], [10, 6, 12], [11, 6, 12], [12, 6, 12], [13, 6, 12], [14, 6, 12], [15, 6, 12], [16, 7, 10], [17, 8, 8], [18, 9, 6]];
-  innerRows.forEach(([y, x, w]) => { s += _mRect(x, y, w, 1, pal.base); });
-  // barriga
-  s += _mRect(8, 14, 8, 2, pal.light, null, 0.35);
-  s += _mRect(9, 16, 6, 1, pal.light, null, 0.2);
-  // pés
-  s += _mRect(7, 19, 3, 2, pal.dark) + _mRect(14, 19, 3, 2, pal.dark);
-  s += _mRect(8, 19, 1, 1, pal.base) + _mRect(15, 19, 1, 1, pal.base);
-  return s;
+function _mMouth(expression, c) {
+  switch (expression) {
+    case 'excited':
+      return `<path d="M53 62 Q60 71 67 62Z" fill="${c}"/>`;
+    case 'sad':
+      return `<path d="M54 67 Q60 62 66 67" stroke="${c}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
+    case 'thirsty':
+      return `<ellipse cx="60" cy="65" rx="3" ry="3.5" fill="${c}"/>`;
+    case 'sleepy':
+      return `<path d="M56 65 L64 65" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`;
+    default:
+      return `<path d="M53 63 Q56.5 67 60 63 Q63.5 67 67 63" stroke="${c}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
 }
 
-function _mFace(expression, pal) {
-  const eye = '#0b1220', white = '#f8fafc';
-  let s = '';
+function _mAccessoryBack(acc, pal) {
+  if (acc === 'headphones') {
+    return `<path d="M20 50 Q18 6 60 6 Q102 6 100 50" stroke="#1f2937" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+  }
+  return '';
+}
 
+function _mAccessoryFront(acc, pal) {
+  switch (acc) {
+    case 'bow':
+      return '<g transform="translate(60 80)">'
+        + '<path d="M0 0 L-13 -7 Q-16 0 -13 7Z M0 0 L13 -7 Q16 0 13 7Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>'
+        + '<circle r="3.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/></g>';
+    case 'headphones':
+      return `<rect x="12" y="42" width="12" height="22" rx="5" fill="${pal.dark}" stroke="#1f2937" stroke-width="2.5"/>`
+        + `<rect x="96" y="42" width="12" height="22" rx="5" fill="${pal.dark}" stroke="#1f2937" stroke-width="2.5"/>`
+        + `<circle cx="18" cy="53" r="2.5" fill="${pal.light}" class="m-led"/><circle cx="102" cy="53" r="2.5" fill="${pal.light}" class="m-led"/>`;
+    case 'scarf':
+      return '<rect x="34" y="75" width="52" height="9" rx="4.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/>'
+        + '<path d="M72 80 L80 98 L71 99 L66 82Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>'
+        + '<path d="M38 79 H82" stroke="#fca5a5" stroke-width="1.2" stroke-dasharray="3 3"/>';
+    case 'crown':
+      return '<path d="M45 25 L45 11 L52.5 18 L60 7 L67.5 18 L75 11 L75 25Z" fill="#fbbf24" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/>'
+        + '<circle cx="60" cy="19" r="2.5" fill="#ef4444"/>';
+    case 'glasses':
+      return '<g fill="rgba(186,230,253,0.12)" stroke="#e2e8f0" stroke-width="2.2">'
+        + '<circle cx="47" cy="53" r="10"/><circle cx="73" cy="53" r="10"/></g>'
+        + '<path d="M57 52 Q60 49 63 52" stroke="#e2e8f0" stroke-width="2.2" fill="none"/>';
+    default:
+      return '';
+  }
+}
+
+function _mEffects(expression, pal) {
   if (expression === 'sleepy') {
-    s += _mRect(8, 12, 2, 1, eye) + _mRect(14, 12, 2, 1, eye);
-    s += _mRect(10, 15, 4, 1, eye);
-  } else if (expression === 'thirsty') {
-    s += _mRect(8, 11, 2, 2, eye) + _mRect(14, 11, 2, 2, eye);
-    s += _mRect(8, 11, 1, 1, white) + _mRect(14, 11, 1, 1, white);
-    s += _mRect(11, 14, 2, 2, eye);
-    s += _mRect(18, 10, 1, 1, '#60a5fa') + _mRect(17, 11, 2, 1, '#60a5fa') + _mRect(18, 12, 1, 1, '#60a5fa');
-  } else if (expression === 'proud') {
-    s += _mRect(8, 12, 1, 1, eye) + _mRect(9, 11, 1, 1, eye);
-    s += _mRect(14, 11, 1, 1, eye) + _mRect(15, 12, 1, 1, eye);
-    s += _mRect(10, 14, 4, 1, eye) + _mRect(9, 13, 1, 1, eye) + _mRect(14, 13, 1, 1, eye);
-  } else if (expression === 'happy') {
-    s += _mRect(8, 11, 2, 2, eye) + _mRect(14, 11, 2, 2, eye);
-    s += _mRect(8, 11, 1, 1, white) + _mRect(14, 11, 1, 1, white);
-    s += _mRect(10, 14, 4, 1, eye) + _mRect(9, 13, 1, 1, eye) + _mRect(14, 13, 1, 1, eye);
-  } else {
-    s += _mRect(8, 11, 2, 2, eye) + _mRect(14, 11, 2, 2, eye);
-    s += _mRect(8, 11, 1, 1, white) + _mRect(14, 11, 1, 1, white);
-    s += _mRect(10, 15, 4, 1, eye);
+    return '<g class="m-zzz" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-weight="700">'
+      + '<text x="96" y="26" font-size="11">z</text><text x="104" y="16" font-size="8">z</text></g>';
   }
-
-  // bochechas
-  s += _mRect(6, 13, 1, 2, pal.cheek, null, 0.75);
-  s += _mRect(17, 13, 1, 2, pal.cheek, null, 0.75);
-  return s;
-}
-
-function _mAccessory(acc) {
-  let s = '';
-  if (acc === 'hat') {
-    s += _mRect(8, 2, 8, 1, '#92400e') + _mRect(8, 2, 1, 4, '#92400e') + _mRect(15, 2, 1, 4, '#92400e');
-    s += _mRect(9, 3, 6, 3, '#f59e0b') + _mRect(8, 5, 8, 1, '#92400e');
-    s += _mRect(4, 6, 16, 1, '#b45309') + _mRect(5, 7, 14, 1, '#f59e0b');
-  } else if (acc === 'glasses') {
-    const f = '#0b1220';
-    s += _mRect(6, 10, 4, 1, f) + _mRect(6, 13, 4, 1, f) + _mRect(6, 10, 1, 4, f) + _mRect(9, 10, 1, 4, f);
-    s += _mRect(14, 10, 4, 1, f) + _mRect(14, 13, 4, 1, f) + _mRect(14, 10, 1, 4, f) + _mRect(17, 10, 1, 4, f);
-    s += _mRect(10, 11, 4, 1, f);
-    s += _mRect(7, 11, 2, 2, '#60a5fa', null, 0.22) + _mRect(15, 11, 2, 2, '#60a5fa', null, 0.22);
-  } else if (acc === 'scarf') {
-    s += _mRect(5, 16, 14, 2, '#dc2626') + _mRect(5, 17, 14, 1, '#b91c1c');
-    s += _mRect(17, 18, 3, 1, '#dc2626') + _mRect(18, 19, 2, 2, '#b91c1c');
-  } else if (acc === 'flower') {
-    // flor de 5 pétalas na folha esquerda
-    s += _mRect(4, 5, 2, 2, '#f472b6');
-    s += _mRect(4, 9, 2, 2, '#f472b6');
-    s += _mRect(2, 7, 2, 2, '#f472b6');
-    s += _mRect(6, 7, 2, 2, '#f472b6');
-    s += _mRect(4, 7, 2, 2, '#fbbf24');
+  if (expression === 'proud' || expression === 'excited') {
+    const sp = (x, y, s) => `<path d="M${x} ${y - s} L${x + s * 0.3} ${y - s * 0.3} L${x + s} ${y} L${x + s * 0.3} ${y + s * 0.3} L${x} ${y + s} L${x - s * 0.3} ${y + s * 0.3} L${x - s} ${y} L${x - s * 0.3} ${y - s * 0.3}Z" fill="#fcd34d"/>`;
+    return '<g class="m-spark">' + sp(12, 22, 6) + sp(108, 34, 5) + sp(102, 92, 4) + '</g>';
   }
-  return s;
-}
-
-function _mEffects(expression) {
-  if (expression === 'sleepy') {
-    return '<g class="m-zzz">'
-      + _mRect(18, 5, 1, 1, '#94a3b8') + _mRect(19, 6, 1, 1, '#94a3b8')
-      + _mRect(17, 6, 2, 1, '#94a3b8') + _mRect(17, 7, 2, 1, '#94a3b8')
-      + '</g>';
-  }
-  if (expression === 'proud') {
-    return '<g class="m-spark">'
-      + _mRect(3, 4, 1, 3, '#fcd34d') + _mRect(2, 5, 3, 1, '#fcd34d')
-      + _mRect(20, 9, 1, 3, '#fcd34d') + _mRect(19, 10, 3, 1, '#fcd34d')
-      + '</g>';
+  if (expression === 'thirsty') {
+    return '<path class="m-drop" d="M104 24 q6 9 0 13 q-6 -4 0 -13Z" fill="#60a5fa"/>';
   }
   return '';
 }
@@ -3861,15 +3857,44 @@ function renderMascotSVG(opts) {
   opts = opts || {};
   const cfg = opts.cfg || getMascotConfig();
   const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
-  const stage = opts.stage || mascotStage();
   const expression = opts.expression || getMascotReaction().expression;
   const animate = opts.animate !== false && cfg.animate !== false;
+  const acc = cfg.accessory;
+  const line = `stroke="${pal.dark}" stroke-width="3" stroke-linejoin="round"`;
+  const led = pal.light;
 
-  const art = _mLeaves(stage) + _mBody(pal) + _mFace(expression, pal) + _mAccessory(cfg.accessory);
+  // cauda articulada
+  const tail = `<g class="m-tail"><path d="M80 96 Q100 98 100 84 Q100 72 108 70" stroke="${pal.dark}" stroke-width="9" fill="none" stroke-linecap="round"/>`
+    + `<path d="M80 96 Q100 98 100 84 Q100 72 108 70" stroke="${pal.base}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-dasharray="5 3"/>`
+    + `<circle cx="108" cy="70" r="4" fill="${led}" class="m-led"/></g>`;
 
-  return `<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="mascot-svg${animate ? ' m-anim' : ''}" role="img" aria-label="Mascote ${_mEsc(cfg.name || 'Broto')}">`
+  // corpo
+  const body = `<rect x="38" y="76" width="44" height="30" rx="13" fill="${pal.base}" ${line}/>`
+    + `<rect x="49" y="84" width="22" height="14" rx="5" fill="#0b1220" opacity="0.88"/>`
+    + `<path class="m-heart" d="M60 95 L55 90 Q53 87 56 86 Q58.5 85.5 60 88 Q61.5 85.5 64 86 Q67 87 65 90Z" fill="${pal.cheek}"/>`
+    + `<ellipse cx="34" cy="90" rx="5" ry="8" fill="${pal.base}" ${line}/>`
+    + `<ellipse cx="86" cy="90" rx="5" ry="8" fill="${pal.base}" ${line}/>`
+    + `<rect x="42" y="102" width="14" height="8" rx="4" fill="${pal.dark}"/>`
+    + `<rect x="64" y="102" width="14" height="8" rx="4" fill="${pal.dark}"/>`;
+
+  // cabeça: orelhas, antena, ecrã, bigodes
+  const ears = `<g class="m-ear-l"><path d="M27 40 L33 10 L53 28Z" fill="${pal.base}" ${line}/><path d="M32 33 L35 18 L46 28Z" fill="${pal.light}" opacity="0.7"/></g>`
+    + `<g class="m-ear-r"><path d="M93 40 L87 10 L67 28Z" fill="${pal.base}" ${line}/><path d="M88 33 L85 18 L74 28Z" fill="${pal.light}" opacity="0.7"/></g>`;
+  const antenna = acc === 'crown' ? '' : `<path d="M60 26 V15" stroke="${pal.dark}" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="12" r="4" fill="${led}" class="m-led"/>`;
+  const head = `<rect x="22" y="26" width="76" height="54" rx="22" fill="${pal.base}" ${line}/>`
+    + `<path d="M34 32 Q60 27 86 32" stroke="${pal.light}" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>`
+    + `<rect x="32" y="38" width="56" height="34" rx="12" fill="#0b1220"/>`
+    + `<rect x="35" y="40" width="50" height="3" rx="1.5" fill="#ffffff" opacity="0.06"/>`;
+  const whiskers = `<g stroke="${pal.dark}" stroke-width="2" stroke-linecap="round"><path d="M22 58 L9 54M22 64 L9 66M98 58 L111 54M98 64 L111 66"/></g>`;
+  const cheeks = `<ellipse cx="38" cy="64" rx="3.5" ry="2.2" fill="${pal.cheek}" opacity="0.6"/><ellipse cx="82" cy="64" rx="3.5" ry="2.2" fill="${pal.cheek}" opacity="0.6"/>`;
+
+  const art = _mAccessoryBack(acc, pal) + tail + body + ears + antenna + head + whiskers
+    + `<g class="m-face">${_mEyes(expression, led)}${_mMouth(expression, led)}</g>` + cheeks
+    + _mAccessoryFront(acc, pal);
+
+  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" class="mascot-svg m-${expression}${animate ? ' m-anim' : ''}" role="img" aria-label="Mascote ${_mEsc(cfg.name)}">`
     + `<g class="m-bob">${art}</g>`
-    + _mEffects(expression)
+    + _mEffects(expression, pal)
     + '</svg>';
 }
 
@@ -3882,14 +3907,15 @@ function renderMascot() {
   const reaction = getMascotReaction();
 
   stageEl.style.setProperty('--mascot-glow', pal.glow);
-  stageEl.innerHTML = renderMascotSVG({ cfg, stage: reaction.stage, expression: reaction.expression });
+  stageEl.innerHTML = renderMascotSVG({ cfg, expression: reaction.expression });
 
   const nameEl = document.getElementById('mascotNameTop');
   if (nameEl) nameEl.textContent = reaction.name;
 
   const stageLabel = document.getElementById('mascotStageLabel');
-  if (stageLabel) stageLabel.textContent = 'fase ' + reaction.stage + ' · ' + (MASCOT_STAGE_NAMES[reaction.stage - 1] || '');
+  if (stageLabel) stageLabel.textContent = MASCOT_MOOD_LABELS[reaction.expression] || '';
 
+  _mascotShowingTip = false;
   const bubble = document.getElementById('mascotBubble');
   if (bubble) bubble.textContent = reaction.text;
 
@@ -3898,10 +3924,26 @@ function renderMascot() {
     meta.innerHTML = '<span>' + reaction.streak + ' dias seguidos</span>'
       + '<span>' + reaction.waterCount + '/' + reaction.waterGoal + ' água</span>'
       + '<span>' + (reaction.sleepH ? reaction.sleepH.toFixed(1) + 'h sono' : '— sono') + '</span>'
-      + '<span>' + reaction.flowPct + '% rotina</span>';
+      + '<span>' + reaction.flowPct + '% rotina</span>'
+      + '<span>' + (['— humor', '😞 humor', '🙁 humor', '😐 humor', '🙂 humor', '😄 humor'][reaction.mood] || '— humor') + '</span>';
   }
 
   renderMascotSettingsPreview();
+}
+
+// Tocar no mascote: dá uma dica nova e salta; tocar outra vez avança para a seguinte.
+function mascotNextTip() {
+  const bubble = document.getElementById('mascotBubble');
+  if (!bubble) return;
+  _mascotTipIdx = (_mascotTipIdx + 1 + Math.floor(Math.random() * (MASCOT_TIPS.length - 1))) % MASCOT_TIPS.length;
+  _mascotShowingTip = true;
+  bubble.textContent = '💡 ' + MASCOT_TIPS[_mascotTipIdx];
+  const svg = document.querySelector('#mascotStage .mascot-svg');
+  if (svg && svg.classList.contains('m-anim')) {
+    svg.classList.remove('m-hop');
+    void svg.getBoundingClientRect();
+    svg.classList.add('m-hop');
+  }
 }
 
 function renderMascotSettingsPreview() {
@@ -3913,13 +3955,13 @@ function renderMascotSettingsPreview() {
   const reaction = getMascotReaction();
 
   el.style.setProperty('--mascot-glow', pal.glow);
-  el.innerHTML = renderMascotSVG({ cfg, stage: reaction.stage, expression: reaction.expression });
+  el.innerHTML = renderMascotSVG({ cfg, expression: reaction.expression });
 }
 
 function initMascotSettings() {
   const cfg = getMascotConfig();
   const nameInput = document.getElementById('mascotNameInput');
-  if (nameInput) nameInput.value = cfg.name || 'Broto';
+  if (nameInput) nameInput.value = cfg.name;
 
   const anim = document.getElementById('mascotAnimateToggle');
   if (anim) anim.checked = cfg.animate !== false;
@@ -3960,7 +4002,7 @@ function saveMascotOptions() {
   const cfg = getMascotConfig();
   const nameInput = document.getElementById('mascotNameInput');
   const anim = document.getElementById('mascotAnimateToggle');
-  cfg.name = ((nameInput && nameInput.value) || '').trim().slice(0, 20) || 'Broto';
+  cfg.name = ((nameInput && nameInput.value) || '').trim().slice(0, 20) || MASCOT_DEFAULT_NAME;
   cfg.animate = anim ? anim.checked : true;
   saveMascotConfig(cfg);
 
@@ -4006,7 +4048,7 @@ function exportMascotPNG(size) {
   const cfg = getMascotConfig();
   const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
   const reaction = getMascotReaction();
-  const svg = renderMascotSVG({ cfg, stage: reaction.stage, expression: reaction.expression, animate: false })
+  const svg = renderMascotSVG({ cfg, expression: reaction.expression, animate: false })
     .replace('<svg ', `<svg width="${size}" height="${size}" `);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -5228,7 +5270,7 @@ async function loadSheetsUrlFromCloud() {
 }
 
 // ── VERSÃO DA APP E ATUALIZAÇÃO FORÇADA (limpa a cache do service worker; não apaga registos) ──
-var APP_VERSION = '2026.11.05.3';
+var APP_VERSION = '2026.11.09.1';
 var APP_BUILT = '5 nov 2026';
 (function() {
   const el = document.getElementById('appVersionLabel');
@@ -8705,6 +8747,7 @@ function hxMetaUpdate() {
       var info = e ? hxMoodInfo(e.mood) : null;
       m.textContent = info ? (info.emoji + ' ' + info.label) : 'como te sentes?';
     }
+    if (typeof renderMascot === 'function') { renderMascot(); }
   } catch (err) {}
 }
 

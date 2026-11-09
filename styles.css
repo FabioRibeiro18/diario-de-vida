@@ -1894,16 +1894,35 @@ canvas { display:block; width:100% !important; max-width:100%; }
 .mascot-meta > span { white-space: nowrap; }
 .mascot-meta > span + span::before { content: '·'; margin-right: 6px; opacity: 0.45; }
 .mascot-dot { opacity: 0.45; }
-@keyframes mascotBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2.5px); } }
-@keyframes mascotSway { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-@keyframes mascotZzz { 0% { opacity: 0; transform: translate(0,0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(5px,-7px); } }
-@keyframes mascotTwinkle { 0%,100% { opacity: 0.35; } 50% { opacity: 1; } }
+.mascot-tap { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; -webkit-tap-highlight-color: transparent; }
+.mascot-tap:hover .mascot-svg { filter: drop-shadow(0 0 6px rgba(var(--mascot-glow,45,212,191),0.45)); }
+@keyframes mascotBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes mascotTail { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg); } }
+@keyframes mascotBlink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes mascotEar { 0%,88%,100% { transform: rotate(0); } 91% { transform: rotate(-9deg); } 94% { transform: rotate(3deg); } }
+@keyframes mascotLed { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+@keyframes mascotHeart { 0%,100% { transform: scale(1); } 15% { transform: scale(1.25); } 30% { transform: scale(1); } 45% { transform: scale(1.18); } }
+@keyframes mascotZzz { 0% { opacity: 0; transform: translate(0,0); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate(8px,-12px); } }
+@keyframes mascotTwinkle { 0%,100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
+@keyframes mascotFall { 0% { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(9px); } }
+@keyframes mascotHop { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-10%) scale(1.04, 0.96); } 55% { transform: translateY(0) scale(1.05, 0.95); } }
 .m-anim .m-bob { animation: mascotBob 3.4s ease-in-out infinite; }
-.m-anim .m-leaf { animation: mascotSway 4.2s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom center; }
+.m-anim .m-tail { animation: mascotTail 2.6s ease-in-out infinite; transform-box: view-box; transform-origin: 80px 96px; }
+.m-anim .m-eyes { animation: mascotBlink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim .m-ear-l { animation: mascotEar 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 70% 100%; }
+.m-anim .m-led { animation: mascotLed 1.8s ease-in-out infinite; }
+.m-anim .m-heart { animation: mascotHeart 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim.m-sad .m-heart, .m-anim.m-sleepy .m-heart { animation-duration: 2.8s; }
+.m-anim.m-excited .m-bob { animation-duration: 1.4s; }
+.m-anim.m-excited .m-tail { animation-duration: 0.9s; }
+.m-anim.m-sleepy .m-bob { animation-duration: 5s; }
 .m-anim .m-zzz { animation: mascotZzz 2.8s ease-in-out infinite; }
-.m-anim .m-spark { animation: mascotTwinkle 1.9s ease-in-out infinite; }
+.m-anim .m-spark, .m-anim .m-twinkle { animation: mascotTwinkle 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim .m-tear, .m-anim .m-drop { animation: mascotFall 2.4s ease-in infinite; }
+.mascot-svg.m-hop { animation: mascotHop 0.55s ease-out; }
 @media (prefers-reduced-motion: reduce) {
-  .m-anim .m-bob, .m-anim .m-leaf, .m-anim .m-zzz, .m-anim .m-spark { animation: none; }
+  .m-anim .m-bob, .m-anim .m-tail, .m-anim .m-eyes, .m-anim .m-ear-l, .m-anim .m-led, .m-anim .m-heart,
+  .m-anim .m-zzz, .m-anim .m-spark, .m-anim .m-twinkle, .m-anim .m-tear, .m-anim .m-drop, .mascot-svg.m-hop { animation: none; }
 }
 
 /* ── OVERVIEW: MASCOTE ── */
