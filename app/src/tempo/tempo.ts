@@ -1,15 +1,38 @@
-// O tempo em Lisboa, pela Open-Meteo (gratuita, sem chave).
+// O tempo na localidade escolhida (Lisboa por omissão), pela Open-Meteo (gratuita, sem chave).
 
 export type DiaTempo = { data: string; codigo: number; max: number; min: number; chuva: number | null }
 export type Tempo = { agora: { temperatura: number; sensacao: number; codigo: number; vento: number }; dias: DiaTempo[] }
 
-export const LISBOA = { latitude: 38.72, longitude: -9.14 }
+export type Local = { nome: string; detalhe?: string; latitude: number; longitude: number }
 
-export const URL_TEMPO = 'https://api.open-meteo.com/v1/forecast'
-  + `?latitude=${LISBOA.latitude}&longitude=${LISBOA.longitude}`
+export const LISBOA: Local = { nome: 'Lisboa', detalhe: 'Portugal', latitude: 38.72, longitude: -9.14 }
+
+export const urlTempo = (local: Local) => 'https://api.open-meteo.com/v1/forecast'
+  + `?latitude=${local.latitude}&longitude=${local.longitude}`
   + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m'
   + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-  + '&timezone=Europe%2FLisbon&forecast_days=4'
+  + '&timezone=auto&forecast_days=4'
+
+// A localidade guardada na config (tempoLocal); Lisboa se não houver ou estiver estragada.
+export function lerLocal(config: unknown): Local {
+  const l = (config as { tempoLocal?: Partial<Local> } | null)?.tempoLocal
+  if (!l || typeof l.nome !== 'string' || typeof l.latitude !== 'number' || typeof l.longitude !== 'number') return LISBOA
+  return { nome: l.nome, detalhe: typeof l.detalhe === 'string' ? l.detalhe : undefined, latitude: l.latitude, longitude: l.longitude }
+}
+
+type RespostaLocais = { results?: { name?: string; latitude?: number; longitude?: number; admin1?: string; country?: string }[] }
+
+// Pesquisa de localidades pela geocodificação da Open-Meteo.
+export async function procurarLocais(termo: string, buscar: typeof fetch = fetch): Promise<Local[]> {
+  const t = termo.trim()
+  if (t.length < 2) return []
+  const res = await buscar(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(t)}&count=6&language=pt&format=json`)
+  if (!res.ok) throw new Error(`Localidades: ${res.status}`)
+  const corpo = await res.json() as RespostaLocais
+  return (corpo.results ?? [])
+    .filter((r) => typeof r.name === 'string' && typeof r.latitude === 'number' && typeof r.longitude === 'number')
+    .map((r) => ({ nome: r.name!, detalhe: [r.admin1, r.country].filter(Boolean).join(', ') || undefined, latitude: r.latitude!, longitude: r.longitude! }))
+}
 
 type Resposta = {
   current?: { temperature_2m?: number; apparent_temperature?: number; weather_code?: number; wind_speed_10m?: number }
@@ -37,8 +60,8 @@ export function lerResposta(r: Resposta): Tempo {
   }
 }
 
-export async function pedirTempo(buscar: typeof fetch = fetch): Promise<Tempo> {
-  const res = await buscar(URL_TEMPO)
+export async function pedirTempo(local: Local = LISBOA, buscar: typeof fetch = fetch): Promise<Tempo> {
+  const res = await buscar(urlTempo(local))
   if (!res.ok) throw new Error(`Tempo: ${res.status}`)
   return lerResposta(await res.json())
 }

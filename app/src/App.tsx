@@ -33,7 +33,8 @@ import { normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
 import { TempoCard } from './tempo/TempoCard'
-import { pedirTempo } from './tempo/tempo'
+import { lerLocal, pedirTempo, procurarLocais, type Local } from './tempo/tempo'
+import { TempoLocalCard } from './tempo/TempoLocalCard'
 import { createDayStore } from './dados/dayStore'
 import { remoteSupabase } from './dados/remoteSupabase'
 import { lerFavoritas } from './dados/refeicoes'
@@ -59,8 +60,6 @@ import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
 import { ApagaoCard } from './conta/ApagaoCard'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
-
-const carregarTempo = () => pedirTempo()
 
 type Pagina = 'dia' | 'trabalho' | 'temas' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
@@ -330,6 +329,14 @@ export default function App() {
     setPesquisaFinancas(d.texto ? { texto: d.texto, n: Date.now() } : null)
   }
 
+  const localTempo = lerLocal(config)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const carregarTempo = useCallback(() => pedirTempo(localTempo), [localTempo.latitude, localTempo.longitude])
+  const guardarLocalTempo = async (tempoLocal: Local) => {
+    const { error } = await supabase.rpc('merge_config', { p_patch: { tempoLocal } })
+    if (error) throw new Error(error.message)
+    setConfig((c: unknown) => ({ ...(c as object | null), tempoLocal }))
+  }
   const carregarPainel = useCallback(async (): Promise<DadosPainel> => {
     const agora = dataLocal(new Date())
     const [c, cofre] = await Promise.all([
@@ -437,7 +444,7 @@ export default function App() {
                 if (error) console.error('Favoritas:', error.message)
               })
             }}
-            painelHoje={<><TempoCard hoje={hoje} carregar={carregarTempo} /><PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} /></>}
+            painelHoje={<><TempoCard hoje={hoje} local={localTempo.nome} carregar={carregarTempo} /><PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} /></>}
             carregarPlano={plano}
             ementaDe={(d) => ementaDoDia(listaAtual, d)}
             calcularKcal={calcularKcal} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
@@ -483,6 +490,7 @@ export default function App() {
               <>
               <AparenciaCard storage={window.localStorage} />
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
+              <TempoLocalCard atual={localTempo} procurar={procurarLocais} onGuardar={guardarLocalTempo} />
               <ApagaoCard ativo={apagaoAtivo} onMudar={mudarApagao} />
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard

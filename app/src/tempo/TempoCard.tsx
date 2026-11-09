@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
 import { descreverCodigo, graus, nomeDia, type Tempo } from './tempo'
 
-type Props = { hoje: string; carregar: () => Promise<Tempo> }
+type Props = { hoje: string; local: string; carregar: () => Promise<Tempo> }
 
 // Volta a pedir de 30 em 30 minutos enquanto a app está aberta.
 const INTERVALO = 30 * 60 * 1000
 
-export function TempoCard({ hoje, carregar }: Props) {
+export function TempoCard({ hoje, local, carregar }: Props) {
   const [tempo, setTempo] = useState<Tempo | null>(null)
   const [falhou, setFalhou] = useState(false)
 
   useEffect(() => {
     let vivo = true
+    setTempo(null)
     const pedir = () => carregar().then((t) => {
       if (vivo) { setTempo(t); setFalhou(false) }
     }).catch(() => {
@@ -29,8 +30,8 @@ export function TempoCard({ hoje, carregar }: Props) {
   const hojeTempo = tempo?.dias.find((d) => d.data === hoje)
 
   return (
-    <section className="cartao tempo" aria-label="Tempo em Lisboa">
-      <h3>Tempo · Lisboa</h3>
+    <section className="cartao tempo" aria-label={`Tempo em ${local}`}>
+      <h3>Tempo · {local}</h3>
       {tempo && agora ? (
         <>
           <div className="tempo-agora">

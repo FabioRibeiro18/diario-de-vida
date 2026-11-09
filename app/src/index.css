@@ -71,6 +71,9 @@ button.secundario:disabled { opacity: .35; }
 .tempo-dias li { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 13px; }
 .tempo-dias small { color: var(--suave); }
 .tempo-dias .tempo-chuva { color: var(--serie); }
+.tempo-procura { display: flex; gap: 8px; margin-top: 10px; }
+.tempo-procura input { flex: 1; min-width: 0; }
+.tempo-resultados { margin: 10px 0 0; padding: 0; list-style: none; }
 .ementa { display: grid; gap: 8px; }
 .ementa-dia { display: grid; grid-template-columns: minmax(170px, 1fr) 2fr 2fr; gap: 8px; align-items: center; }
 .ementa-dia strong { font-size: 13px; font-weight: 500; }
