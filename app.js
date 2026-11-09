@@ -3585,18 +3585,44 @@ let activeFlowStep = null;
 
 const MASCOT_KEY = 'dvMascot';
 const MASCOT_DEFAULT_NAME = 'Byte';
-const MASCOT_DEFAULT = { name: MASCOT_DEFAULT_NAME, palette: 'teal', accessory: 'none', animate: true };
 
+// Temas de cor: atalhos que preenchem as 6 cores de uma vez.
 const MASCOT_PALETTES = {
-  teal:  { base: '#2dd4bf', light: '#99f6e4', dark: '#0f766e', cheek: '#f472b6', glow: '45,212,191' },
-  amber: { base: '#f59e0b', light: '#fde68a', dark: '#92400e', cheek: '#fb7185', glow: '245,158,11' },
-  rose:  { base: '#f472b6', light: '#fbcfe8', dark: '#9d174d', cheek: '#fda4af', glow: '244,114,182' },
-  sky:   { base: '#60a5fa', light: '#bfdbfe', dark: '#1e40af', cheek: '#f472b6', glow: '96,165,250' },
-  moss:  { base: '#84cc16', light: '#d9f99d', dark: '#3f6212', cheek: '#f59e0b', glow: '132,204,22' },
-  grape: { base: '#a78bfa', light: '#ddd6fe', dark: '#5b21b6', cheek: '#f472b6', glow: '167,139,250' },
+  teal:  { label: 'Turquesa', body: '#2dd4bf', accent: '#99f6e4', eyes: '#99f6e4', screen: '#0b1220', cheeks: '#f472b6', heart: '#f472b6' },
+  amber: { label: 'Âmbar',    body: '#f59e0b', accent: '#fde68a', eyes: '#fde68a', screen: '#0b1220', cheeks: '#fb7185', heart: '#fb7185' },
+  rose:  { label: 'Rosa',     body: '#f472b6', accent: '#fbcfe8', eyes: '#fbcfe8', screen: '#0b1220', cheeks: '#fda4af', heart: '#fde047' },
+  sky:   { label: 'Azul',     body: '#60a5fa', accent: '#bfdbfe', eyes: '#bfdbfe', screen: '#0b1220', cheeks: '#f472b6', heart: '#f472b6' },
+  moss:  { label: 'Verde',    body: '#84cc16', accent: '#d9f99d', eyes: '#d9f99d', screen: '#0b1220', cheeks: '#f59e0b', heart: '#f59e0b' },
+  grape: { label: 'Lavanda',  body: '#a78bfa', accent: '#ddd6fe', eyes: '#ddd6fe', screen: '#0b1220', cheeks: '#f472b6', heart: '#f472b6' },
+  night: { label: 'Noite',    body: '#475569', accent: '#94a3b8', eyes: '#f472b6', screen: '#020617', cheeks: '#f472b6', heart: '#22d3ee' },
+  snow:  { label: 'Neve',     body: '#e2e8f0', accent: '#bae6fd', eyes: '#38bdf8', screen: '#0f172a', cheeks: '#fda4af', heart: '#38bdf8' },
+  gold:  { label: 'Ouro',     body: '#fbbf24', accent: '#fef3c7', eyes: '#f97316', screen: '#1c1917', cheeks: '#fb7185', heart: '#ef4444' },
 };
 
-const MASCOT_ACCESSORIES = { none: 'Nenhum', bow: 'Laço', headphones: 'Auscultadores', scarf: 'Cachecol', crown: 'Coroa', glasses: 'Óculos' };
+const MASCOT_COLOR_FIELDS = { body: 'Corpo', accent: 'Detalhes', eyes: 'Olhos (luz)', screen: 'Ecrã', cheeks: 'Bochechas', heart: 'Coração' };
+
+const MASCOT_PARTS = {
+  head:    { label: 'Forma da cabeça', opts: { round: 'Redonda', soft: 'Suave', square: 'Quadrada' } },
+  ears:    { label: 'Orelhas', opts: { pointy: 'Bicudas', round: 'Redondas', folded: 'Dobradas', small: 'Pequenas' } },
+  eyes:    { label: 'Olhos', opts: { pill: 'Cápsula', round: 'Redondos', square: 'Pixel', big: 'Grandes', visor: 'Visor' } },
+  mouth:   { label: 'Boca', opts: { cat: 'Gato ω', smile: 'Sorriso', fang: 'Dentinho', flat: 'Reta' } },
+  tail:    { label: 'Cauda', opts: { segmented: 'Articulada', smooth: 'Lisa', bolt: 'Raio', none: 'Sem cauda' } },
+  antenna: { label: 'Antena', opts: { ball: 'Bola', heart: 'Coração', bolt: 'Raio', double: 'Dupla', none: 'Nenhuma' } },
+  pattern: { label: 'Padrão', opts: { none: 'Liso', stripes: 'Riscas', spots: 'Manchas', bolts: 'Parafusos' } },
+  hat:     { label: 'Acessório na cabeça', opts: { none: 'Nada', crown: '👑 Coroa', tophat: '🎩 Cartola', cap: '🧢 Boné', headphones: '🎧 Auscultadores', earbow: '🎀 Laço', flower: '🌸 Flor' } },
+  face:    { label: 'Acessório na cara', opts: { none: 'Nada', glasses: '👓 Óculos', sunglasses: '🕶 Óculos de sol', monocle: '🧐 Monóculo' } },
+  neck:    { label: 'Acessório no pescoço', opts: { none: 'Nada', bow: '🎀 Laço', scarf: '🧣 Cachecol', collar: '🔔 Coleira', tie: '👔 Gravata' } },
+  speed:   { label: 'Velocidade das animações', opts: { calm: 'Calma', normal: 'Normal', hyper: 'Agitada' } },
+};
+
+const MASCOT_FLAGS = { animate: 'Animações', glow: 'Brilho à volta', tips: 'Dicas ao tocar' };
+
+const MASCOT_DEFAULT = {
+  name: MASCOT_DEFAULT_NAME, animate: true, glow: true, tips: true, speed: 'normal',
+  colors: { body: '#2dd4bf', accent: '#99f6e4', eyes: '#99f6e4', screen: '#0b1220', cheeks: '#f472b6', heart: '#f472b6' },
+  head: 'round', ears: 'pointy', eyes: 'pill', mouth: 'cat', tail: 'segmented', antenna: 'ball',
+  pattern: 'none', hat: 'none', face: 'none', neck: 'none',
+};
 
 const MASCOT_MOOD_LABELS = {
   neutral: 'em espera', happy: 'contente', excited: 'animado', sad: 'preocupado contigo',
@@ -3619,22 +3645,39 @@ const MASCOT_TIPS = [
 ];
 let _mascotTipIdx = -1;
 let _mascotShowingTip = false;
+let _mascotPreviewExpr = '';
+
+const _M_HEX = /^#[0-9a-f]{6}$/i;
 
 function getMascotConfig() {
-  let cfg;
-  try {
-    cfg = Object.assign({}, MASCOT_DEFAULT, JSON.parse(localStorage.getItem(MASCOT_KEY) || '{}'));
-  } catch (e) {
-    cfg = Object.assign({}, MASCOT_DEFAULT);
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(MASCOT_KEY) || '{}') || {}; } catch (e) { raw = {}; }
+  const cfg = Object.assign({}, MASCOT_DEFAULT, raw);
+  cfg.colors = Object.assign({}, MASCOT_DEFAULT.colors);
+  // Migração: versões antigas guardavam um tema ("palette") e um só acessório.
+  if (raw.palette && MASCOT_PALETTES[raw.palette] && !raw.colors) Object.assign(cfg.colors, _mPresetColors(raw.palette));
+  if (raw.colors && typeof raw.colors === 'object') {
+    Object.keys(MASCOT_COLOR_FIELDS).forEach(k => { if (_M_HEX.test(raw.colors[k] || '')) cfg.colors[k] = raw.colors[k]; });
   }
-  // Migração do Broto (mascote antigo): nome por omissão e acessórios que já não existem.
+  if (raw.accessory && !raw.hat && !raw.face && !raw.neck) {
+    if (raw.accessory === 'crown' || raw.accessory === 'headphones') cfg.hat = raw.accessory;
+    else if (raw.accessory === 'glasses') cfg.face = 'glasses';
+    else if (raw.accessory === 'bow' || raw.accessory === 'scarf') cfg.neck = raw.accessory;
+  }
+  delete cfg.palette; delete cfg.accessory;
+  Object.keys(MASCOT_PARTS).forEach(k => { if (!(cfg[k] in MASCOT_PARTS[k].opts)) cfg[k] = MASCOT_DEFAULT[k]; });
+  Object.keys(MASCOT_FLAGS).forEach(k => { cfg[k] = cfg[k] !== false; });
   if (!cfg.name || cfg.name === 'Broto') cfg.name = MASCOT_DEFAULT_NAME;
-  if (!(cfg.accessory in MASCOT_ACCESSORIES)) cfg.accessory = 'none';
-  if (!MASCOT_PALETTES[cfg.palette]) cfg.palette = 'teal';
   return cfg;
 }
 function saveMascotConfig(cfg) {
   try { localStorage.setItem(MASCOT_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+function _mPresetColors(key) {
+  const p = MASCOT_PALETTES[key];
+  const out = {};
+  Object.keys(MASCOT_COLOR_FIELDS).forEach(k => { out[k] = p[k]; });
+  return out;
 }
 
 function mascotStreak() {
@@ -3762,11 +3805,31 @@ function getMascotReaction() {
 
 // ── Desenho (viewBox 0 0 120 120) ──────────────────────────────────
 
-function _mEyes(expression, c) {
+function _mRgb(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function _mMix(hex, toHex, t) {
+  const a = _mRgb(hex), b = _mRgb(toHex);
+  return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+function _mEyesNeutral(style, c, sad) {
+  const L = 47, R = 73, Y = 53;
+  const both = (fn) => fn(L) + fn(R);
+  switch (style) {
+    case 'round':  return both(x => `<circle cx="${x}" cy="${Y}" r="${sad ? 4.5 : 5.5}" fill="${c}"/>`);
+    case 'square': return both(x => `<rect x="${x - 4.5}" y="${Y - 4.5}" width="9" height="${sad ? 7 : 9}" fill="${c}"/>`);
+    case 'big':    return both(x => `<circle cx="${x}" cy="${Y}" r="${sad ? 6 : 7.5}" fill="${c}"/><circle cx="${x + 2.5}" cy="${Y - 2.5}" r="2.4" fill="#ffffff" opacity="0.9"/>`);
+    case 'visor':  return `<rect x="38" y="${Y - (sad ? 3 : 4)}" width="44" height="${sad ? 6 : 8}" rx="4" fill="${c}"/>`;
+    default:       return both(x => `<rect x="${x - 4}" y="${Y - (sad ? 4.5 : 6)}" width="8" height="${sad ? 9 : 12}" rx="4" fill="${c}"/>`);
+  }
+}
+
+function _mEyes(expression, c, style) {
   const L = 47, R = 73, Y = 53;
   const arc = (x) => `<path d="M${x - 6} ${Y + 3} Q${x} ${Y - 5} ${x + 6} ${Y + 3}" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/>`;
   const star = (x) => `<path d="M${x} ${Y - 7} L${x + 2} ${Y - 2} L${x + 7} ${Y} L${x + 2} ${Y + 2} L${x} ${Y + 7} L${x - 2} ${Y + 2} L${x - 7} ${Y} L${x - 2} ${Y - 2}Z" fill="${c}"/>`;
-  const pill = (x, h) => `<rect x="${x - 4}" y="${Y - h / 2}" width="8" height="${h}" rx="4" fill="${c}"/>`;
   switch (expression) {
     case 'happy':
     case 'proud':
@@ -3778,63 +3841,156 @@ function _mEyes(expression, c) {
     case 'thirsty':
       return `<circle cx="${L}" cy="${Y}" r="4.5" stroke="${c}" stroke-width="3" fill="none"/><circle cx="${R}" cy="${Y}" r="4.5" stroke="${c}" stroke-width="3" fill="none"/>`;
     case 'sad':
-      return '<g class="m-eyes">' + pill(L, 9) + pill(R, 9) + '</g>'
+      return '<g class="m-eyes">' + _mEyesNeutral(style, c, true) + '</g>'
         + `<path d="M${L - 7} ${Y - 6} L${L + 4} ${Y - 10}M${R + 7} ${Y - 6} L${R - 4} ${Y - 10}" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`
         + `<path class="m-tear" d="M${L - 2} ${Y + 7} q2 4 0 6 q-2 -2 0 -6Z" fill="#7dd3fc"/>`;
     default:
-      return '<g class="m-eyes">' + pill(L, 12) + pill(R, 12) + '</g>';
+      return '<g class="m-eyes">' + _mEyesNeutral(style, c, false) + '</g>';
   }
 }
 
-function _mMouth(expression, c) {
+function _mMouth(expression, c, style) {
+  const st = `stroke="${c}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"`;
   switch (expression) {
-    case 'excited':
-      return `<path d="M53 62 Q60 71 67 62Z" fill="${c}"/>`;
-    case 'sad':
-      return `<path d="M54 67 Q60 62 66 67" stroke="${c}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`;
-    case 'thirsty':
-      return `<ellipse cx="60" cy="65" rx="3" ry="3.5" fill="${c}"/>`;
-    case 'sleepy':
-      return `<path d="M56 65 L64 65" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>`;
+    case 'excited': return `<path d="M53 62 Q60 71 67 62Z" fill="${c}"/>`;
+    case 'sad':     return `<path d="M54 67 Q60 62 66 67" ${st}/>`;
+    case 'thirsty': return `<ellipse cx="60" cy="65" rx="3" ry="3.5" fill="${c}"/>`;
+    case 'sleepy':  return `<path d="M56 65 L64 65" ${st}/>`;
+  }
+  switch (style) {
+    case 'smile': return `<path d="M53 63 Q60 69 67 63" ${st}/>`;
+    case 'fang':  return `<path d="M53 63 Q60 69 67 63" ${st}/><path d="M56.5 65.2 L59.5 66 L57.6 69Z" fill="#ffffff"/>`;
+    case 'flat':  return `<path d="M55 65 H65" ${st}/>`;
+    default:      return `<path d="M53 63 Q56.5 67 60 63 Q63.5 67 67 63" ${st}/>`;
+  }
+}
+
+function _mEars(style, body, inner, line) {
+  let l, r;
+  switch (style) {
+    case 'round':
+      l = `<circle cx="34" cy="30" r="12" fill="${body}" ${line}/><circle cx="34" cy="30" r="6" fill="${inner}" opacity="0.75"/>`;
+      r = `<circle cx="86" cy="30" r="12" fill="${body}" ${line}/><circle cx="86" cy="30" r="6" fill="${inner}" opacity="0.75"/>`;
+      break;
+    case 'folded':
+      l = `<path d="M27 40 L33 14 L53 28Z" fill="${body}" ${line}/><path d="M33 14 L44 21 L35 26Z" fill="${inner}" ${line}/>`;
+      r = `<path d="M93 40 L87 14 L67 28Z" fill="${body}" ${line}/><path d="M87 14 L76 21 L85 26Z" fill="${inner}" ${line}/>`;
+      break;
+    case 'small':
+      l = `<path d="M30 36 L35 20 L48 30Z" fill="${body}" ${line}/><path d="M34 32 L36 25 L42 30Z" fill="${inner}" opacity="0.75"/>`;
+      r = `<path d="M90 36 L85 20 L72 30Z" fill="${body}" ${line}/><path d="M86 32 L84 25 L78 30Z" fill="${inner}" opacity="0.75"/>`;
+      break;
     default:
-      return `<path d="M53 63 Q56.5 67 60 63 Q63.5 67 67 63" stroke="${c}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+      l = `<path d="M27 40 L33 10 L53 28Z" fill="${body}" ${line}/><path d="M32 33 L35 18 L46 28Z" fill="${inner}" opacity="0.75"/>`;
+      r = `<path d="M93 40 L87 10 L67 28Z" fill="${body}" ${line}/><path d="M88 33 L85 18 L74 28Z" fill="${inner}" opacity="0.75"/>`;
+  }
+  return `<g class="m-ear-l">${l}</g><g class="m-ear-r">${r}</g>`;
+}
+
+function _mTail(style, body, dark, led) {
+  if (style === 'none') return '';
+  const d = style === 'bolt'
+    ? 'M80 96 L96 95 L90 85 L104 82 L98 72 L108 68'
+    : 'M80 96 Q100 98 100 84 Q100 72 108 70';
+  const join = style === 'bolt' ? 'stroke-linejoin="round"' : '';
+  let s = `<g class="m-tail"><path d="${d}" stroke="${dark}" stroke-width="9" fill="none" stroke-linecap="round" ${join}/>`;
+  s += `<path d="${d}" stroke="${body}" stroke-width="4.5" fill="none" stroke-linecap="round" ${join}${style === 'segmented' ? ' stroke-dasharray="5 3"' : ''}/>`;
+  const tip = style === 'bolt' ? [108, 68] : [108, 70];
+  return s + `<circle cx="${tip[0]}" cy="${tip[1]}" r="4" fill="${led}" class="m-led"/></g>`;
+}
+
+function _mAntenna(style, dark, led) {
+  const stalk = (x1, x2, y2) => `<path d="M${x1} 26 L${x2} ${y2}" stroke="${dark}" stroke-width="3" stroke-linecap="round"/>`;
+  switch (style) {
+    case 'none':   return '';
+    case 'heart':  return stalk(60, 60, 16) + `<path class="m-led" d="M60 16 L54.5 10.5 Q52.5 7 56 6 Q58.5 5.5 60 8.5 Q61.5 5.5 64 6 Q67.5 7 65.5 10.5Z" fill="${led}"/>`;
+    case 'bolt':   return stalk(60, 60, 18) + `<path class="m-led" d="M62 3 L55 12 L60 12 L57 19 L65 9 L60 9Z" fill="${led}"/>`;
+    case 'double': return stalk(50, 45, 15) + stalk(70, 75, 15) + `<circle cx="44" cy="12" r="3.5" fill="${led}" class="m-led"/><circle cx="76" cy="12" r="3.5" fill="${led}" class="m-led"/>`;
+    default:       return stalk(60, 60, 15) + `<circle cx="60" cy="12" r="4" fill="${led}" class="m-led"/>`;
   }
 }
 
-function _mAccessoryBack(acc, pal) {
-  if (acc === 'headphones') {
-    return `<path d="M20 50 Q18 6 60 6 Q102 6 100 50" stroke="#1f2937" stroke-width="6" fill="none" stroke-linecap="round"/>`;
+function _mPattern(style, dark, accent) {
+  switch (style) {
+    case 'stripes':
+      return `<path d="M50 29 V35M60 28 V35M70 29 V35M40 84 H46M40 91 H46M74 84 H80M74 91 H80" stroke="${dark}" stroke-width="3" stroke-linecap="round" opacity="0.45"/>`;
+    case 'spots':
+      return `<g fill="${accent}" opacity="0.75"><circle cx="27" cy="68" r="3"/><circle cx="93" cy="44" r="3.5"/><circle cx="44" cy="99" r="3"/><circle cx="77" cy="81" r="2.5"/><circle cx="72" cy="31" r="2.5"/></g>`;
+    case 'bolts':
+      return [[28, 33], [92, 33], [28, 74], [92, 74]].map(([x, y]) =>
+        `<circle cx="${x}" cy="${y}" r="2.4" fill="${accent}" stroke="${dark}" stroke-width="1"/><path d="M${x - 1.4} ${y} H${x + 1.4}" stroke="${dark}" stroke-width="1"/>`).join('');
+    default: return '';
   }
-  return '';
 }
 
-function _mAccessoryFront(acc, pal) {
-  switch (acc) {
-    case 'bow':
-      return '<g transform="translate(60 80)">'
-        + '<path d="M0 0 L-13 -7 Q-16 0 -13 7Z M0 0 L13 -7 Q16 0 13 7Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>'
-        + '<circle r="3.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/></g>';
+function _mHatBack(hat) {
+  return hat === 'headphones'
+    ? '<path d="M20 50 Q18 6 60 6 Q102 6 100 50" stroke="#1f2937" stroke-width="6" fill="none" stroke-linecap="round"/>'
+    : '';
+}
+
+function _mHat(hat, c) {
+  switch (hat) {
+    case 'crown':
+      return '<path d="M45 25 L45 11 L52.5 18 L60 7 L67.5 18 L75 11 L75 25Z" fill="#fbbf24" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/><circle cx="60" cy="19" r="2.5" fill="#ef4444"/>';
+    case 'tophat':
+      return '<rect x="46" y="1" width="28" height="23" rx="3" fill="#1f2937" stroke="#0b1220" stroke-width="2"/>'
+        + '<rect x="46" y="16" width="28" height="4" fill="#b91c1c"/>'
+        + '<rect x="38" y="22" width="44" height="6" rx="3" fill="#1f2937" stroke="#0b1220" stroke-width="2"/>';
+    case 'cap':
+      return `<path d="M36 31 Q37 9 60 9 Q83 9 84 31Z" fill="#ef4444" stroke="#991b1b" stroke-width="2" stroke-linejoin="round"/>`
+        + '<path d="M80 27 Q101 25 104 31 Q92 34 80 32Z" fill="#dc2626" stroke="#991b1b" stroke-width="2" stroke-linejoin="round"/>'
+        + '<circle cx="60" cy="10" r="2.5" fill="#991b1b"/>';
     case 'headphones':
-      return `<rect x="12" y="42" width="12" height="22" rx="5" fill="${pal.dark}" stroke="#1f2937" stroke-width="2.5"/>`
-        + `<rect x="96" y="42" width="12" height="22" rx="5" fill="${pal.dark}" stroke="#1f2937" stroke-width="2.5"/>`
-        + `<circle cx="18" cy="53" r="2.5" fill="${pal.light}" class="m-led"/><circle cx="102" cy="53" r="2.5" fill="${pal.light}" class="m-led"/>`;
+      return `<rect x="12" y="42" width="12" height="22" rx="5" fill="#334155" stroke="#1f2937" stroke-width="2.5"/>`
+        + `<rect x="96" y="42" width="12" height="22" rx="5" fill="#334155" stroke="#1f2937" stroke-width="2.5"/>`
+        + `<circle cx="18" cy="53" r="2.5" fill="${c.eyes}" class="m-led"/><circle cx="102" cy="53" r="2.5" fill="${c.eyes}" class="m-led"/>`;
+    case 'earbow':
+      return '<g transform="translate(36 22) rotate(-20)"><path d="M0 0 L-9 -5 Q-11 0 -9 5Z M0 0 L9 -5 Q11 0 9 5Z" fill="#ec4899" stroke="#9d174d" stroke-width="1.5" stroke-linejoin="round"/><circle r="2.6" fill="#db2777" stroke="#9d174d" stroke-width="1.2"/></g>';
+    case 'flower':
+      return '<g transform="translate(85 22)">'
+        + [0, 72, 144, 216, 288].map(a => `<circle cx="${(Math.cos(a * Math.PI / 180) * 4.5).toFixed(2)}" cy="${(Math.sin(a * Math.PI / 180) * 4.5).toFixed(2)}" r="3.6" fill="#f9a8d4" stroke="#db2777" stroke-width="0.8"/>`).join('')
+        + '<circle r="2.8" fill="#fbbf24"/></g>';
+    default: return '';
+  }
+}
+
+function _mFaceAcc(face) {
+  switch (face) {
+    case 'glasses':
+      return '<g fill="rgba(186,230,253,0.12)" stroke="#e2e8f0" stroke-width="2.2"><circle cx="47" cy="53" r="10"/><circle cx="73" cy="53" r="10"/></g>'
+        + '<path d="M57 52 Q60 49 63 52" stroke="#e2e8f0" stroke-width="2.2" fill="none"/>';
+    case 'sunglasses':
+      return '<g fill="#0f172a" stroke="#64748b" stroke-width="1.8"><rect x="36" y="46" width="21" height="13" rx="5"/><rect x="63" y="46" width="21" height="13" rx="5"/></g>'
+        + '<path d="M57 50 H63" stroke="#64748b" stroke-width="2"/>'
+        + '<path d="M39 49 L44 49M66 49 L71 49" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>';
+    case 'monocle':
+      return '<circle cx="73" cy="53" r="10" fill="rgba(254,243,199,0.12)" stroke="#fbbf24" stroke-width="2.2"/>'
+        + '<path d="M83 56 Q92 68 85 80" stroke="#fbbf24" stroke-width="1.2" fill="none"/>';
+    default: return '';
+  }
+}
+
+function _mNeck(neck) {
+  switch (neck) {
+    case 'bow':
+      return '<g transform="translate(60 80)"><path d="M0 0 L-13 -7 Q-16 0 -13 7Z M0 0 L13 -7 Q16 0 13 7Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>'
+        + '<circle r="3.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/></g>';
     case 'scarf':
       return '<rect x="34" y="75" width="52" height="9" rx="4.5" fill="#dc2626" stroke="#991b1b" stroke-width="1.5"/>'
         + '<path d="M72 80 L80 98 L71 99 L66 82Z" fill="#dc2626" stroke="#991b1b" stroke-width="1.5" stroke-linejoin="round"/>'
         + '<path d="M38 79 H82" stroke="#fca5a5" stroke-width="1.2" stroke-dasharray="3 3"/>';
-    case 'crown':
-      return '<path d="M45 25 L45 11 L52.5 18 L60 7 L67.5 18 L75 11 L75 25Z" fill="#fbbf24" stroke="#b45309" stroke-width="2" stroke-linejoin="round"/>'
-        + '<circle cx="60" cy="19" r="2.5" fill="#ef4444"/>';
-    case 'glasses':
-      return '<g fill="rgba(186,230,253,0.12)" stroke="#e2e8f0" stroke-width="2.2">'
-        + '<circle cx="47" cy="53" r="10"/><circle cx="73" cy="53" r="10"/></g>'
-        + '<path d="M57 52 Q60 49 63 52" stroke="#e2e8f0" stroke-width="2.2" fill="none"/>';
-    default:
-      return '';
+    case 'collar':
+      return '<rect x="36" y="75" width="48" height="6" rx="3" fill="#dc2626" stroke="#991b1b" stroke-width="1.2"/>'
+        + '<circle cx="60" cy="84" r="4.5" fill="#fbbf24" stroke="#b45309" stroke-width="1.4"/><path d="M58 85.5 H62" stroke="#b45309" stroke-width="1.2"/>';
+    case 'tie':
+      return '<path d="M56 76 H64 L62.5 81 H57.5Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2" stroke-linejoin="round"/>'
+        + '<path d="M57.5 81 H62.5 L65 95 L60 100 L55 95Z" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.2" stroke-linejoin="round"/>';
+    default: return '';
   }
 }
 
-function _mEffects(expression, pal) {
+function _mEffects(expression) {
   if (expression === 'sleepy') {
     return '<g class="m-zzz" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-weight="700">'
       + '<text x="96" y="26" font-size="11">z</text><text x="104" y="16" font-size="8">z</text></g>';
@@ -3853,61 +4009,61 @@ function _mEsc(str) {
   return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+const _M_SPEED = { calm: 1.7, normal: 1, hyper: 0.5 };
+const _M_HEAD_RX = { round: 24, soft: 16, square: 7 };
+
 function renderMascotSVG(opts) {
   opts = opts || {};
   const cfg = opts.cfg || getMascotConfig();
-  const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
+  const c = cfg.colors;
   const expression = opts.expression || getMascotReaction().expression;
   const animate = opts.animate !== false && cfg.animate !== false;
-  const acc = cfg.accessory;
-  const line = `stroke="${pal.dark}" stroke-width="3" stroke-linejoin="round"`;
-  const led = pal.light;
+  const dark = _mMix(c.body, '#000000', 0.55);
+  const shine = _mMix(c.body, '#ffffff', 0.55);
+  const line = `stroke="${dark}" stroke-width="3" stroke-linejoin="round"`;
+  const covered = cfg.hat === 'crown' || cfg.hat === 'tophat' || cfg.hat === 'cap';
 
-  // cauda articulada
-  const tail = `<g class="m-tail"><path d="M80 96 Q100 98 100 84 Q100 72 108 70" stroke="${pal.dark}" stroke-width="9" fill="none" stroke-linecap="round"/>`
-    + `<path d="M80 96 Q100 98 100 84 Q100 72 108 70" stroke="${pal.base}" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-dasharray="5 3"/>`
-    + `<circle cx="108" cy="70" r="4" fill="${led}" class="m-led"/></g>`;
+  const body = `<rect x="38" y="76" width="44" height="30" rx="13" fill="${c.body}" ${line}/>`
+    + `<rect x="49" y="84" width="22" height="14" rx="5" fill="${c.screen}" opacity="0.9"/>`
+    + `<path class="m-heart" d="M60 95 L55 90 Q53 87 56 86 Q58.5 85.5 60 88 Q61.5 85.5 64 86 Q67 87 65 90Z" fill="${c.heart}"/>`
+    + `<ellipse cx="34" cy="90" rx="5" ry="8" fill="${c.body}" ${line}/>`
+    + `<ellipse cx="86" cy="90" rx="5" ry="8" fill="${c.body}" ${line}/>`
+    + `<rect x="42" y="102" width="14" height="8" rx="4" fill="${dark}"/>`
+    + `<rect x="64" y="102" width="14" height="8" rx="4" fill="${dark}"/>`;
 
-  // corpo
-  const body = `<rect x="38" y="76" width="44" height="30" rx="13" fill="${pal.base}" ${line}/>`
-    + `<rect x="49" y="84" width="22" height="14" rx="5" fill="#0b1220" opacity="0.88"/>`
-    + `<path class="m-heart" d="M60 95 L55 90 Q53 87 56 86 Q58.5 85.5 60 88 Q61.5 85.5 64 86 Q67 87 65 90Z" fill="${pal.cheek}"/>`
-    + `<ellipse cx="34" cy="90" rx="5" ry="8" fill="${pal.base}" ${line}/>`
-    + `<ellipse cx="86" cy="90" rx="5" ry="8" fill="${pal.base}" ${line}/>`
-    + `<rect x="42" y="102" width="14" height="8" rx="4" fill="${pal.dark}"/>`
-    + `<rect x="64" y="102" width="14" height="8" rx="4" fill="${pal.dark}"/>`;
-
-  // cabeça: orelhas, antena, ecrã, bigodes
-  const ears = `<g class="m-ear-l"><path d="M27 40 L33 10 L53 28Z" fill="${pal.base}" ${line}/><path d="M32 33 L35 18 L46 28Z" fill="${pal.light}" opacity="0.7"/></g>`
-    + `<g class="m-ear-r"><path d="M93 40 L87 10 L67 28Z" fill="${pal.base}" ${line}/><path d="M88 33 L85 18 L74 28Z" fill="${pal.light}" opacity="0.7"/></g>`;
-  const antenna = acc === 'crown' ? '' : `<path d="M60 26 V15" stroke="${pal.dark}" stroke-width="3" stroke-linecap="round"/><circle cx="60" cy="12" r="4" fill="${led}" class="m-led"/>`;
-  const head = `<rect x="22" y="26" width="76" height="54" rx="22" fill="${pal.base}" ${line}/>`
-    + `<path d="M34 32 Q60 27 86 32" stroke="${pal.light}" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>`
-    + `<rect x="32" y="38" width="56" height="34" rx="12" fill="#0b1220"/>`
+  const head = `<rect x="22" y="26" width="76" height="54" rx="${_M_HEAD_RX[cfg.head] || 24}" fill="${c.body}" ${line}/>`
+    + `<path d="M34 32 Q60 27 86 32" stroke="${shine}" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.6"/>`
+    + `<rect x="32" y="38" width="56" height="34" rx="${Math.min(12, (_M_HEAD_RX[cfg.head] || 24) - 4)}" fill="${c.screen}"/>`
     + `<rect x="35" y="40" width="50" height="3" rx="1.5" fill="#ffffff" opacity="0.06"/>`;
-  const whiskers = `<g stroke="${pal.dark}" stroke-width="2" stroke-linecap="round"><path d="M22 58 L9 54M22 64 L9 66M98 58 L111 54M98 64 L111 66"/></g>`;
-  const cheeks = `<ellipse cx="38" cy="64" rx="3.5" ry="2.2" fill="${pal.cheek}" opacity="0.6"/><ellipse cx="82" cy="64" rx="3.5" ry="2.2" fill="${pal.cheek}" opacity="0.6"/>`;
+  const whiskers = `<g stroke="${dark}" stroke-width="2" stroke-linecap="round"><path d="M22 58 L9 54M22 64 L9 66M98 58 L111 54M98 64 L111 66"/></g>`;
+  const cheeks = `<ellipse cx="38" cy="64" rx="3.5" ry="2.2" fill="${c.cheeks}" opacity="0.65"/><ellipse cx="82" cy="64" rx="3.5" ry="2.2" fill="${c.cheeks}" opacity="0.65"/>`;
 
-  const art = _mAccessoryBack(acc, pal) + tail + body + ears + antenna + head + whiskers
-    + `<g class="m-face">${_mEyes(expression, led)}${_mMouth(expression, led)}</g>` + cheeks
-    + _mAccessoryFront(acc, pal);
+  const art = _mHatBack(cfg.hat)
+    + _mTail(cfg.tail, c.body, dark, c.eyes)
+    + body
+    + _mEars(cfg.ears, c.body, c.accent, line)
+    + (covered ? '' : _mAntenna(cfg.antenna, dark, c.eyes))
+    + head + _mPattern(cfg.pattern, dark, c.accent) + whiskers
+    + `<g class="m-face">${_mEyes(expression, c.eyes, cfg.eyes)}${_mMouth(expression, c.eyes, cfg.mouth)}</g>` + cheeks
+    + _mFaceAcc(cfg.face) + _mNeck(cfg.neck) + _mHat(cfg.hat, c);
 
-  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" class="mascot-svg m-${expression}${animate ? ' m-anim' : ''}" role="img" aria-label="Mascote ${_mEsc(cfg.name)}">`
+  return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" class="mascot-svg m-${expression}${animate ? ' m-anim' : ''}" style="--ms:${_M_SPEED[cfg.speed] || 1}" role="img" aria-label="Mascote ${_mEsc(cfg.name)}">`
     + `<g class="m-bob">${art}</g>`
-    + _mEffects(expression, pal)
+    + _mEffects(expression)
     + '</svg>';
 }
 
+function _mPaintStage(el, cfg, expression) {
+  if (!el) return;
+  el.style.setProperty('--mascot-glow', _mRgb(cfg.colors.eyes).join(','));
+  el.classList.toggle('no-glow', cfg.glow === false);
+  el.innerHTML = renderMascotSVG({ cfg, expression });
+}
+
 function renderMascot() {
-  const stageEl = document.getElementById('mascotStage');
-  if (!stageEl) return;
-
   const cfg = getMascotConfig();
-  const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
   const reaction = getMascotReaction();
-
-  stageEl.style.setProperty('--mascot-glow', pal.glow);
-  stageEl.innerHTML = renderMascotSVG({ cfg, expression: reaction.expression });
+  _mPaintStage(document.getElementById('mascotStage'), cfg, reaction.expression);
 
   const nameEl = document.getElementById('mascotNameTop');
   if (nameEl) nameEl.textContent = reaction.name;
@@ -3931,13 +4087,15 @@ function renderMascot() {
   renderMascotSettingsPreview();
 }
 
-// Tocar no mascote: dá uma dica nova e salta; tocar outra vez avança para a seguinte.
+// Tocar no mascote: salta e, se as dicas estiverem ligadas, mostra uma dica nova.
 function mascotNextTip() {
+  const cfg = getMascotConfig();
   const bubble = document.getElementById('mascotBubble');
-  if (!bubble) return;
-  _mascotTipIdx = (_mascotTipIdx + 1 + Math.floor(Math.random() * (MASCOT_TIPS.length - 1))) % MASCOT_TIPS.length;
-  _mascotShowingTip = true;
-  bubble.textContent = '💡 ' + MASCOT_TIPS[_mascotTipIdx];
+  if (bubble && cfg.tips) {
+    _mascotTipIdx = (_mascotTipIdx + 1 + Math.floor(Math.random() * (MASCOT_TIPS.length - 1))) % MASCOT_TIPS.length;
+    _mascotShowingTip = true;
+    bubble.textContent = '💡 ' + MASCOT_TIPS[_mascotTipIdx];
+  }
   const svg = document.querySelector('#mascotStage .mascot-svg');
   if (svg && svg.classList.contains('m-anim')) {
     svg.classList.remove('m-hop');
@@ -3949,76 +4107,139 @@ function mascotNextTip() {
 function renderMascotSettingsPreview() {
   const el = document.getElementById('mascotSettingsStage');
   if (!el) return;
+  _mPaintStage(el, getMascotConfig(), _mascotPreviewExpr || getMascotReaction().expression);
+}
 
+// ── Editor nas Definições ──────────────────────────────────────────
+
+function _mChips(group, opts, onclick) {
+  return '<div class="mascot-opts">' + Object.keys(opts).map(v =>
+    `<button type="button" class="mascot-opt" data-mgroup="${group}" data-mval="${v}" onclick="${onclick}('${group}','${v}')">${_mEsc(opts[v])}</button>`
+  ).join('') + '</div>';
+}
+
+function _mBuildEditor(box) {
+  let h = '';
+  h += '<div class="mascot-group"><div class="mascot-label">Ver expressão</div>'
+    + _mChips('preview', Object.assign({ '': 'Atual' }, MASCOT_MOOD_LABELS), 'mascotPreviewAs') + '</div>';
+  h += '<div class="mascot-group"><div class="field" style="margin:0;"><label for="mascotNameInput">Nome do mascote</label>'
+    + `<input type="text" id="mascotNameInput" maxlength="20" placeholder="${MASCOT_DEFAULT_NAME}" autocomplete="off" oninput="mascotSetName(this.value)"></div></div>`;
+
+  h += '<details class="mascot-sec" open><summary>🎨 Cores</summary>';
+  h += '<div class="mascot-group"><div class="mascot-label">Temas prontos</div><div class="mascot-swatches">'
+    + Object.keys(MASCOT_PALETTES).map(k => {
+      const p = MASCOT_PALETTES[k];
+      return `<button type="button" class="mascot-swatch" onclick="mascotApplyPreset('${k}')" style="background:linear-gradient(135deg, ${p.body} 55%, ${p.eyes} 55%)" title="${p.label}" aria-label="Tema ${p.label}"></button>`;
+    }).join('')
+    + '<button type="button" class="mascot-opt" onclick="mascotRandomize()">🎲 Surpresa</button></div></div>';
+  h += '<div class="mascot-colors">' + Object.keys(MASCOT_COLOR_FIELDS).map(k =>
+    `<label class="mascot-color"><input type="color" data-mcolor="${k}" oninput="mascotSetColor('${k}', this.value)"><span>${MASCOT_COLOR_FIELDS[k]}</span></label>`
+  ).join('') + '</div></details>';
+
+  const sec = (title, keys) => `<details class="mascot-sec"><summary>${title}</summary>`
+    + keys.map(k => `<div class="mascot-group"><div class="mascot-label">${MASCOT_PARTS[k].label}</div>${_mChips(k, MASCOT_PARTS[k].opts, 'mascotSetPart')}</div>`).join('')
+    + '</details>';
+  h += sec('🐱 Corpo e cara', ['head', 'ears', 'eyes', 'mouth', 'tail', 'antenna', 'pattern']);
+  h += sec('🎀 Acessórios', ['hat', 'face', 'neck']);
+
+  h += '<details class="mascot-sec"><summary>⚙️ Comportamento</summary>'
+    + `<div class="mascot-group"><div class="mascot-label">${MASCOT_PARTS.speed.label}</div>${_mChips('speed', MASCOT_PARTS.speed.opts, 'mascotSetPart')}</div>`
+    + '<div class="mascot-group">' + Object.keys(MASCOT_FLAGS).map(k =>
+      `<label class="mascot-check"><input type="checkbox" data-mflag="${k}" onchange="mascotSetFlag('${k}', this.checked)"> ${MASCOT_FLAGS[k]}</label>`
+    ).join('') + '</div></details>';
+
+  h += '<div class="mascot-actions">'
+    + '<button class="btn btn-secondary" onclick="exportMascotPNG(512)">⬇ PNG 512</button>'
+    + '<button class="btn btn-secondary" onclick="exportMascotPNG(192)">⬇ PNG 192</button>'
+    + '<button class="btn btn-ghost" onclick="resetMascot()">↺ Repor tudo</button></div>';
+  box.innerHTML = h;
+  box.dataset.built = '1';
+}
+
+function _mSyncEditor() {
+  const box = document.getElementById('mascotEditor');
+  if (!box) return;
   const cfg = getMascotConfig();
-  const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
-  const reaction = getMascotReaction();
-
-  el.style.setProperty('--mascot-glow', pal.glow);
-  el.innerHTML = renderMascotSVG({ cfg, expression: reaction.expression });
+  box.querySelectorAll('[data-mgroup]').forEach(b => {
+    const g = b.dataset.mgroup;
+    const on = g === 'preview' ? b.dataset.mval === _mascotPreviewExpr : cfg[g] === b.dataset.mval;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', String(on));
+  });
+  box.querySelectorAll('[data-mcolor]').forEach(i => {
+    const v = cfg.colors[i.dataset.mcolor];
+    if (document.activeElement !== i && i.value !== v) i.value = v;
+  });
+  box.querySelectorAll('[data-mflag]').forEach(i => { i.checked = cfg[i.dataset.mflag] !== false; });
+  const name = document.getElementById('mascotNameInput');
+  if (name && document.activeElement !== name) name.value = cfg.name;
 }
 
 function initMascotSettings() {
-  const cfg = getMascotConfig();
-  const nameInput = document.getElementById('mascotNameInput');
-  if (nameInput) nameInput.value = cfg.name;
-
-  const anim = document.getElementById('mascotAnimateToggle');
-  if (anim) anim.checked = cfg.animate !== false;
-
-  document.querySelectorAll('[data-mascot-palette]').forEach(btn => {
-    const on = btn.dataset.mascotPalette === cfg.palette;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', String(on));
-  });
-  document.querySelectorAll('[data-mascot-acc]').forEach(btn => {
-    const on = btn.dataset.mascotAcc === cfg.accessory;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', String(on));
-  });
-
+  const box = document.getElementById('mascotEditor');
+  if (box && !box.dataset.built) _mBuildEditor(box);
+  _mSyncEditor();
   renderMascotSettingsPreview();
 }
 
-function setMascotPalette(palette) {
-  if (!MASCOT_PALETTES[palette]) return;
+function _mUpdate(fn) {
   const cfg = getMascotConfig();
-  cfg.palette = palette;
+  fn(cfg);
   saveMascotConfig(cfg);
-  initMascotSettings();
   renderMascot();
-}
-
-function setMascotAccessory(accessory) {
-  if (!(accessory in MASCOT_ACCESSORIES)) return;
-  const cfg = getMascotConfig();
-  cfg.accessory = accessory;
-  saveMascotConfig(cfg);
-  initMascotSettings();
-  renderMascot();
-}
-
-function saveMascotOptions() {
-  const cfg = getMascotConfig();
-  const nameInput = document.getElementById('mascotNameInput');
-  const anim = document.getElementById('mascotAnimateToggle');
-  cfg.name = ((nameInput && nameInput.value) || '').trim().slice(0, 20) || MASCOT_DEFAULT_NAME;
-  cfg.animate = anim ? anim.checked : true;
-  saveMascotConfig(cfg);
-
+  _mSyncEditor();
   const status = document.getElementById('mascotSettingsStatus');
   if (status) {
-    status.textContent = '✓ Mascote guardado!';
+    status.textContent = '✓ Guardado automaticamente';
     status.style.color = 'var(--moss-l)';
-    setTimeout(() => { status.textContent = ''; }, 2500);
+    clearTimeout(_mUpdate._t);
+    _mUpdate._t = setTimeout(() => { status.textContent = ''; }, 1800);
   }
-  renderMascot();
-  initMascotSettings();
+}
+
+function mascotSetPart(key, val) {
+  if (!MASCOT_PARTS[key] || !(val in MASCOT_PARTS[key].opts)) return;
+  _mUpdate(cfg => { cfg[key] = val; });
+}
+function mascotSetColor(key, val) {
+  if (!(key in MASCOT_COLOR_FIELDS) || !_M_HEX.test(val)) return;
+  _mUpdate(cfg => { cfg.colors[key] = val; });
+}
+function mascotApplyPreset(key) {
+  if (!MASCOT_PALETTES[key]) return;
+  _mUpdate(cfg => { cfg.colors = _mPresetColors(key); });
+}
+function mascotSetFlag(key, on) {
+  if (!(key in MASCOT_FLAGS)) return;
+  _mUpdate(cfg => { cfg[key] = !!on; });
+}
+function mascotSetName(v) {
+  _mUpdate(cfg => { cfg.name = String(v || '').trim().slice(0, 20) || MASCOT_DEFAULT_NAME; });
+}
+function mascotPreviewAs(_g, expr) {
+  _mascotPreviewExpr = expr in MASCOT_MOOD_LABELS ? expr : '';
+  _mSyncEditor();
+  renderMascotSettingsPreview();
+}
+function mascotRandomize() {
+  const pick = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
+  const hsl = (h, s, l) => {
+    s /= 100; l /= 100;
+    const f = n => { const k = (n + h / 30) % 12; const a = s * Math.min(l, 1 - l); return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+    return '#' + f(0) + f(8) + f(4);
+  };
+  _mUpdate(cfg => {
+    const h = Math.floor(Math.random() * 360);
+    cfg.colors = { body: hsl(h, 70, 58), accent: hsl(h, 80, 85), eyes: hsl((h + 150 + Math.random() * 60) % 360, 90, 72), screen: '#0b1220', cheeks: hsl(340, 85, 72), heart: hsl((h + 180) % 360, 85, 65) };
+    ['head', 'ears', 'eyes', 'mouth', 'tail', 'antenna', 'pattern'].forEach(k => { cfg[k] = pick(MASCOT_PARTS[k].opts); });
+    ['hat', 'face', 'neck'].forEach(k => { cfg[k] = Math.random() < 0.45 ? pick(MASCOT_PARTS[k].opts) : 'none'; });
+  });
 }
 
 function resetMascot() {
-  if (!confirm('Repor o mascote original?')) return;
+  if (!confirm('Repor o mascote original? Perdes as cores e peças escolhidas.')) return;
   try { localStorage.removeItem(MASCOT_KEY); } catch (e) {}
+  _mascotPreviewExpr = '';
   initMascotSettings();
   renderMascot();
   const status = document.getElementById('mascotSettingsStatus');
@@ -4046,9 +4267,9 @@ function _mRoundRect(ctx, x, y, w, h, r) {
 function exportMascotPNG(size) {
   size = parseInt(size, 10) || 512;
   const cfg = getMascotConfig();
-  const pal = MASCOT_PALETTES[cfg.palette] || MASCOT_PALETTES.teal;
+  const pal = { glow: _mRgb(cfg.colors.eyes).join(',') };
   const reaction = getMascotReaction();
-  const svg = renderMascotSVG({ cfg, expression: reaction.expression, animate: false })
+  const svg = renderMascotSVG({ cfg, expression: _mascotPreviewExpr || reaction.expression, animate: false })
     .replace('<svg ', `<svg width="${size}" height="${size}" `);
   const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -5270,7 +5491,7 @@ async function loadSheetsUrlFromCloud() {
 }
 
 // ── VERSÃO DA APP E ATUALIZAÇÃO FORÇADA (limpa a cache do service worker; não apaga registos) ──
-var APP_VERSION = '2026.11.09.1';
+var APP_VERSION = '2026.11.09.2';
 var APP_BUILT = '5 nov 2026';
 (function() {
   const el = document.getElementById('appVersionLabel');

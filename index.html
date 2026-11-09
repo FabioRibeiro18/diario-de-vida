@@ -24,7 +24,7 @@ window.addEventListener('unhandledrejection', function (ev) {
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Source+Serif+4:ital,wght@0,300;0,400;1,300&family=JetBrains+Mono:wght@300;400&family=Inter:wght@400;500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js" integrity="sha384-TcHRA3zBbn+Lexh5n+Oil4guNPOS3rjNDpGRAN46u/s/mB2IZ50ceC6TYDU2yvgK" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="styles.css?v=2026110901">
+<link rel="stylesheet" href="styles.css?v=2026110902">
 </head>
 <body>
 
@@ -1502,41 +1502,9 @@ window.addEventListener('unhandledrejection', function (ev) {
     <div class="mascot-settings">
       <div class="mascot-stage mascot-stage-settings" id="mascotSettingsStage" aria-hidden="true"></div>
       <div class="mascot-settings-fields">
-        <div class="field" style="margin-bottom:14px;">
-          <label for="mascotNameInput">Nome do mascote</label>
-          <input type="text" id="mascotNameInput" maxlength="20" placeholder="Byte" autocomplete="off">
-        </div>
-        <div style="margin-bottom:14px;">
-          <div class="mascot-label">Cor</div>
-          <div class="mascot-swatches">
-            <button type="button" class="mascot-swatch" data-mascot-palette="teal"  onclick="setMascotPalette('teal')"  style="background:#2dd4bf" title="Teal" aria-label="Teal"></button>
-            <button type="button" class="mascot-swatch" data-mascot-palette="amber" onclick="setMascotPalette('amber')" style="background:#f59e0b" title="Âmbar" aria-label="Âmbar"></button>
-            <button type="button" class="mascot-swatch" data-mascot-palette="rose"  onclick="setMascotPalette('rose')"  style="background:#f472b6" title="Rosa" aria-label="Rosa"></button>
-            <button type="button" class="mascot-swatch" data-mascot-palette="sky"   onclick="setMascotPalette('sky')"   style="background:#60a5fa" title="Azul" aria-label="Azul"></button>
-            <button type="button" class="mascot-swatch" data-mascot-palette="moss"  onclick="setMascotPalette('moss')"  style="background:#84cc16" title="Verde" aria-label="Verde"></button>
-            <button type="button" class="mascot-swatch" data-mascot-palette="grape" onclick="setMascotPalette('grape')" style="background:#a78bfa" title="Lavanda" aria-label="Lavanda"></button>
-          </div>
-        </div>
-        <div style="margin-bottom:14px;">
-          <div class="mascot-label">Acessório</div>
-          <div class="mascot-opts">
-            <button type="button" class="mascot-opt" data-mascot-acc="none"    onclick="setMascotAccessory('none')">Nenhum</button>
-            <button type="button" class="mascot-opt" data-mascot-acc="bow"        onclick="setMascotAccessory('bow')">🎀 Laço</button>
-            <button type="button" class="mascot-opt" data-mascot-acc="headphones" onclick="setMascotAccessory('headphones')">🎧 Auscultadores</button>
-            <button type="button" class="mascot-opt" data-mascot-acc="scarf"      onclick="setMascotAccessory('scarf')">🧣 Cachecol</button>
-            <button type="button" class="mascot-opt" data-mascot-acc="crown"      onclick="setMascotAccessory('crown')">👑 Coroa</button>
-            <button type="button" class="mascot-opt" data-mascot-acc="glasses"    onclick="setMascotAccessory('glasses')">👓 Óculos</button>
-          </div>
-        </div>
-        <label class="mascot-check"><input type="checkbox" id="mascotAnimateToggle"> Animações</label>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-          <button class="btn btn-primary" onclick="saveMascotOptions()" style="font-size: calc(12px * var(--font-scale));">💾 Guardar</button>
-          <button class="btn btn-secondary" onclick="exportMascotPNG(512)" style="font-size: calc(12px * var(--font-scale));">⬇ PNG 512</button>
-          <button class="btn btn-secondary" onclick="exportMascotPNG(192)" style="font-size: calc(12px * var(--font-scale));">⬇ PNG 192</button>
-          <button class="btn btn-ghost" onclick="resetMascot()" style="font-size: calc(12px * var(--font-scale));">↺ Repor</button>
-        </div>
+        <div id="mascotEditor"></div>
         <div id="mascotSettingsStatus" class="mascot-status"></div>
-        <div class="mascot-hint">Gato-robot que reage ao teu humor e ao teu dia (sono, água, sequência). Toca nele na página inicial para receber uma dica. Exporta PNG para substituíres os ícones da PWA.</div>
+        <div class="mascot-hint">Tudo o que mudas fica guardado logo. O gato reage ao teu humor e ao teu dia; toca nele na página inicial para receber uma dica. Exporta PNG para usares como ícone.</div>
       </div>
     </div>
   </div>
@@ -2027,7 +1995,7 @@ gsk_... (3ª chave)" style="width:100%;background:var(--surface);border:1px soli
     </div>
   </form>
 </dialog>
-<script src="app.js?v=2026110901"></script>
+<script src="app.js?v=2026110902"></script>
 </div><!-- end appContent -->
 </body>
 </html>

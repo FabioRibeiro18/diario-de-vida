@@ -1906,20 +1906,32 @@ canvas { display:block; width:100% !important; max-width:100%; }
 @keyframes mascotTwinkle { 0%,100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.1); } }
 @keyframes mascotFall { 0% { opacity: 0; transform: translateY(-3px); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateY(9px); } }
 @keyframes mascotHop { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-10%) scale(1.04, 0.96); } 55% { transform: translateY(0) scale(1.05, 0.95); } }
-.m-anim .m-bob { animation: mascotBob 3.4s ease-in-out infinite; }
-.m-anim .m-tail { animation: mascotTail 2.6s ease-in-out infinite; transform-box: view-box; transform-origin: 80px 96px; }
-.m-anim .m-eyes { animation: mascotBlink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
-.m-anim .m-ear-l { animation: mascotEar 6s ease-in-out infinite; transform-box: fill-box; transform-origin: 70% 100%; }
-.m-anim .m-led { animation: mascotLed 1.8s ease-in-out infinite; }
-.m-anim .m-heart { animation: mascotHeart 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.m-anim.m-sad .m-heart, .m-anim.m-sleepy .m-heart { animation-duration: 2.8s; }
-.m-anim.m-excited .m-bob { animation-duration: 1.4s; }
-.m-anim.m-excited .m-tail { animation-duration: 0.9s; }
-.m-anim.m-sleepy .m-bob { animation-duration: 5s; }
-.m-anim .m-zzz { animation: mascotZzz 2.8s ease-in-out infinite; }
-.m-anim .m-spark, .m-anim .m-twinkle { animation: mascotTwinkle 1.9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-.m-anim .m-tear, .m-anim .m-drop { animation: mascotFall 2.4s ease-in infinite; }
+.m-anim .m-bob { animation: mascotBob calc(3.4s * var(--ms, 1)) ease-in-out infinite; }
+.m-anim .m-tail { animation: mascotTail calc(2.6s * var(--ms, 1)) ease-in-out infinite; transform-box: view-box; transform-origin: 80px 96px; }
+.m-anim .m-eyes { animation: mascotBlink calc(4.5s * var(--ms, 1)) infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim .m-ear-l { animation: mascotEar calc(6s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 70% 100%; }
+.m-anim .m-led { animation: mascotLed calc(1.8s * var(--ms, 1)) ease-in-out infinite; }
+.m-anim .m-heart { animation: mascotHeart calc(1.6s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim.m-sad .m-heart, .m-anim.m-sleepy .m-heart { animation-duration: calc(2.8s * var(--ms, 1)); }
+.m-anim.m-excited .m-bob { animation-duration: calc(1.4s * var(--ms, 1)); }
+.m-anim.m-excited .m-tail { animation-duration: calc(0.9s * var(--ms, 1)); }
+.m-anim.m-sleepy .m-bob { animation-duration: calc(5s * var(--ms, 1)); }
+.m-anim .m-zzz { animation: mascotZzz calc(2.8s * var(--ms, 1)) ease-in-out infinite; }
+.m-anim .m-spark, .m-anim .m-twinkle { animation: mascotTwinkle calc(1.9s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.m-anim .m-tear, .m-anim .m-drop { animation: mascotFall calc(2.4s * var(--ms, 1)) ease-in infinite; }
 .mascot-svg.m-hop { animation: mascotHop 0.55s ease-out; }
+.mascot-stage.no-glow::before { display: none; }
+.mascot-stage-settings { position: sticky; top: 12px; align-self: flex-start; }
+.mascot-group { margin-bottom: 12px; }
+.mascot-sec { border: 1px solid var(--border2); border-radius: 10px; padding: 0 12px; margin-bottom: 10px; }
+.mascot-sec > summary { cursor: pointer; padding: 10px 0; font-family: 'JetBrains Mono', monospace; font-size: calc(11px * var(--font-scale)); letter-spacing: 0.5px; color: var(--text2); list-style-position: inside; }
+.mascot-sec[open] > summary { margin-bottom: 4px; }
+.mascot-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.mascot-color { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--font-scale)); color: var(--text2); cursor: pointer; }
+.mascot-color input { width: 34px; height: 34px; padding: 0; border: 1px solid var(--border2); border-radius: 8px; background: none; cursor: pointer; flex: 0 0 auto; }
+.mascot-check + .mascot-check { margin-top: 6px; }
+.mascot-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.mascot-actions .btn { font-size: calc(12px * var(--font-scale)); }
 @media (prefers-reduced-motion: reduce) {
   .m-anim .m-bob, .m-anim .m-tail, .m-anim .m-eyes, .m-anim .m-ear-l, .m-anim .m-led, .m-anim .m-heart,
   .m-anim .m-zzz, .m-anim .m-spark, .m-anim .m-twinkle, .m-anim .m-tear, .m-anim .m-drop, .mascot-svg.m-hop { animation: none; }
