@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { desenhar } from './desenho'
-import { PADRAO, normalizar, proximaDica, reagir, sequencia, DICAS, type Estado } from './mascote'
+import { PADRAO, PECAS, DICAS, falasDaPagina, listaDeDicas, normalizar, proximaDica, reagir, sequencia, type Estado } from './mascote'
 import { somarDias } from '../dados/resumoDia'
 import type { DayData } from '../dados/dayStore'
 
@@ -43,7 +43,49 @@ describe('mascote', () => {
   })
 
   it('nunca repete a mesma dica seguida', () => {
-    for (let i = 0; i < DICAS.length; i++) expect(proximaDica(i, () => 0.999)).not.toBe(i)
+    for (let i = 0; i < DICAS.length; i++) expect(proximaDica(i, DICAS.length, () => 0.999)).not.toBe(i)
+    expect(proximaDica(0, 1)).toBe(0)
+  })
+
+  it('fala com a personalidade escolhida e trata-te pelo nome', () => {
+    const sede = { ...base, hora: 14, copos: 1 }
+    const fofo = reagir(sede, 'fofo').texto
+    const resmungao = reagir(sede, 'resmungao').texto
+    expect(fofo).not.toBe(resmungao)
+    expect(reagir(sede, 'resmungao').expressao).toBe('thirsty')
+    expect(reagir(base, 'fofo', 'Chefe').texto).toContain('Chefe')
+    expect(reagir(base, 'inexistente').texto).toBe(reagir(base, 'fofo').texto)
+  })
+
+  it('junta as frases próprias às dicas e às falas de cada página', () => {
+    const cfg = { phrases: 'Liga à mãe\n\n  Bebe água  ', onlyMine: false }
+    expect(listaDeDicas(cfg)).toEqual([...DICAS, 'Liga à mãe', 'Bebe água'])
+    expect(listaDeDicas({ ...cfg, onlyMine: true })).toEqual(['Liga à mãe', 'Bebe água'])
+    expect(listaDeDicas({ phrases: '', onlyMine: true })).toEqual(DICAS)
+    expect(falasDaPagina('compras', { phrases: '', onlyMine: false }).some((f) => f.includes('leite'))).toBe(true)
+    expect(falasDaPagina('pagina-nova', { phrases: '', onlyMine: false })).toHaveLength(1)
+  })
+
+  it('guarda as opções novas e o texto livre com limites', () => {
+    const cfg = normalizar({ scene: 'space', back: 'cape', hand: 'balloon', tone: 'serio', nick: 'x'.repeat(50), phrases: 'a\nb', onlyMine: true })
+    expect([cfg.scene, cfg.back, cfg.hand, cfg.tone]).toEqual(['space', 'cape', 'balloon', 'serio'])
+    expect(cfg.nick).toHaveLength(20)
+    expect(cfg.onlyMine).toBe(true)
+    expect(normalizar({}).onlyMine).toBe(false)
+  })
+
+  it('desenha todas as opções sem rebentar, e o cenário automático segue a hora', () => {
+    for (const [k, p] of Object.entries(PECAS)) {
+      for (const v of Object.keys(p.opts)) {
+        const svg = desenhar(normalizar({ [k]: v }), 'neutral', { hora: 12 })
+        expect(svg.startsWith('<svg')).toBe(true)
+        expect(svg).not.toContain('undefined')
+        expect(svg).not.toContain('NaN')
+      }
+    }
+    const auto = normalizar({ scene: 'auto' })
+    expect(desenhar(auto, 'neutral', { hora: 12 })).toContain('#7dd3fc')
+    expect(desenhar(auto, 'neutral', { hora: 23 })).toContain('#1e1b4b')
   })
 
   it('desenha com a coroa a esconder a antena', () => {

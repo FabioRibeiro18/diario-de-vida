@@ -627,3 +627,43 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
   .m-anim .m-bob, .m-anim .m-tail, .m-anim .m-eyes, .m-anim .m-ear-l, .m-anim .m-led, .m-anim .m-heart,
   .m-anim .m-zzz, .m-anim .m-spark, .m-anim .m-twinkle, .m-anim .m-tear, .m-anim .m-drop, .mascote-palco.salta .m-anim { animation: none; }
 }
+
+/* ── Mascote: cenário, balão próprio e companheiro em todas as páginas ── */
+.mascote-palco.com-cenario { border-radius: 14px; overflow: hidden; }
+.mascote-palco.com-cenario::before { display: none; }
+.mascote-palco.com-cenario .mascote-svg { overflow: hidden; }
+.mascote-frases { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--suave); margin: 4px 0 10px; }
+.mascote-frases textarea { resize: vertical; min-height: 70px; font: inherit; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 6px; padding: 8px; }
+.mascote-nome { margin-bottom: 10px; }
+.mascote-editor-pre .mascote-balao { font-size: 12px; }
+.mascote-companheiro { position: fixed; bottom: 16px; z-index: 40; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; }
+.mascote-companheiro.direita { right: 16px; flex-direction: row; }
+.mascote-companheiro.esquerda { left: 16px; flex-direction: row-reverse; }
+.mascote-companheiro > * { pointer-events: auto; }
+.mascote-companheiro-gato { width: 76px; height: 76px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+.mascote-companheiro-gato:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.mascote-companheiro-balao { position: relative; max-width: 260px; margin-bottom: 40px; padding: 10px 28px 10px 12px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; font-size: 13px; line-height: 1.45; color: var(--texto); box-shadow: 0 6px 20px rgba(0,0,0,0.35); animation: mBalao 0.25s ease-out; }
+.mascote-fechar { position: absolute; top: 4px; right: 6px; padding: 0 4px; border: 0; background: none; color: var(--suave); font-size: 16px; line-height: 1; cursor: pointer; }
+.mascote-fechar:hover { color: var(--texto); }
+@keyframes mBalao { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes mProp { to { transform: rotate(360deg); } }
+@keyframes mWingL { 0%,100% { transform: rotate(0); } 50% { transform: rotate(10deg); } }
+@keyframes mWingR { 0%,100% { transform: rotate(0); } 50% { transform: rotate(-10deg); } }
+@keyframes mFlame { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.4); } }
+@keyframes mFloat { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg); } }
+@keyframes mRain { from { transform: translateY(-20px); } to { transform: translateY(20px); } }
+@keyframes mSnow { from { transform: translate(0, -14px); } to { transform: translate(4px, 14px); } }
+@keyframes mCape { 0%,100% { transform: skewX(0); } 50% { transform: skewX(4deg); } }
+.m-anim .m-prop { animation: mProp calc(0.8s * var(--ms, 1)) linear infinite; transform-box: view-box; transform-origin: 60px 12px; }
+.m-anim .m-wing-l { animation: mWingL calc(1.2s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 100% 50%; }
+.m-anim .m-wing-r { animation: mWingR calc(1.2s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 50%; }
+.m-anim .m-flame { animation: mFlame calc(0.25s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+.m-anim .m-balloon { animation: mFloat calc(3s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.m-anim .m-steam { animation: mLed calc(1.6s * var(--ms, 1)) ease-in-out infinite; }
+.m-anim .m-rain { animation: mRain calc(0.7s * var(--ms, 1)) linear infinite; }
+.m-anim .m-snow { animation: mSnow calc(3s * var(--ms, 1)) linear infinite; }
+.m-anim .m-cape { animation: mCape calc(2.4s * var(--ms, 1)) ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0%; }
+@media (prefers-reduced-motion: reduce) {
+  .m-anim .m-prop, .m-anim .m-wing-l, .m-anim .m-wing-r, .m-anim .m-flame, .m-anim .m-balloon, .m-anim .m-steam,
+  .m-anim .m-rain, .m-anim .m-snow, .m-anim .m-cape, .mascote-companheiro-balao { animation: none; }
+}

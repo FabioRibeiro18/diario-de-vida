@@ -7,7 +7,7 @@ import { AparenciaCard } from './conta/AparenciaCard'
 import { ArranqueCard } from './conta/ArranqueCard'
 import { guardarUltimaPagina, lerUltimaPagina } from './conta/aparencia'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
-import { MascoteEditor } from './mascote/MascoteCard'
+import { MascoteCompanheiro, MascoteEditor } from './mascote/MascoteCard'
 import { lerPerfil } from './conta/conta'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
@@ -562,6 +562,7 @@ export default function App() {
           />
         )}
       </main>
+      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={() => abrir('conta')} /> : null}
       {paletaAberta ? (
         <Paleta
           seccoes={[
