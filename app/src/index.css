@@ -544,3 +544,9 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .apagao-intervalo { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
 .apagao-falta li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .apagao-falta li > span { min-width: 0; overflow-wrap: anywhere; }
+.apagao-dia { border-top: 1px solid var(--borda); padding: 8px 0; }
+.apagao-dia summary { cursor: pointer; font-weight: 500; }
+.apagao-refeicoes, .apagao-contas { margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.apagao-refeicoes dt, .apagao-contas dt { font-size: 12px; color: var(--suave); }
+.apagao-refeicoes dd, .apagao-contas dd { margin: 2px 0 0; font-size: 14px; }
+.apagao-fase + .apagao-fase { margin-top: 6px; }

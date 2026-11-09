@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import {
+  EMENTA_APAGAO,
   KIT_SUGERIDO,
+  porPreparar,
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
@@ -73,6 +75,56 @@ describe('Plano Apagão: dados', () => {
     expect(validarLista(LISTA_VAZIA)?.apagao).toBeUndefined()
   })
 
+  it('um plano guardado recebe os textos novos sem perder o que foi marcado', () => {
+    const antigo: Lista = {
+      ...LISTA_VAZIA,
+      apagao: {
+        kit: [
+          { id: 'k-c-atum', nome: 'Atum em lata', qtd: '20 latas', tem: true, validade: '2028-01-01' },
+          { id: 'k-velho', nome: 'Sugestão que já não existe', qtd: '', tem: false },
+          { id: 'u-1', nome: 'Velas de aniversário', qtd: '', tem: true },
+        ],
+        retirados: ['k-jogos'],
+      },
+    }
+    const kit = planoDe(antigo).kit
+    const atum = kit.find((x) => x.id === 'k-c-atum')!
+    expect(atum.qtd).toBe('10 latas: 2 por dia')
+    expect([atum.tem, atum.validade]).toEqual([true, '2028-01-01'])
+    expect(kit.some((x) => x.id === 'k-velho')).toBe(false)
+    expect(kit.some((x) => x.id === 'k-jogos')).toBe(false)
+    expect(kit.some((x) => x.id === 'k-solar')).toBe(true)
+    expect(kit.at(-1)?.id).toBe('u-1')
+    const semSolar = removerItemKit(antigo, 'k-solar')
+    expect(semSolar.apagao?.retirados).toEqual(['k-jogos', 'k-solar'])
+    expect(planoDe(semSolar).kit.some((x) => x.id === 'k-solar')).toBe(false)
+  })
+
+  it('o que só se prepara não vai para a lista de compras', () => {
+    const p = planoDe(LISTA_VAZIA)
+    expect(emFalta(p).some((x) => x.id === 'k-medicacao-lista')).toBe(false)
+    expect(porPreparar(p).map((x) => x.id)).toEqual(['k-medicacao-lista', 'k-documentos-copias'])
+  })
+
+  it('as quantidades batem com a ementa', () => {
+    const texto = EMENTA_APAGAO.flatMap((d) => d.refeicoes.map((r) => r.texto)).join(' ')
+    const contar = (s: string) => texto.split(s).length - 1
+    expect(contar('2 latas de atum')).toBe(5) // 10 latas
+    expect(contar('1 lata de salsichas')).toBe(5)
+    expect(contar('Salada de grão') + contar('Grão (1 frasco)')).toBe(5)
+    expect(contar('pêssego')).toBe(2)
+    expect(contar('ananás')).toBe(3)
+  })
+
+  it('retirado num computador não volta pelo outro', () => {
+    const base = alterarItemKit(LISTA_VAZIA, 'k-agua', { tem: true })
+    const local = removerItemKit(base, 'k-jogos')
+    const remota = alterarItemKit(base, 'k-jogos', { tem: true })
+    const junto = juntarListas(base, local, remota).apagao!
+    expect(junto.retirados).toEqual(['k-jogos'])
+    expect(planoDe({ ...LISTA_VAZIA, apagao: junto }).kit.some((x) => x.id === 'k-jogos')).toBe(false)
+  })
+
   it('junta as alterações dos dois computadores', () => {
     const base = alterarItemKit(LISTA_VAZIA, 'k-agua', { tem: false })
     const local = alterarItemKit(marcarRevisto(base, '2026-11-01'), 'k-agua', { tem: true })
@@ -114,9 +166,9 @@ describe('Plano Apagão: ecrã', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Plano Apagão' }))
     expect(screen.getByText('Ainda não reviste o kit.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'O que fazer num apagão' })).toBeTruthy()
-    await userEvent.click(screen.getByRole('checkbox', { name: /Pilhas de reserva/ }))
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /Pilhas alcalinas AA/ })[0])
     expect(planoDe(store.obter()).kit.find((x) => x.id === 'k-pilhas')?.tem).toBe(true)
-    expect(screen.queryByRole('button', { name: 'Pôr Pilhas de reserva na lista de compras' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pôr Pilhas alcalinas AA na lista de compras' })).toBeNull()
     await userEvent.type(screen.getByRole('textbox', { name: 'Novo item do kit' }), 'Gás de campismo')
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
     expect(screen.getByRole('checkbox', { name: /Gás de campismo/ })).toBeTruthy()

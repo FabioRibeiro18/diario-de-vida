@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import {
+  CONTAS_APAGAO,
   DIAS_RESERVA,
+  EMENTA_APAGAO,
+  FASES_APAGAO,
   MESES_REVISAO,
-  PASSOS_APAGAO,
+  NOTA_EMENTA,
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
@@ -13,6 +16,7 @@ import {
   marcarRevisto,
   planoDe,
   porGrupo,
+  porPreparar,
   proximaRevisao,
   removerItemKit,
 } from './apagao'
@@ -38,6 +42,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
   const tenho = plano.kit.length - avisos.emFalta
   const chave = hoje.slice(0, 7)
   const falta = emFalta(plano)
+  const preparar = porPreparar(plano)
   const porPor = falta.filter((x) => !estaNaLista(lista, chave, x.nome))
 
   function porNaLista(itens: ItemKit[]) {
@@ -104,12 +109,42 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
         </section>
 
         <section className="cartao">
+          <h3>Ementa dos {DIAS_RESERVA} dias</h3>
+          <p className="detalhe">{NOTA_EMENTA}</p>
+          {EMENTA_APAGAO.map((d) => (
+            <details key={d.dia} className="apagao-dia" open={d.dia === 1}>
+              <summary>Dia {d.dia}</summary>
+              <dl className="apagao-refeicoes">
+                {d.refeicoes.map((r) => (
+                  <div key={r.momento}><dt>{r.momento}</dt><dd>{r.texto}</dd></div>
+                ))}
+              </dl>
+            </details>
+          ))}
+        </section>
+
+        <section className="cartao">
           <h3>O que fazer num apagão</h3>
-          <ol className="apagao-passos">
-            {PASSOS_APAGAO.map((p) => (
-              <li key={p.titulo}><strong>{p.titulo}</strong><span className="detalhe">{p.detalhe}</span></li>
+          {FASES_APAGAO.map((f) => (
+            <div key={f.fase} className="apagao-fase">
+              <h4>{f.fase}</h4>
+              <ol className="apagao-passos">
+                {f.passos.map((p) => (
+                  <li key={p.titulo}><strong>{p.titulo}</strong><span className="detalhe">{p.detalhe}</span></li>
+                ))}
+              </ol>
+            </div>
+          ))}
+        </section>
+
+        <section className="cartao">
+          <h3>As contas do plano</h3>
+          <p className="detalhe">De onde vêm as quantidades do kit.</p>
+          <dl className="apagao-contas">
+            {CONTAS_APAGAO.map((c) => (
+              <div key={c.titulo}><dt>{c.titulo}</dt><dd>{c.texto}</dd></div>
             ))}
-          </ol>
+          </dl>
         </section>
       </main>
 
@@ -131,8 +166,20 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               {porPor.length > 1 ? <div className="acoes"><button type="button" className="secundario" onClick={() => porNaLista(porPor)}>Pôr tudo na lista de compras</button></div> : null}
               <p className="detalhe">Vai para a lista de compras deste mês. Quando o tiveres em casa, marca-o no kit.</p>
             </>
-          ) : <p className="vazio">O kit está completo.</p>}
+          ) : <p className="vazio">Já não falta comprar nada.</p>}
         </section>
+
+        {preparar.length ? (
+          <section className="cartao">
+            <h3>Falta preparar ({preparar.length})</h3>
+            <ul className="itens apagao-falta">
+              {preparar.map((x) => (
+                <li key={x.id}><span>{x.nome}<small className="detalhe"> · {x.qtd}</small></span></li>
+              ))}
+            </ul>
+            <p className="detalhe">Não se compra: faz-se em casa. Quando estiver pronto, marca-o no kit.</p>
+          </section>
+        ) : null}
 
         <section className="cartao">
           <h3>Revisão</h3>
