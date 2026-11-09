@@ -32,45 +32,7 @@ function Palco({ cfg, expressao, hora, className = '' }: { cfg: Config; expressa
   return <div className={classes} style={estilo} dangerouslySetInnerHTML={{ __html: desenhar(cfg, expressao, { hora }) }} />
 }
 
-const TAMANHO_CARTAO: Record<string, number> = { small: 72, normal: 96, big: 132 }
-
-export function MascoteCard({ storage, estado, onPersonalizar }: { storage: KeyValue; estado: Estado; onPersonalizar?: () => void }) {
-  const cfg = useConfig(storage)
-  const hora = useHora()
-  const reacao = reagir(estado, cfg.tone, cfg.nick)
-  const dicas = listaDeDicas(cfg)
-  const [dica, setDica] = useState<number | null>(null)
-  const [salto, setSalto] = useState(0)
-
-  useEffect(() => {
-    const ms = Number(cfg.autoTip) * 60_000
-    if (!ms || !cfg.tips) return
-    const t = setInterval(() => setDica((d) => proximaDica(d ?? -1, dicas.length)), ms)
-    return () => clearInterval(t)
-  }, [cfg.autoTip, cfg.tips, dicas.length])
-
-  function clicar() {
-    if (cfg.tips) setDica((d) => proximaDica(d ?? -1, dicas.length))
-    setSalto((n) => n + 1)
-  }
-
-  const lado = TAMANHO_CARTAO[cfg.cardSize] ?? 96
-  return (
-    <section className="cartao mascote-cartao" aria-label={`Mascote ${cfg.name}`}>
-      <button type="button" className="mascote-botao" style={{ width: lado, height: lado }} title="Clica para uma dica" aria-label="Pedir uma dica ao mascote" onClick={clicar}>
-        <Palco key={salto} cfg={cfg} expressao={reacao.expressao} hora={hora} className={salto ? 'salta' : ''} />
-      </button>
-      <div className="mascote-lado">
-        <div className="mascote-topo">
-          <strong>{cfg.name}</strong>
-          <small>{EXPRESSOES[reacao.expressao]}</small>
-          {onPersonalizar ? <button type="button" className="ligacao mascote-personalizar" onClick={onPersonalizar}>Personalizar</button> : null}
-        </div>
-        {cfg.bubble ? <p className="mascote-balao" role="status">{dica === null || !dicas[dica] ? reacao.texto : `💡 ${dicas[dica]}`}</p> : null}
-      </div>
-    </section>
-  )
-}
+const TAMANHO: Record<string, number> = { small: 60, normal: 80, big: 112 }
 
 function estadoDeHoje(store: DayStore, hoje: string, hora: number): Estado {
   const dados = store.getDay(hoje)
@@ -88,20 +50,24 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
   const cfg = useConfig(storage)
   useSyncExternalStore(store.subscribe, store.version)
   const hora = useHora()
-  const [fala, setFala] = useState({ pagina, n: 0, visivel: true })
+  const [fala, setFala] = useState({ pagina, n: 0, visivel: true, dica: -1 as number | null })
   const [salto, setSalto] = useState(0)
 
   // ao mudar de página, o gato diz logo uma fala dessa página
-  if (fala.pagina !== pagina) setFala({ pagina, n: 0, visivel: true })
+  if (fala.pagina !== pagina) setFala({ pagina, n: 0, visivel: true, dica: null })
 
   const falas = falasDaPagina(pagina, cfg)
   const reacao = reagir(estadoDeHoje(store, hoje, hora), cfg.tone, cfg.nick)
-  const texto = pagina === 'dia' && fala.n === 0 ? reacao.texto : falas[fala.n % falas.length]
+  const dicas = listaDeDicas(cfg)
+  // no Dia começa por comentar o teu dia; depois vai alternando as falas da página
+  const texto = fala.dica !== null && fala.dica >= 0 && dicas[fala.dica] ? `💡 ${dicas[fala.dica]}`
+    : pagina === 'dia' && fala.n % (falas.length + 1) === 0 ? reacao.texto
+    : falas[(pagina === 'dia' ? fala.n - 1 : fala.n) % falas.length] ?? reacao.texto
 
   useEffect(() => {
     const ms = INTERVALO_FALA[cfg.chatter] ?? 0
     if (!ms) return
-    const t = setInterval(() => setFala((f) => ({ ...f, n: f.n + 1, visivel: true })), ms)
+    const t = setInterval(() => setFala((f) => ({ ...f, n: f.n + 1, visivel: true, dica: null })), ms)
     return () => clearInterval(t)
   }, [cfg.chatter])
 
@@ -111,7 +77,8 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
     return () => clearTimeout(t)
   }, [fala.visivel, fala.n, fala.pagina])
 
-  if (cfg.companion === 'off' || (cfg.companion === 'notDia' && pagina === 'dia')) return null
+  if (cfg.companion === 'off') return null
+  const lado = TAMANHO[cfg.cardSize] ?? 80
 
   return (
     <aside className={`mascote-companheiro ${cfg.corner === 'left' ? 'esquerda' : 'direita'}`} aria-label={`Mascote ${cfg.name}`}>
@@ -121,9 +88,13 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
           <button type="button" className="mascote-fechar" aria-label="Fechar balão" onClick={() => setFala((f) => ({ ...f, visivel: false }))}>×</button>
         </div>
       ) : null}
-      <button type="button" className="mascote-companheiro-gato" title={`${cfg.name}: clica para falar comigo. Botão direito para personalizar.`}
+      <button type="button" className="mascote-companheiro-gato" style={{ width: lado, height: lado }} title={`${cfg.name}: clica para falar comigo. Botão direito para personalizar.`}
         aria-label={`Falar com ${cfg.name}`}
-        onClick={() => { setFala((f) => ({ ...f, n: f.n + 1, visivel: true })); setSalto((n) => n + 1) }}
+        onClick={() => {
+          // com as dicas ligadas, o clique dá uma dica; senão, passa à fala seguinte
+          setFala((f) => cfg.tips ? { ...f, visivel: true, dica: proximaDica(f.dica ?? -1, dicas.length) } : { ...f, n: f.n + 1, visivel: true, dica: null })
+          setSalto((n) => n + 1)
+        }}
         onContextMenu={(e) => { e.preventDefault(); onPersonalizar() }}>
         <Palco key={salto} cfg={cfg} expressao={reacao.expressao} hora={hora} className={salto ? 'salta' : ''} />
       </button>
@@ -148,7 +119,7 @@ function Seccao({ titulo, aberta, children }: { titulo: string; aberta?: boolean
 }
 
 // O que o botão Surpresa não mexe: nome, falas e preferências de comportamento.
-const MANTER_NA_SURPRESA = ['name', 'nick', 'phrases', 'animate', 'glow', 'tips', 'bubble', 'onlyMine', 'speed', 'scene', 'tone', 'autoTip', 'cardSize', 'companion', 'corner', 'chatter', 'outline'] as const
+const MANTER_NA_SURPRESA = ['name', 'nick', 'phrases', 'animate', 'glow', 'tips', 'bubble', 'onlyMine', 'speed', 'scene', 'tone', 'cardSize', 'companion', 'corner', 'chatter', 'outline'] as const
 
 export function MascoteEditor({ storage }: { storage: KeyValue }) {
   const cfg = useConfig(storage)
@@ -188,7 +159,7 @@ export function MascoteEditor({ storage }: { storage: KeyValue }) {
   const exemplo = reagir({ humor: null, sono: null, copos: 8, metaCopos: 8, sequencia: 0, hora: 9 }, cfg.tone, cfg.nick).texto
 
   return (
-    <section className="cartao largo mascote-editor">
+    <section id="mascote-editor" className="cartao largo mascote-editor">
       <h3>Mascote</h3>
       <div className="mascote-editor-grelha">
         <div className="mascote-editor-pre">
@@ -230,13 +201,12 @@ export function MascoteEditor({ storage }: { storage: KeyValue }) {
             <label className="mascote-frases">As tuas frases e dicas (uma por linha)
               <textarea rows={4} value={frases} maxLength={4000} placeholder={'Bebe água, campeão!\nLembra-te de ligar à mãe.'} onChange={(e) => { setFrases(e.target.value); mudar({ phrases: e.target.value }) }} />
             </label>
-            {pecas(['autoTip'])}
             {opcoes(['tips', 'bubble', 'onlyMine'])}
           </Seccao>
 
-          <Seccao titulo="🧭 Acompanhar-me na app">
+          <Seccao titulo="🧭 Onde aparece">
             {pecas(['companion', 'corner', 'chatter', 'cardSize'])}
-            <p className="detalhe">O gato fica num canto e diz coisas sobre a página onde estás. Clica nele para falar; o botão direito abre esta personalização.</p>
+            <p className="detalhe">O gato fica num canto de todas as páginas e diz coisas sobre a página onde estás; no Dia comenta o teu humor, sono e água. Clica nele para uma dica; o botão direito abre esta personalização.</p>
           </Seccao>
 
           <Seccao titulo="⚙️ Animações">{pecas(['speed'])}{opcoes(['animate', 'glow'])}</Seccao>

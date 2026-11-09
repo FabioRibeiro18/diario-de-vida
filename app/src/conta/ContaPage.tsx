@@ -12,7 +12,7 @@ export type ContaApi = {
   guardarFicheiro: (nome: string, conteudo: string, tipo: string) => void
 }
 
-type Props = { store: DayStore; hoje: string; email: string; horaAgora: () => string; api: ContaApi; extra?: ReactNode }
+type Props = { store: DayStore; hoje: string; email: string; horaAgora: () => string; api: ContaApi; extra?: ReactNode; topo?: ReactNode }
 
 const INICIO = '2000-01-01'
 
@@ -100,7 +100,7 @@ function FormPalavraPasse({ onAlterar }: { onAlterar: (nova: string) => Promise<
   )
 }
 
-export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) {
+export function ContaPage({ store, hoje, email, horaAgora, api, extra, topo }: Props) {
   useSyncExternalStore(store.subscribe, store.version)
   const [config, setConfig] = useState<unknown>(undefined)
   const [erroConfig, setErroConfig] = useState('')
@@ -154,6 +154,7 @@ export function ContaPage({ store, hoje, email, horaAgora, api, extra }: Props) 
         <span className="estado" translate="no">{email}</span>
       </div>
       <div className="cartoes">
+        {topo}
         <section className="cartao">
           <h3>Perfil</h3>
           {erroConfig ? <p role="alert" className="erro">{erroConfig}</p> : null}

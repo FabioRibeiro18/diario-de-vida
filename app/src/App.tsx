@@ -312,6 +312,12 @@ export default function App() {
     window.scrollTo(0, 0)
   }
 
+  // vai à Conta e desce até à personalização do mascote
+  function abrirMascote() {
+    abrir('conta')
+    setTimeout(() => document.getElementById('mascote-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+  }
+
   function abrir(p: Pagina) {
     setHoje(dataLocal(new Date()))
     setPagina(p)
@@ -447,7 +453,6 @@ export default function App() {
             }}
             painelHoje={<><TempoCard hoje={hoje} local={localTempo.nome} carregar={carregarTempo} /><PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} /></>}
             carregarPlano={plano}
-            mascote={{ storage: window.localStorage, onPersonalizar: () => abrir('conta') }}
             ementaDe={(d) => ementaDoDia(listaAtual, d)}
             calcularKcal={calcularKcal} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'trabalho' ? (
@@ -488,9 +493,9 @@ export default function App() {
             email={session.user.email ?? ''}
             horaAgora={horaAgora}
             api={contaApi}
+            topo={<MascoteEditor storage={window.localStorage} />}
             extra={(
               <>
-              <MascoteEditor storage={window.localStorage} />
               <AparenciaCard storage={window.localStorage} />
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <TempoLocalCard atual={localTempo} procurar={procurarLocais} onGuardar={guardarLocalTempo} />
@@ -562,7 +567,7 @@ export default function App() {
           />
         )}
       </main>
-      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={() => abrir('conta')} /> : null}
+      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={abrirMascote} /> : null}
       {paletaAberta ? (
         <Paleta
           seccoes={[
