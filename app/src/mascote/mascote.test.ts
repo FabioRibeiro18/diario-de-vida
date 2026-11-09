@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { desenhar } from './desenho'
 import { PADRAO, normalizar, proximaDica, reagir, sequencia, DICAS, type Estado } from './mascote'
 import { somarDias } from '../dados/resumoDia'
+import type { DayData } from '../dados/dayStore'
 
 const base: Estado = { humor: null, sono: null, copos: 0, metaCopos: 8, sequencia: 0, hora: 9 }
 
@@ -32,7 +33,7 @@ describe('mascote', () => {
   })
 
   it('conta dias seguidos com até 2 dias de pausa', () => {
-    const dias: Record<string, object> = {
+    const dias: Record<string, DayData> = {
       '2026-11-09': { waterCount: 3 },
       '2026-11-08': { weight: '80' },
       '2026-11-05': { moodCheckin: { mood: 3 } },
