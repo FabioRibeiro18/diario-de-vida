@@ -3,7 +3,9 @@ import type { DayStore, KeyValue } from '../dados/dayStore'
 import { lerHumor } from '../dados/humor'
 import { horasDeSono } from '../dados/pesoSono'
 import { resumirDia, somarDias } from '../dados/resumoDia'
+import type { DadosPainel } from '../dados/PainelHoje'
 import { desenhar, rgb, temCenario } from './desenho'
+import { falasComDados } from './falasDados'
 import {
   CORES, EXPRESSOES, INTERVALO_FALA, OPCOES, PECAS, TEMAS, aleatoria, coresDoTema, falasDaPagina, guardarConfig, lerConfig,
   listaDeDicas, normalizar, proximaDica, reagir, reporConfig, sequencia, subscrever,
@@ -14,15 +16,24 @@ function useConfig(storage: KeyValue): Config {
   return useSyncExternalStore(subscrever, () => lerConfig(storage))
 }
 
-// hora atual, atualizada de minuto a minuto (para o cenário que muda com a hora)
-function useHora(): number {
-  const [hora, setHora] = useState(() => new Date().getHours())
+const horaMin = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+// hora atual (HH:MM), atualizada de minuto a minuto: cenário que muda com a hora e próximos eventos
+function useAgora(): string {
+  const [agora, setAgora] = useState(() => horaMin(new Date()))
   useEffect(() => {
-    const t = setInterval(() => setHora(new Date().getHours()), 60_000)
+    const t = setInterval(() => setAgora(horaMin(new Date())), 60_000)
     return () => clearInterval(t)
   }, [])
-  return hora
+  return agora
 }
+
+function useHora(): number {
+  return Number(useAgora().slice(0, 2))
+}
+
+// os dados do painel (agenda e finanças) leem-se no máximo uma vez por minuto
+const RECARREGAR_MS = 60_000
 
 function Palco({ cfg, expressao, hora, className = '' }: { cfg: Config; expressao: Expressao; hora: number; className?: string }) {
   const estilo = { '--mascote-brilho': rgb(cfg.colors.eyes).join(',') } as CSSProperties
@@ -44,20 +55,48 @@ function estadoDeHoje(store: DayStore, hoje: string, hora: number): Estado {
 }
 
 // O gato num canto do ecrã, em todas as páginas, com falas próprias de cada página.
-export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonalizar }: {
+export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonalizar, carregar, porComprar = 0 }: {
   storage: KeyValue; store: DayStore; hoje: string; pagina: string; onPersonalizar: () => void
+  /** Agenda e finanças de hoje, para o gato falar de coisas concretas. */
+  carregar?: () => Promise<DadosPainel>
+  porComprar?: number
 }) {
   const cfg = useConfig(storage)
   useSyncExternalStore(store.subscribe, store.version)
-  const hora = useHora()
+  const agora = useAgora()
+  const hora = Number(agora.slice(0, 2))
+  const [painel, setPainel] = useState<{ dados: DadosPainel; em: number } | null>(null)
+
+  useEffect(() => {
+    if (!carregar || cfg.companion === 'off') return
+    if (painel && Date.now() - painel.em < RECARREGAR_MS) return
+    let vivo = true
+    carregar().then((dados) => {
+      if (vivo) setPainel({ dados, em: Date.now() })
+    }).catch(() => {
+      // sem agenda nem finanças, o gato usa só as falas gerais
+    })
+    return () => {
+      vivo = false
+    }
+  }, [carregar, pagina, cfg.companion, painel])
   const [fala, setFala] = useState({ pagina, n: 0, visivel: true, dica: -1 as number | null })
   const [salto, setSalto] = useState(0)
 
   // ao mudar de página, o gato diz logo uma fala dessa página
   if (fala.pagina !== pagina) setFala({ pagina, n: 0, visivel: true, dica: null })
 
-  const falas = falasDaPagina(pagina, cfg)
-  const reacao = reagir(estadoDeHoje(store, hoje, hora), cfg.tone, cfg.nick)
+  const estado = estadoDeHoje(store, hoje, hora)
+  const proprias = falasDaPagina(pagina, cfg)
+  const soMinhas = cfg.onlyMine && cfg.phrases.trim() !== ''
+  // primeiro o que é concreto (agenda, lista, finanças), depois as falas gerais da página
+  const falas = soMinhas ? proprias : [...falasComDados(pagina, {
+    hoje, agora, eventos: painel?.dados.eventos ?? [], porComprar,
+    gastoMes: painel?.dados.gastoMes ?? null, previsao: painel?.dados.previsao ?? null,
+    alertas: painel?.dados.alertas ?? 0, prazos: painel?.dados.prazos ?? 0,
+    copos: estado.copos, metaCopos: estado.metaCopos,
+  }), ...proprias]
+  const reacao = reagir(estado, cfg.tone, cfg.nick)
   const dicas = listaDeDicas(cfg)
   // no Dia começa por comentar o teu dia; depois vai alternando as falas da página
   const texto = fala.dica !== null && fala.dica >= 0 && dicas[fala.dica] ? `💡 ${dicas[fala.dica]}`

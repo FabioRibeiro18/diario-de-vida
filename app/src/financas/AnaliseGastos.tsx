@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { formatarData } from '../dados/resumoDia'
 import { analisarGastos, detetarRecorrentes } from './analise'
@@ -9,7 +9,11 @@ const nomeMes = (mes: string) => FORMATO_MES.format(new Date(Number(mes.slice(0,
 
 // children: a lista de despesas por categoria, que fica na coluna principal (antes ficava por baixo
 // da coluna das recorrentes, que é comprida, e quase não se via).
+// as recorrentes mais caras; as restantes abrem com «Ver todas»
+const MOSTRAR = 3
+
 export function AnaliseGastos({ estado, hoje, children }: { estado: EstadoFinancas; hoje: string; children?: ReactNode }) {
+  const [todas, setTodas] = useState(false)
   const a = analisarGastos(estado, hoje)
   if (!a) return <>{children}</>
   const recorrentes = detetarRecorrentes(estado)
@@ -46,7 +50,7 @@ export function AnaliseGastos({ estado, hoje, children }: { estado: EstadoFinanc
           <p className="detalhe">{recorrentes.length} detetadas nos extratos, cerca de {formatarEuros(totalRecorrente)} por mês.</p>
           {subiram.length ? <p role="status" className="alerta-subiu">{subiram.map((r) => `${r.nome} subiu de ${formatarEuros(r.anterior)} para ${formatarEuros(r.valor)}`).join(' · ')}</p> : null}
           <ul className="lista-linhas">
-            {recorrentes.slice(0, 10).map((r) => (
+            {[...recorrentes].sort((x, y) => y.valor - x.valor).slice(0, todas ? recorrentes.length : MOSTRAR).map((r) => (
               <li key={r.chave} className="movimento">
                 <div className="item-nome">
                   <span>{r.nome}</span>
@@ -56,6 +60,13 @@ export function AnaliseGastos({ estado, hoje, children }: { estado: EstadoFinanc
               </li>
             ))}
           </ul>
+          {recorrentes.length > MOSTRAR ? (
+            <div className="acoes">
+              <button type="button" className="secundario" aria-expanded={todas} onClick={() => setTodas(!todas)}>
+                {todas ? 'Mostrar só as maiores' : `Ver todas (${recorrentes.length})`}
+              </button>
+            </div>
+          ) : null}
         </section>
       ) : null}
     </div>

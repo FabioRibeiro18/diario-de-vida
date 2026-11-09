@@ -567,7 +567,7 @@ export default function App() {
           />
         )}
       </main>
-      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={abrirMascote} /> : null}
+      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={abrirMascote} carregar={carregarPainel} porComprar={numeroPorComprar} /> : null}
       {paletaAberta ? (
         <Paleta
           seccoes={[
