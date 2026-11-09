@@ -51,6 +51,37 @@ export function bancoDeHoras(dias: DiaDatado[]): { totalMin: number; dias: numbe
   return { totalMin, dias: contagem }
 }
 
+export type LinhaTrabalho = {
+  data: string
+  entrada: string
+  saida: string
+  almoco: number
+  dia: DiaTrabalho | null
+}
+
+// Dias de um mês (AAAA-MM) com entrada ou saída registada, do mais recente para o mais antigo.
+export function diasDoMes(dias: DiaDatado[], mes: string): { linhas: LinhaTrabalho[]; trabalhado: number; saldo: number; contados: number } {
+  const linhas: LinhaTrabalho[] = []
+  let trabalhado = 0
+  let saldo = 0
+  let contados = 0
+  for (const { data, dados } of dias) {
+    if (!data.startsWith(`${mes}-`)) continue
+    const entrada = typeof dados.workStart === 'string' ? dados.workStart : ''
+    const saida = typeof dados.workEnd === 'string' ? dados.workEnd : ''
+    if (!entrada && !saida) continue
+    const dia = calcularDia(dados)
+    if (dia && !dia.invalido && data >= BANCO_INICIO) {
+      trabalhado += dia.trabalhado
+      saldo += dia.saldo
+      contados += 1
+    }
+    linhas.push({ data, entrada, saida, almoco: minutosDeAlmoco(dados), dia })
+  }
+  linhas.sort((a, b) => b.data.localeCompare(a.data))
+  return { linhas, trabalhado, saldo, contados }
+}
+
 export function formatarHoras(min: number): string {
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, '0')}`
 }

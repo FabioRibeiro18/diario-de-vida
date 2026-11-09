@@ -3,6 +3,7 @@ import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
 import { RegistoRapido } from './RegistoRapido'
 import { TrabalhoCard } from './TrabalhoCard'
+import { TrabalhoHistorico } from './TrabalhoHistorico'
 import type { DayStore, SyncStatus } from './dayStore'
 import type { Estimativa } from '../ia/ia'
 import type { Alimento } from './alimentos'
@@ -176,7 +177,10 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
           </div>
           <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>
           <div hidden={painel !== 'sono'}><SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /></div>
-          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
+          <div hidden={painel !== 'trabalho'} className="linhas-cartao">
+            <TrabalhoCard dia={dados} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} />
+            <TrabalhoHistorico todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} hoje={hoje} onAbrir={setData} />
+          </div>
 
           <section className="cartao" hidden={painel !== 'dia'}>
             <h3 className="so-leitor">O teu dia</h3>
