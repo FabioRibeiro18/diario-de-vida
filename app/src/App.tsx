@@ -450,7 +450,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} apagao={apagaoAtivo} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} listarReceitas={receitasSupabase.listar} apagao={apagaoAtivo} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}

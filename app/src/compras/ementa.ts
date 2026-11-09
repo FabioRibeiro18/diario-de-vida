@@ -57,8 +57,8 @@ function haEmCasa(lista: Lista, nome: string): boolean {
 
 // O que as refeições destes dias pedem e não está em casa nem já na lista.
 // Uma refeição escrita sem receita não tem ingredientes conhecidos, por isso não acrescenta nada.
-export function emFalta(lista: Lista, mes: string, datas: string[]): string[] {
-  const receitas = new Map((lista.receitas ?? []).map((r) => [chave(r.nome), r]))
+export function emFalta(lista: Lista, mes: string, datas: string[], conhecidas: Pick<Receita, 'nome' | 'ingredientes'>[] = lista.receitas ?? []): string[] {
+  const receitas = new Map(conhecidas.map((r) => [chave(r.nome), r]))
   const fora = new Map<string, string>()
   for (const r of lista.ementa ?? []) {
     if (!datas.includes(r.data)) continue
