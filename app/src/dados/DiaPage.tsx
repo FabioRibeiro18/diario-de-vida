@@ -162,6 +162,38 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             </div>
           </section>
 
+          <aside className="dia-info" aria-label="Progresso">
+            {data === hoje ? painelHoje : null}
+            <section className="cartao">
+              <h3>Como te sentes?</h3>
+              <div className="humores" role="group" aria-label="Humor do dia">
+                {HUMORES.map((h) => (
+                  <button type="button" key={h.valor} className="secundario quadrado" aria-label={h.nome} title={h.nome} aria-pressed={humor === h.valor} onClick={() => store.update(data, patchHumor(dados, h.valor, new Date()))}>{h.icone}</button>
+                ))}
+              </div>
+            </section>
+            <section className="cartao">
+              <h3>Água</h3>
+              <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
+              <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
+                <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
+              </div>
+              <div className="acoes">
+                <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
+                <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
+              </div>
+            </section>
+            <Grafico
+              titulo="Peso, 30 dias"
+              unidade="kg"
+              tipo="linha"
+              pontos={pesos}
+              resumo={mediaPeso?.diferenca != null
+                ? `Média 7 dias: ${formatarNumero(mediaPeso.media)} kg (${mediaPeso.diferenca > 0 ? '+' : ''}${formatarNumero(mediaPeso.diferenca)})`
+                : variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg`}
+            />
+          </aside>
+
           {/* ficam montados: mudar de separador não perde o que estava a ser escrito */}
           <div hidden={painel !== 'refeicao'}>
             <RefeicoesCard
@@ -207,38 +239,6 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             ) : null}
           </section>
         </main>
-
-        <aside className="dia-lateral" aria-label="Progresso">
-          {data === hoje ? painelHoje : null}
-          <section className="cartao">
-            <h3>Como te sentes?</h3>
-            <div className="humores" role="group" aria-label="Humor do dia">
-              {HUMORES.map((h) => (
-                <button type="button" key={h.valor} className="secundario quadrado" aria-label={h.nome} title={h.nome} aria-pressed={humor === h.valor} onClick={() => store.update(data, patchHumor(dados, h.valor, new Date()))}>{h.icone}</button>
-              ))}
-            </div>
-          </section>
-          <section className="cartao">
-            <h3>Água</h3>
-            <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
-            <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
-              <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
-            </div>
-            <div className="acoes">
-              <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
-              <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
-            </div>
-          </section>
-          <Grafico
-            titulo="Peso, 30 dias"
-            unidade="kg"
-            tipo="linha"
-            pontos={pesos}
-            resumo={mediaPeso?.diferenca != null
-              ? `Média 7 dias: ${formatarNumero(mediaPeso.media)} kg (${mediaPeso.diferenca > 0 ? '+' : ''}${formatarNumero(mediaPeso.diferenca)})`
-              : variacao === null ? undefined : `${variacao > 0 ? '+' : ''}${formatarNumero(variacao)} kg`}
-          />
-        </aside>
       </div>
     </div>
   )
