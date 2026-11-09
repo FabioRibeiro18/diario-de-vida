@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { formatarEuros } from '../compras/lista'
 import type { Evento } from '../calendario/calendario'
 
-export type DadosPainel = { eventos: Evento[]; gastoMes: number | null; previsao: number | null; alertas: number; prazos?: number }
+export type DadosPainel = { eventos: Evento[]; gastoMes: number | null; previsao: number | null; alertas: number; prazos?: number; porRever?: number }
 
 type Props = {
   hoje: string

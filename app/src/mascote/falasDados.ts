@@ -11,6 +11,7 @@ export type Contexto = {
   previsao: number | null
   alertas: number
   prazos: number
+  porRever?: number
   copos: number
   metaCopos: number
 }
@@ -53,6 +54,7 @@ export function falasComDados(pagina: string, c: Contexto): string[] {
       if (c.gastoMes !== null) {
         out.push(`Este mês já saíram ${formatarEuros(c.gastoMes)}.${c.previsao !== null && c.previsao !== c.gastoMes ? ` A previsão para o fim do mês é ${formatarEuros(c.previsao)}.` : ''}`)
       }
+      if (c.porRever) out.push(`Tens ${plural(c.porRever, 'movimento', 'movimentos')} por classificar. Dás-me uma ajuda a arrumá-${c.porRever === 1 ? 'lo' : 'los'}? 🗂`)
       if (c.alertas > 0) out.push(`Tens ${plural(c.alertas, 'aviso', 'avisos')} nas finanças. Vale a pena espreitar. ⚠️`)
       if (c.prazos > 0) out.push(`Há ${plural(c.prazos, 'prazo', 'prazos')} de empréstimos a aproximar-se.`)
       break

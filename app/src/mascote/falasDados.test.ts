@@ -30,6 +30,8 @@ describe('falas com dados reais', () => {
     expect(f[0]).toContain('2608,28')
     expect(f[1]).toContain('2 avisos')
     expect(falasComDados('financas', base)).toEqual([])
+    expect(falasComDados('financas', { ...base, porRever: 10 })[0]).toContain('10 movimentos por classificar')
+    expect(falasComDados('financas', { ...base, porRever: 1 })[0]).toContain('1 movimento por classificar')
   })
 
   it('no dia lembra o próximo evento e a água em falta; noutras páginas sem dados não inventa', () => {

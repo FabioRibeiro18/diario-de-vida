@@ -31,7 +31,7 @@ import { analisarGastos, gastoEntre } from './financas/analise'
 import { prazosProximos } from './financas/emprestimos'
 import { balancoDevido, contextoDaSemana } from './estatisticas/balanco'
 import { descricaoSessao, lerPlano } from './passadeira/passadeira'
-import { normalizarEstado } from './financas/movimentos'
+import { contarPorRever, normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
 import { TempoCard } from './tempo/TempoCard'
@@ -377,6 +377,7 @@ export default function App() {
       previsao: analise?.previsao ?? null,
       alertas: analise?.alertas.length ?? 0,
       prazos: estadoFin?.orcamento ? prazosProximos(estadoFin.orcamento.cobrancas, agora) : 0,
+      porRever: estadoFin ? contarPorRever(estadoFin) : 0,
     }
   }, [uid, configCalendario, atualizarEventosAviso])
 

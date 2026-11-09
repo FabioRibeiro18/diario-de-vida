@@ -420,3 +420,11 @@ export async function carregarEstado(cofre: Cofre, antigo: ArmazemAntigo, uid: s
   antigo.removeItem(chave)
   return estado
 }
+
+// Movimentos por rever em todos os meses (as mesmas regras do «Por rever» de cada mês).
+export function contarPorRever(estado: EstadoFinancas): number {
+  return mesesComDados(estado).reduce((total, mes) => {
+    const r = resumirMes(estado, mes)
+    return total + r.despesas.porRever.length + r.entradas.porRever.length
+  }, 0)
+}

@@ -94,7 +94,7 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
   const falas = soMinhas ? proprias : [...falasComDados(pagina, {
     hoje, agora, eventos: painel?.dados.eventos ?? [], porComprar,
     gastoMes: painel?.dados.gastoMes ?? null, previsao: painel?.dados.previsao ?? null,
-    alertas: painel?.dados.alertas ?? 0, prazos: painel?.dados.prazos ?? 0,
+    alertas: painel?.dados.alertas ?? 0, prazos: painel?.dados.prazos ?? 0, porRever: painel?.dados.porRever ?? 0,
     copos: estado.copos, metaCopos: estado.metaCopos,
   }), ...proprias]
   const reacao = reagir(estado, cfg.tone, cfg.nick)
