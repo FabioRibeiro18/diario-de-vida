@@ -8,19 +8,21 @@ export type EstadoEstimativa = { kcal: number | null; estado: string }
 export function useEstimativa(texto: string, calcularKcal?: (nome: string) => Promise<Estimativa>): EstadoEstimativa {
   const [r, setR] = useState<EstadoEstimativa>({ kcal: null, estado: calcularKcal && texto.trim() ? 'a calcular…' : '' })
   const calcular = useRef(calcularKcal)
-  calcular.current = calcularKcal
+  useEffect(() => {
+    calcular.current = calcularKcal
+  })
 
   useEffect(() => {
     if (!calcular.current || !texto.trim()) {
       setR({ kcal: null, estado: '' })
       return
     }
-    let ativo = true
+    const pedido = { ativo: true }
     setR({ kcal: null, estado: 'a calcular…' })
     calcular.current(texto)
-      .then((e) => { if (ativo) setR({ kcal: e.kcal, estado: '' }) })
-      .catch((e) => { if (ativo) setR({ kcal: null, estado: e instanceof Error && e.message ? e.message : 'sem estimativa' }) })
-    return () => { ativo = false }
+      .then((e) => { if (pedido.ativo) setR({ kcal: e.kcal, estado: '' }) })
+      .catch((e) => { if (pedido.ativo) setR({ kcal: null, estado: e instanceof Error && e.message ? e.message : 'sem estimativa' }) })
+    return () => { pedido.ativo = false }
   }, [texto])
 
   return r

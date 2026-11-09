@@ -181,10 +181,10 @@ export function TemasPage({ api, hoje, uid }: { api: TemasApi; hoje: string; uid
   const [editar, setEditar] = useState<Tema | 'novo' | null>(null)
 
   const carregar = useCallback(() => {
-    setErro(false)
     api.listar().then((r) => {
       setTemas(r.temas)
       setNotas(r.notas)
+      setErro(false)
     }).catch(() => setErro(true))
   }, [api])
 

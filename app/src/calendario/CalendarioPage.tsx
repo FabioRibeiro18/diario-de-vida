@@ -163,7 +163,7 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
   const eventos = juntarEventos(locais, doGoogle)
 
   function descarregarIcs() {
-    guardarFicheiro('diario-de-vida.ics', gerarIcs(locais, new Date()))
+    guardarFicheiro('diario-de-vida.ics', gerarIcs(locais))
   }
 
   async function criarEvento(e: EventoPessoal): Promise<boolean> {

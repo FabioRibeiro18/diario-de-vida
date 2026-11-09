@@ -62,11 +62,14 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   const [plano, setPlano] = useState<string | null>(null)
   useSyncExternalStore(store.subscribe, store.version)
 
-  useEffect(() => {
-    if (!irPara) return
-    setData(irPara.data)
-    setPainel('refeicao')
-  }, [irPara])
+  const [irParaVisto, setIrParaVisto] = useState<typeof irPara>(null)
+  if (irPara !== irParaVisto) {
+    setIrParaVisto(irPara)
+    if (irPara) {
+      setData(irPara.data)
+      setPainel('refeicao')
+    }
+  }
 
   useEffect(() => {
     const carregar = () => store.refresh(BANCO_INICIO < somarDias(data, -DIAS_HISTORICO.length) ? BANCO_INICIO : somarDias(data, -DIAS_HISTORICO.length), hoje)

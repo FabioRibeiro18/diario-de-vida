@@ -149,8 +149,10 @@ export function ReceitasPage({ api, uid, titulo = true }: { api: ReceitasApi; ui
   const [ordem, setOrdem] = useState<Ordem>('recentes')
 
   const carregar = useCallback(() => {
-    setErro(false)
-    api.listar().then(setReceitas).catch(() => setErro(true))
+    api.listar().then((r) => {
+      setReceitas(r)
+      setErro(false)
+    }).catch(() => setErro(true))
   }, [api])
 
   useEffect(carregar, [carregar])

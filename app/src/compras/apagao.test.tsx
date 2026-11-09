@@ -22,7 +22,7 @@ import { ApagaoCard } from '../conta/ApagaoCard'
 import { ComprasPage } from './ComprasPage'
 import { juntarListas } from './juntar'
 import { LISTA_VAZIA, criarListaStore, estaNaLista, mesDe, validarLista, type Lista } from './lista'
-import { partesCasa } from './SubmenuCasa'
+import { partesCasa } from './partesCasa'
 
 function memoria() {
   const m = new Map<string, string>()

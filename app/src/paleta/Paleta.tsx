@@ -19,16 +19,16 @@ export function Paleta({ seccoes, recolher, onEscolher, onFechar }: Props) {
 
   useEffect(() => {
     campo.current?.focus()
-    let vivo = true
+    const pedido = { vivo: true }
     recolher().then((d) => {
-      if (vivo) setDados(d)
+      if (pedido.vivo) setDados(d)
     }).catch(() => {
       // sem estes dados, as secções continuam a funcionar
     }).finally(() => {
-      if (vivo) setACarregar(false)
+      if (pedido.vivo) setACarregar(false)
     })
     return () => {
-      vivo = false
+      pedido.vivo = false
     }
   }, [recolher])
 

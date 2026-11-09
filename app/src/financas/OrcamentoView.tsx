@@ -1,3 +1,4 @@
+import { lerNumero } from './lerNumero'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { abrirExterno, lerCambio, lerCotacao, lerHistoricoAcao } from '../lib/sistema'
 import { ESTIMATIVA_INICIAL } from './certificados'
@@ -50,12 +51,6 @@ const dataCurta = (d: string) => (/^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').r
 const FORMATO_DIA = new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })
 const dataLonga = (d: string) => FORMATO_DIA.format(new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10))))
 
-export function lerNumero(s: string): number | null {
-  const limpo = s.replace(/\s|€/g, '')
-  const semMilhares = limpo.includes(',') ? limpo.replace(/\./g, '') : /^\d{1,3}(\.\d{3})+$/.test(limpo) ? limpo.replace(/\./g, '') : limpo
-  const n = Number(semMilhares.replace(',', '.'))
-  return s.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null
-}
 
 // Grava ao sair do campo ou com Enter, se o valor for válido; um valor inválido volta ao anterior.
 export function CampoNumero({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {

@@ -9,10 +9,14 @@ const INTERVALO = 30 * 60 * 1000
 export function TempoCard({ hoje, local, carregar }: Props) {
   const [tempo, setTempo] = useState<Tempo | null>(null)
   const [falhou, setFalhou] = useState(false)
+  const [pedido, setPedido] = useState({ carregar, hoje })
+  if (pedido.carregar !== carregar || pedido.hoje !== hoje) {
+    setPedido({ carregar, hoje })
+    setTempo(null)
+  }
 
   useEffect(() => {
     let vivo = true
-    setTempo(null)
     const pedir = () => carregar().then((t) => {
       if (vivo) { setTempo(t); setFalhou(false) }
     }).catch(() => {

@@ -2,7 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ReceitasPage } from './ReceitasPage'
-import { SubmenuCasa, partesCasa } from '../compras/SubmenuCasa'
+import { SubmenuCasa } from '../compras/SubmenuCasa'
+import { partesCasa } from '../compras/partesCasa'
 import { etiqueta, filtrar, media, notasDe, ordenar, paraColunas, type Receita, type ReceitasApi } from './receitas'
 
 const receita = (p: Partial<Receita> = {}): Receita => ({

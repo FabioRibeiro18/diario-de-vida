@@ -2,7 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { formatarData } from '../dados/resumoDia'
 import { emFalta, ordenarEmprestimos, situacaoPrazo, totaisEmprestimos, validarPagamento } from './emprestimos'
-import { CampoNumero, CampoTexto, lerNumero } from './OrcamentoView'
+import { CampoNumero, CampoTexto } from './OrcamentoView'
+import { lerNumero } from './lerNumero'
 import type { Cobranca, Orcamento } from './orcamento'
 
 type Props = { orc: Orcamento; hoje: string; onMudar: (o: Orcamento) => void }

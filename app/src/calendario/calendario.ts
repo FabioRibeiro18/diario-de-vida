@@ -146,7 +146,7 @@ function dobrar(linha: string): string {
   return partes.join('\r\n ')
 }
 
-export function gerarIcs(eventos: Evento[], agora: Date): string {
+export function gerarIcs(eventos: Evento[], agora: Date = new Date()): string {
   const carimbo = agora.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
   const linhas = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Diario de Vida//PT-PT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',

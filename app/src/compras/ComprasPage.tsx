@@ -9,7 +9,7 @@ import type { ApiPartilha } from './listaSupabase'
 import { IrAsCompras } from './IrAsCompras'
 import { LojasPainel } from './LojasPainel'
 import { PartilhaPainel } from './PartilhaPainel'
-import { partesCasa, type ParteCasa } from './SubmenuCasa'
+import { partesCasa, type ParteCasa } from './partesCasa'
 import type { PedirIa } from '../ia/ia'
 import {
   CATEGORIAS,

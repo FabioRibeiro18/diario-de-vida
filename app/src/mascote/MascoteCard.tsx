@@ -71,14 +71,14 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
   useEffect(() => {
     if (!carregar || cfg.companion === 'off') return
     if (painel && Date.now() - painel.em < RECARREGAR_MS) return
-    let vivo = true
+    const pedido = { vivo: true }
     carregar().then((dados) => {
-      if (vivo) setPainel({ dados, em: Date.now() })
+      if (pedido.vivo) setPainel({ dados, em: Date.now() })
     }).catch(() => {
       // sem agenda nem finanças, o gato usa só as falas gerais
     })
     return () => {
-      vivo = false
+      pedido.vivo = false
     }
   }, [carregar, pagina, cfg.companion, painel])
   const [fala, setFala] = useState({ pagina, n: 0, visivel: true, dica: -1 as number | null })
