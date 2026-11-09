@@ -1,3 +1,4 @@
+import { diaSemTrabalho } from '../dados/trabalho'
 import { diasDoMes } from './avisosEventos'
 import type { Evento } from './calendario'
 
@@ -34,6 +35,10 @@ export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, 
           const doDia = porDia.get(d.data) ?? []
           const [a, m, dd] = d.data.split('-').map(Number)
           const nome = FORMATO_DIA.format(new Date(a, m - 1, dd))
+          // Como na página Trabalho: fim de semana é Descanso; feriado mostra o nome por baixo.
+          const livre = diaSemTrabalho(d.data)
+          const marca = livre ? (livre === 'Descanso' ? 'Descanso' : 'Feriado') : null
+          const feriadoNome = livre && livre !== 'Descanso' ? livre : null
           return (
             <button
               type="button"
@@ -41,10 +46,12 @@ export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, 
               className={`mes-dia${d.doMes ? '' : ' fora'}${d.data === hoje ? ' hoje' : ''}`}
               aria-pressed={d.data === escolhido}
               aria-current={d.data === hoje ? 'date' : undefined}
-              aria-label={`${nome}${doDia.length ? `, ${doDia.length} ${doDia.length === 1 ? 'evento' : 'eventos'}` : ''}`}
+              aria-label={`${nome}${marca ? `, ${marca}` : ''}${feriadoNome ? `, ${feriadoNome}` : ''}${doDia.length ? `, ${doDia.length} ${doDia.length === 1 ? 'evento' : 'eventos'}` : ''}`}
               onClick={() => onEscolher(d.data)}
             >
               <span className="mes-numero">{dd}</span>
+              {marca ? <span className={`mes-evento mes-livre${feriadoNome ? ' feriado' : ''}`}>{marca}</span> : null}
+              {feriadoNome ? <small>{feriadoNome}</small> : null}
               {doDia.slice(0, MAX_VISIVEIS).map((e) => <span className="mes-evento" key={`${e.tipo}-${e.id ?? e.titulo}-${e.inicio}`}>{e.inicio ? `${e.inicio} ` : ''}{e.titulo}</span>)}
               {doDia.length > MAX_VISIVEIS ? <small>+{doDia.length - MAX_VISIVEIS}</small> : null}
             </button>

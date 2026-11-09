@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { CalendarioPage } from './CalendarioPage'
+import { MesCalendario } from './MesCalendario'
 import { avisosDevidos, diasDoMes, guardarAvisados, guardarMinutosAviso, lerAvisados, lerMinutosAviso } from './avisosEventos'
 import { lerEventosGoogle, type ApiGoogle } from './googleCalendar'
 import { fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, validarPessoais } from './calendario'
@@ -277,8 +278,8 @@ describe('avisos dos eventos', () => {
     const onMudou = vi.fn()
     render(<CalendarioPage hoje={HOJE} carregar={async () => ({ plano: null, preferencias: null, pessoais: [{ id: 'p', titulo: 'Passado', data: '2026-11-01', inicio: '09:00', minutos: 30, notas: '' }] })} abrirExterno={vi.fn(async () => {})} guardarFicheiro={vi.fn()} guardarPessoais={vi.fn(async () => {})} google={g} uid="u" armazem={armazem} pedirPermissao={pedir} onMudou={onMudou} />)
     const user = userEvent.setup()
-    const dia = await screen.findByRole('button', { name: /^7 de novembro, 1 evento/ })
-    expect(screen.getByRole('button', { name: /^1 de novembro, 1 evento/ })).toBeInTheDocument()
+    const dia = await screen.findByRole('button', { name: /^7 de novembro, Descanso, 1 evento/ })
+    expect(screen.getByRole('button', { name: /^1 de novembro, Feriado, Todos os Santos, 1 evento/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^5 de novembro/ })).toHaveAttribute('aria-current', 'date')
     expect(screen.getByText('Sem eventos neste dia.')).toBeInTheDocument()
     await user.click(dia)
@@ -292,5 +293,31 @@ describe('avisos dos eventos', () => {
     expect(d.get('dv2:u:aviso-eventos')).toBe('60')
     expect(onMudou).toHaveBeenCalled()
     expect(await screen.findByRole('alert')).toHaveTextContent(/não autorizou/)
+  })
+})
+
+describe('feriados e descanso na grelha', () => {
+  const grelha = (eventos: Parameters<typeof MesCalendario>[0]['eventos'] = []) =>
+    render(<MesCalendario ano={2026} mes={11} hoje={HOJE} escolhido={HOJE} eventos={eventos} onEscolher={vi.fn()} onMudarMes={vi.fn()} onHoje={vi.fn()} />)
+
+  it('marca o fim de semana como Descanso', () => {
+    grelha()
+    const sabado = screen.getByRole('button', { name: /^5 de dezembro/ })
+    expect(sabado).toHaveAccessibleName('5 de dezembro, Descanso')
+    expect(sabado).toHaveTextContent('Descanso')
+  })
+  it('marca o feriado com o nome, mesmo a meio da semana', () => {
+    grelha()
+    const imaculada = screen.getByRole('button', { name: /^8 de dezembro/ })
+    expect(imaculada).toHaveAccessibleName('8 de dezembro, Feriado, Imaculada Conceição')
+    expect(imaculada).toHaveTextContent('Feriado')
+    expect(imaculada).toHaveTextContent('Imaculada Conceição')
+  })
+  it('deixa os dias úteis sem marca e junta-a aos eventos', () => {
+    grelha([{ tipo: 'pessoal', id: 'a', titulo: 'Jantar', data: '2026-12-25', inicio: '20:00' } as never])
+    expect(screen.getByRole('button', { name: /^9 de dezembro/ })).toHaveAccessibleName('9 de dezembro')
+    const natal = screen.getByRole('button', { name: /^25 de dezembro/ })
+    expect(natal).toHaveAccessibleName('25 de dezembro, Feriado, Natal, 1 evento')
+    expect(natal).toHaveTextContent('Jantar')
   })
 })
