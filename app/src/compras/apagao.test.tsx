@@ -103,7 +103,7 @@ describe('Plano Apagão: dados', () => {
   it('o que só se prepara não vai para a lista de compras', () => {
     const p = planoDe(LISTA_VAZIA)
     expect(emFalta(p).some((x) => x.id === 'k-medicacao-lista')).toBe(false)
-    expect(porPreparar(p).map((x) => x.id)).toEqual(['k-medicacao-lista', 'k-documentos-copias'])
+    expect(porPreparar(p).map((x) => x.id)).toEqual(['k-medicacao-lista', 'k-l-inspecao', 'k-l-teste', 'k-documentos-copias'])
   })
 
   it('as quantidades batem com a ementa', () => {

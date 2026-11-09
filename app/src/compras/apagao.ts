@@ -10,6 +10,7 @@ export const GRUPOS_KIT = [
   { id: 'saude', nome: 'Saúde' },
   { id: 'higiene', nome: 'Higiene e casa de banho' },
   { id: 'frio', nome: 'Frio e conforto' },
+  { id: 'lareira', nome: 'Lareira' },
   { id: 'ferramentas', nome: 'Ferramentas e segurança' },
   { id: 'gato', nome: 'Gato' },
   { id: 'outros', nome: 'Outros' },
@@ -84,6 +85,19 @@ export const KIT_SUGERIDO: ItemKit[] = [
   { id: 'k-f-saco-cama', grupo: 'frio', nome: 'Sacos-cama', qtd: '2 (confirma se já tens): conforto entre 5 e 10 °C chega para dentro de casa', paraLista: '2', tem: false },
   { id: 'k-f-maos', grupo: 'frio', nome: 'Aquecedores de mãos descartáveis', qtd: '10: 1 por pessoa por noite', paraLista: '10', tem: false },
 
+  { id: 'k-l-inspecao', grupo: 'lareira', nome: 'Limpeza e inspeção da chaminé', qtd: 'Por um limpa-chaminés, antes do primeiro uso. Perguntem ao condomínio se a chaminé é partilhada', preparar: true, tem: false },
+  { id: 'k-l-teste', grupo: 'lareira', nome: 'Testar a lareira com um fogo pequeno', qtd: 'Num dia normal, depois da limpeza: o fumo tem de subir pela chaminé, sem entrar na sala', preparar: true, tem: false },
+  { id: 'k-l-co', grupo: 'lareira', nome: 'Detetor de monóxido de carbono a pilhas', qtd: '1, na sala: indispensável com a lareira acesa', paraLista: '1', tem: false },
+  { id: 'k-l-lenha', grupo: 'lareira', nome: 'Lenha seca', qtd: '60 kg (por exemplo 3 sacos de 20 kg), guardada num sítio seco', paraLista: '60 kg', tem: false },
+  { id: 'k-l-acendalhas', grupo: 'lareira', nome: 'Acendalhas', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
+  { id: 'k-l-fosforos', grupo: 'lareira', nome: 'Fósforos longos de lareira', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
+  { id: 'k-l-guarda', grupo: 'lareira', nome: 'Guarda-fogo (rede de proteção)', qtd: '1: segura as faúlhas e afasta o gato', paraLista: '1', tem: false },
+  { id: 'k-l-ferros', grupo: 'lareira', nome: 'Atiçador e pá', qtd: '1 conjunto (confirma se já tens)', paraLista: '1', tem: false },
+  { id: 'k-l-luvas', grupo: 'lareira', nome: 'Luvas resistentes ao calor', qtd: '1 par', paraLista: '1 par', tem: false },
+  { id: 'k-l-grelha', grupo: 'lareira', nome: 'Grelha ou tripé de lareira', qtd: '1: para pôr o tacho e a chaleira sobre as brasas', paraLista: '1', tem: false },
+  { id: 'k-l-chaleira', grupo: 'lareira', nome: 'Chaleira e tacho de ferro', qtd: '1 de cada: água quente e jantar aquecido', paraLista: '2', tem: false },
+  { id: 'k-l-cinzas', grupo: 'lareira', nome: 'Balde de metal com tampa para as cinzas', qtd: '1: as cinzas ficam quentes durante dias; guardá-lo na varanda', paraLista: '1', tem: false },
+
   { id: 'k-t-fita', grupo: 'ferramentas', nome: 'Fita-cola larga', qtd: '1 rolo', paraLista: '1', tem: false },
   { id: 'k-t-multi', grupo: 'ferramentas', nome: 'Canivete multiusos', qtd: '1', paraLista: '1', tem: false },
   { id: 'k-t-extintor', grupo: 'ferramentas', nome: 'Extintor de 1 kg ou manta ignífuga', qtd: '1, perto da cozinha', paraLista: '1', tem: false },
@@ -128,6 +142,8 @@ export const EMENTA_APAGAO: { dia: number; refeicoes: RefeicaoApagao[] }[] = [
   { dia: 5, refeicoes: dia(DIA_A, 'ananás') },
 ]
 
+export const NOTA_LAREIRA = 'Com a lareira acesa (só depois de a chaminé estar inspecionada e testada): ao jantar, o feijão ou o grão com as salsichas aquecem no tacho de ferro sobre as brasas, e a chaleira dá água quente para o café e para lavar. Sem lareira, come-se tudo frio.'
+
 export const NOTA_EMENTA = 'No primeiro dia comam primeiro o que está no frigorífico (aguenta cerca de 4 horas fechado) e depois o do congelador (cerca de 24 horas). O kit fica para quando isso acabar, e assim dura mais de 5 dias. Lata aberta come-se no próprio dia.'
 
 // ── As contas por trás das quantidades ──
@@ -140,6 +156,7 @@ export const CONTAS_APAGAO: { titulo: string; texto: string }[] = [
   { titulo: 'Gato', texto: 'Um gato de 4 a 5 kg come cerca de 60 g de ração seca por dia: 300 g de reserva para 5 dias. Bebe cerca de 250 ml de água por dia, já contada nos garrafões.' },
   { titulo: 'Dinheiro', texto: 'Sem luz, o multibanco e os terminais de pagamento não funcionam. 200 € chegam para farmácia, combustível ou um táxi. Em notas pequenas, porque ninguém vai ter troco.' },
   { titulo: 'Frio', texto: 'Sem aquecimento, a casa arrefece um pouco cada dia. Numa só divisão, com portas e estores fechados, o calor dos dois e do gato ajuda. À noite, o saco-cama com a manta térmica por cima.' },
+  { titulo: 'Lareira e lenha', texto: 'Uma lareira aberta aquece sobretudo a sala: passem lá o fim do dia, com as portas fechadas. Gasta cerca de 3 kg de lenha por hora. Acesa 4 horas por noite durante 5 noites: 60 kg. Lenha seca (abaixo de 20 % de humidade) aquece mais e faz menos fumo; lenha verde suja a chaminé. A lareira não fica acesa enquanto dormem.' },
 ]
 
 // ── O que fazer, por fases ──
@@ -152,6 +169,7 @@ export const FASES_APAGAO: { fase: string; passos: { titulo: string; detalhe: st
       { titulo: 'Guardem o kit num só armário', detalhe: 'Comida com a validade mais curta à frente. Ao rever, o que está a acabar passa para a despensa e repõe-se.' },
       { titulo: 'Uma frontal em cada mesa de cabeceira', detalhe: 'É o que vão procurar às escuras.' },
       { titulo: 'Acumuladores sempre no congelador e depósito do carro acima de metade', detalhe: 'Num apagão grande, as bombas de gasolina também param.' },
+      { titulo: 'Ponham a lareira a funcionar antes de precisarem dela', detalhe: 'Nunca foi usada: limpeza e inspeção por um limpa-chaminés, detetor de monóxido de carbono na sala e um teste com um fogo pequeno. Até lá, não contem com ela.' },
       { titulo: 'Combinem o que fazer se estiverem separados', detalhe: 'Sem rede, não contem com o telemóvel. Cada um vem para casa, a pé se for preciso, e quem chega primeiro espera.' },
     ],
   },
@@ -172,7 +190,8 @@ export const FASES_APAGAO: { fase: string; passos: { titulo: string; detalhe: st
       { titulo: 'Come primeiro o que se estraga', detalhe: 'Primeiro o frigorífico, depois o congelador. O kit fica para depois.' },
       { titulo: 'Toma a medicação à hora de sempre', detalhe: 'Usa a reserva se a farmácia estiver fechada: sem luz, as farmácias podem não conseguir vender.' },
       { titulo: 'Luz em casa e nas escadas', detalhe: 'Lanternas de mesa na sala e no quarto, luzes de presença na casa de banho, no corredor e na cozinha. Nas escadas, a frontal deixa as mãos livres para o corrimão. Velas LED em vez de velas.' },
-      { titulo: 'Guarda o calor', detalhe: 'Fechem portas e estores e fiquem numa só divisão. Camadas de roupa, gorro e meias.' },
+      { titulo: 'Guarda o calor', detalhe: 'Fechem portas e estores e fiquem numa só divisão: a sala, se a lareira estiver pronta. Camadas de roupa, gorro e meias.' },
+      { titulo: 'Acende a lareira ao fim da tarde', detalhe: 'Abre o registo da chaminé antes de acender e deixa uma janela com uma frincha aberta. Guarda-fogo sempre posto, com o gato longe. Apaga-a antes de irem dormir.' },
     ],
   },
   {
@@ -181,7 +200,8 @@ export const FASES_APAGAO: { fase: string; passos: { titulo: string; detalhe: st
       { titulo: 'Segue a ementa do kit', detalhe: 'Lata aberta come-se no próprio dia. Latas vazias passadas por água e o saco do lixo bem fechado.' },
       { titulo: 'Carrega com o sol, e o carro como recurso', detalhe: 'Painel solar numa janela virada a sul, ou na varanda, das 10h às 16h; a powerbank carrega os telemóveis à noite. Sem sol, o carro, ao ar livre e nunca com o motor ligado numa garagem fechada.' },
       { titulo: 'Ouve o rádio às horas certas', detalhe: 'Os noticiários são de hora a hora: não é preciso tê-lo sempre ligado.' },
-      { titulo: 'Nada de fogareiros ou grelhadores dentro de casa', detalhe: 'Libertam monóxido de carbono, que não se vê nem se cheira.' },
+      { titulo: 'Nada de fogareiros ou grelhadores dentro de casa', detalhe: 'Libertam monóxido de carbono, que não se vê nem se cheira. Para cozinhar, só a lareira, que tem chaminé.' },
+      { titulo: 'Lareira com cuidado', detalhe: 'Se o detetor de monóxido de carbono apitar, ou se tiverem dor de cabeça, tonturas ou náuseas: apaguem, abram as janelas e saiam da sala. O registo da chaminé só se fecha com as cinzas totalmente frias. Cinzas no balde de metal com tampa, na varanda.' },
       { titulo: 'Cuida do gato', detalhe: 'Água fresca à mão, a ração de sempre e um sítio calmo.' },
       { titulo: 'Vê como estão os vizinhos', detalhe: 'Sobretudo pessoas idosas ou que vivem sozinhas. Sem elevador, quem vive mais acima pode precisar de ajuda com a água.' },
     ],

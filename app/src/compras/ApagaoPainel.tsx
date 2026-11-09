@@ -7,6 +7,7 @@ import {
   FASES_APAGAO,
   MESES_REVISAO,
   NOTA_EMENTA,
+  NOTA_LAREIRA,
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
@@ -111,6 +112,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
         <section className="cartao">
           <h3>Ementa dos {DIAS_RESERVA} dias</h3>
           <p className="detalhe">{NOTA_EMENTA}</p>
+          <p className="detalhe">{NOTA_LAREIRA}</p>
           {EMENTA_APAGAO.map((d) => (
             <details key={d.dia} className="apagao-dia" open={d.dia === 1}>
               <summary>Dia {d.dia}</summary>
