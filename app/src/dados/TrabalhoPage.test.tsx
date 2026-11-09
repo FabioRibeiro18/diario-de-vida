@@ -10,6 +10,7 @@ const DIAS: Record<string, DayData> = {
   '2026-11-03': { workStart: '09:00', workEnd: '00:00' },
   '2026-11-05': { workOff: 'ferias' },
   '2026-11-06': { workOff: 'folga' },
+  '2026-11-07': { workStart: '09:00', workEnd: '00:00' },
   '2026-11-09': { workStart: '09:00' },
 }
 
@@ -39,6 +40,8 @@ describe('TrabalhoPage', () => {
     expect(within(grelha).getByRole('button', { name: '2026-11-05, Férias' })).toBeInTheDocument()
     expect(within(grelha).getByRole('button', { name: '2026-11-06, Folga, -8h' })).toBeInTheDocument()
     expect(within(grelha).getByRole('button', { name: '2026-11-09, 09:00, a trabalhar' })).toBeInTheDocument()
+    expect(within(grelha).getByRole('button', { name: '2026-11-07, Descanso' })).toBeInTheDocument()
+    expect(within(grelha).getByRole('button', { name: '2026-11-08' })).toBeInTheDocument()
     const resumo = screen.getByRole('region', { name: 'Resumo do trabalho' })
     // outubro +0h, novembro +2h e -8h da folga
     expect(resumo).toHaveTextContent('Banco de horas-6h')

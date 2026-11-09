@@ -34,6 +34,9 @@ function diasDoCalendario(mes: string): (string | null)[] {
 
 function textoDoDia(d: DayData, data: string, hoje: string): { horas: string; detalhe: string } {
   const dia = calcularDia(d)
+  const semana = new Date(`${data}T12:00`).getDay()
+  // Ao fim de semana, só aparecem horas se houver um dia de trabalho válido
+  if ((semana === 0 || semana === 6) && !dia?.ausencia && (d.workStart || d.workEnd) && (!dia || dia.invalido)) return { horas: 'Descanso', detalhe: '' }
   if (dia?.ausencia === 'folga') return { horas: 'Folga', detalhe: formatarSaldo(dia.saldo) }
   if (dia?.ausencia === 'ferias') return { horas: 'Férias', detalhe: '' }
   if (dia) return dia.invalido ? { horas: 'inválido', detalhe: '' } : { horas: formatarHoras(dia.trabalhado), detalhe: formatarSaldo(dia.saldo) }
