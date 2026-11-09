@@ -166,3 +166,29 @@ describe('pesquisa de alimentos', () => {
     expect(await screen.findByText(/Não foi possível pesquisar/)).toBeInTheDocument()
   })
 })
+
+describe('RefeicoesCard com a ementa', () => {
+  it('mostra o prato da ementa com as calorias da IA e regista-o com um clique', async () => {
+    const guardado = vi.fn()
+    const calcular = vi.fn().mockResolvedValue({ kcal: 620, proteina: 30, carbo: 70, gordura: 20 })
+    render(<RefeicoesCard dia={{}} diaAnterior={{}} historico={[]} onGuardar={guardado} calcularKcal={calcular} horaAgora={() => '13:05'} ementa={[{ momento: 'lunch', texto: 'Arroz de pato' }]} />)
+    expect(await screen.findByText(/~620 kcal/)).toBeInTheDocument()
+    expect(calcular).toHaveBeenCalledTimes(1)
+    expect(calcular).toHaveBeenCalledWith('Arroz de pato')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Registar Arroz de pato da ementa' }))
+    expect(guardado).toHaveBeenCalledWith({ lunch: [{ name: 'Arroz de pato', cal: 620, aiCalc: true, hora: '13:05' }] })
+  })
+
+  it('sem estimativa da IA regista na mesma, com 0 kcal e sem marca de IA', async () => {
+    const guardado = vi.fn()
+    render(<RefeicoesCard dia={{}} diaAnterior={{}} historico={[]} onGuardar={guardado} calcularKcal={vi.fn().mockRejectedValue(new Error('x'))} ementa={[{ momento: 'dinner', texto: 'Sopa' }]} />)
+    expect(await screen.findByText(/sem estimativa/)).toBeInTheDocument()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Registar Sopa da ementa' }))
+    expect(guardado).toHaveBeenCalledWith({ dinner: [{ name: 'Sopa', cal: 0, aiCalc: false }] })
+  })
+
+  it('esconde o prato que já foi registado nessa refeição', () => {
+    render(<RefeicoesCard dia={{ meals: { lunch: [{ name: 'arroz de pato', cal: 600 }] } }} diaAnterior={{}} historico={[]} onGuardar={vi.fn()} ementa={[{ momento: 'lunch', texto: 'Arroz de pato' }]} />)
+    expect(screen.queryByRole('button', { name: 'Registar Arroz de pato da ementa' })).not.toBeInTheDocument()
+  })
+})

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { proximasDatas, novoEventoPessoal, recolherEventos, gerarIcs, type EventoPessoal } from '../calendario/calendario'
-import { definirRefeicao, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
+import { definirRefeicao, ementaDoDia, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
 import { juntarListas } from './juntar'
 import { LISTA_VAZIA, mesDe, validarLista, type Lista } from './lista'
 
@@ -109,5 +109,15 @@ describe('eventos repetidos', () => {
     const ics = gerarIcs(r, new Date())
     expect(ics).toContain('UID:dv-pessoal-a-2026-11-08@')
     expect(ics).toContain('UID:dv-pessoal-a-2026-12-08@')
+  })
+})
+
+describe('ementaDoDia', () => {
+  it('dá o almoço e o jantar desse dia com os nomes do registo', () => {
+    let l = definirRefeicao(LISTA_VAZIA, '2026-11-09', 'jantar', ' Sopa ')
+    l = definirRefeicao(l, '2026-11-09', 'almoco', 'Arroz de pato')
+    l = definirRefeicao(l, '2026-11-10', 'almoco', 'Bacalhau')
+    expect(ementaDoDia(l, '2026-11-09')).toEqual([{ momento: 'lunch', texto: 'Arroz de pato' }, { momento: 'dinner', texto: 'Sopa' }])
+    expect(ementaDoDia(null, '2026-11-09')).toEqual([])
   })
 })

@@ -73,3 +73,14 @@ export function emFalta(lista: Lista, mes: string, datas: string[], conhecidas: 
 export function porNaListaDeCompras(lista: Lista, mes: string, nomes: string[], novo: () => Novo): Lista {
   return importarLinhas(lista, mes, nomes.map((nome) => ({ nome, qty: '', loja: '', cat: 'auto' })), novo).lista
 }
+
+// A ementa só tem almoço e jantar; no registo do dia chamam-se lunch e dinner.
+const MOMENTO_DO_DIA = { almoco: 'lunch', jantar: 'dinner' } as const
+export type PratoDoDia = { momento: (typeof MOMENTO_DO_DIA)[keyof typeof MOMENTO_DO_DIA]; texto: string }
+
+export function ementaDoDia(lista: Lista | null | undefined, data: string): PratoDoDia[] {
+  return MOMENTOS_EMENTA.flatMap((m) => {
+    const texto = lista?.ementa?.find((r) => r.id === `${data}|${m.id}`)?.texto.trim()
+    return texto ? [{ momento: MOMENTO_DO_DIA[m.id], texto }] : []
+  })
+}

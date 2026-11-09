@@ -1,3 +1,4 @@
+import type { PratoDoDia } from '../compras/ementa'
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { PesoCard, SonoCard } from './PesoSonoCards'
 import { RefeicoesCard } from './RefeicoesCard'
@@ -43,6 +44,8 @@ function horaAgora() {
 type Props = {
   store: DayStore
   calcularKcal?: (nome: string) => Promise<Estimativa>
+  /** Pratos da ementa da semana para um dia (vêm das Compras). */
+  ementaDe?: (data: string) => PratoDoDia[]
   pesquisarAlimento?: (termo: string) => Promise<Alimento[]>
   carregarPlano?: () => Promise<string | null>
   irPara?: { data: string; n: number } | null
@@ -52,7 +55,7 @@ type Props = {
   painelHoje?: ReactNode
 }
 
-export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano, irPara, metaKcal, favoritas, onFavoritas, painelHoje }: Props) {
+export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carregarPlano, irPara, metaKcal, favoritas, onFavoritas, painelHoje }: Props) {
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const [data, setData] = useState(hoje)
   const [painel, setPainel] = useState<Painel>('dia')
@@ -172,6 +175,7 @@ export function DiaPage({ store, calcularKcal, pesquisarAlimento, carregarPlano,
               horaAgora={data === hoje ? horaAgora : undefined}
               favoritas={favoritas}
               onFavoritas={onFavoritas}
+              ementa={ementaDe?.(data)}
             />
           </div>
           <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>

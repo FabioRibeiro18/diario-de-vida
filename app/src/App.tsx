@@ -19,6 +19,7 @@ import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
+import { ementaDoDia } from './compras/ementa'
 import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
 import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './calendario/avisosEventos'
 import { recolherEventos, type Evento } from './calendario/calendario'
@@ -428,6 +429,7 @@ export default function App() {
             }}
             painelHoje={<PainelHoje hoje={hoje} porComprar={numeroPorComprar} carregar={carregarPainel} onAbrir={abrir} />}
             carregarPlano={plano}
+            ementaDe={(d) => ementaDoDia(lista?.obter(), d)}
             calcularKcal={(nome) => calcularCalorias(nome, pedirIa, window.localStorage)} pesquisarAlimento={(termo) => pesquisarAlimentos(termo, lerPaginaProduto)} />
         ) : pagina === 'trabalho' ? (
           <TrabalhoPage store={store} hoje={hoje} />

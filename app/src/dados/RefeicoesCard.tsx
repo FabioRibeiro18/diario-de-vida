@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { PratoDoDia } from '../compras/ementa'
 import type { Estimativa } from '../ia/ia'
 import { kcalPara, type Alimento } from './alimentos'
 import type { DayData } from './dayStore'
@@ -31,6 +32,8 @@ type Props = {
   horaAgora?: () => string
   favoritas?: Favorita[]
   onFavoritas?: (f: Favorita[]) => void
+  /** Pratos que a ementa da semana (Compras) tem para este dia. */
+  ementa?: PratoDoDia[]
 }
 
 type Removido = { momento: Momento; indice: number; item: ItemRefeicao }
@@ -172,7 +175,32 @@ function FormRefeicao({ nomeMomento, onAdicionar, calcularKcal, pesquisarAliment
   )
 }
 
-export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, pesquisarAlimento, horaAgora, favoritas = [], onFavoritas }: Props) {
+// Um prato da ementa: a IA estima as calorias sozinha e um clique regista-o.
+function DaEmenta({ texto, calcularKcal, onRegistar }: { texto: string; calcularKcal?: (nome: string) => Promise<Estimativa>; onRegistar: (kcal: number | null) => void }) {
+  const [kcal, setKcal] = useState<number | null>(null)
+  const [estado, setEstado] = useState(calcularKcal ? 'a calcular…' : '')
+
+  // A função chega nova a cada render da App; só o texto deve voltar a pedir à IA.
+  const calcular = useRef(calcularKcal)
+  calcular.current = calcularKcal
+  useEffect(() => {
+    if (!calcular.current) return
+    let ativo = true
+    calcular.current(texto)
+      .then((r) => { if (ativo) { setKcal(r.kcal); setEstado('') } })
+      .catch(() => { if (ativo) setEstado('sem estimativa') })
+    return () => { ativo = false }
+  }, [texto])
+
+  return (
+    <div className="sugestoes ementa-sugestao">
+      <span>Na ementa: <strong>{texto}</strong>{kcal !== null ? ` · ~${kcal} kcal` : estado ? ` · ${estado}` : ''}</span>
+      <button type="button" className="sugestao" aria-label={`Registar ${texto} da ementa`} onClick={() => onRegistar(kcal)}>+ Registar</button>
+    </div>
+  )
+}
+
+export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcularKcal, pesquisarAlimento, horaAgora, favoritas = [], onFavoritas, ementa = [] }: Props) {
   const refeicoes = lerRefeicoes(dia)
   const anterior = lerRefeicoes(diaAnterior)
   const [removido, setRemovido] = useState<Removido | null>(null)
@@ -226,6 +254,8 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
           const temAnterior = itensDe(anterior, m.id).length > 0
           const sugestoes = sugerir(historico, refeicoes, m.id)
           const favoritasDoMomento = favoritas.filter((f) => f.momento === m.id)
+          const jaRegistados = new Set(itens.map((i) => nomeDe(i).trim().toLowerCase()))
+          const pratos = ementa.filter((p) => p.momento === m.id && !jaRegistados.has(p.texto.trim().toLowerCase()))
           return (
             <div className="momento" key={m.id}>
               <div className="momento-topo">
@@ -244,6 +274,19 @@ export function RefeicoesCard({ dia, diaAnterior, historico, onGuardar, calcular
                   ))}
                 </ul>
               ) : <p className="vazio">Nada registado.</p>}
+
+              {pratos.map((p) => (
+                <DaEmenta
+                  key={p.texto}
+                  texto={p.texto}
+                  calcularKcal={calcularKcal}
+                  onRegistar={(kcal) => {
+                    setRemovido(null)
+                    setAviso(`Registado da ementa: ${p.texto}.`)
+                    onGuardar(adicionar(refeicoes, m.id, p.texto, kcal ?? 0, kcal !== null, horaAgora?.()))
+                  }}
+                />
+              ))}
 
               <FormRefeicao
                 nomeMomento={m.nome}
