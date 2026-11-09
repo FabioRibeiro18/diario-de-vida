@@ -116,7 +116,7 @@ export function adicionarParcela(o: Objetivo, nome: string, valor: number, novoI
 }
 
 // Importar o Budget substitui o que veio da folha, mas o que só existe na app não pode desaparecer:
-// as linhas e a data de início dos objetivos, os empréstimos criados aqui, os prazos e as notas.
+// as linhas, a data de início e o prazo dos objetivos, os empréstimos criados aqui, os prazos e as notas.
 export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
   const chave = (s: string) => s.trim().toLowerCase()
   const cobrancasAntes = new Map(anterior.cobrancas.map((c) => [chave(c.nome), c]))
@@ -125,8 +125,8 @@ export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
     ...novo,
     objetivos: novo.objetivos.map((o) => {
       const antes = anterior.objetivos.find((a) => chave(a.nome) === chave(o.nome))
-      // a data de início só existe na app: a folha de cálculo não a tem
-      const comInicio = antes?.inicio ? { ...o, inicio: antes.inicio } : o
+      // a data de início e o prazo só existem na app: a folha de cálculo não os tem
+      const comInicio = { ...o, ...(antes?.inicio ? { inicio: antes.inicio } : {}), ...(antes?.prazo ? { prazo: antes.prazo } : {}) }
       return antes?.parcelas?.length ? { ...comInicio, parcelas: antes.parcelas, alvo: alvoDe(antes) } : comInicio
     }),
     cobrancas: [

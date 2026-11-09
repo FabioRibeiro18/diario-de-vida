@@ -16,4 +16,13 @@ describe('data de início dos objetivos', () => {
     const daFolha = { ...ORCAMENTO_VAZIO, objetivos: [objetivo({ id: 'b', nome: 'carro ' })] }
     expect(manterDaApp(antes, daFolha).objetivos[0].inicio).toBe('2026-03-15')
   })
+
+  it('o prazo também não se perde ao importar de novo, e um objetivo novo fica sem datas', () => {
+    const antes = { ...ORCAMENTO_VAZIO, objetivos: [objetivo({ prazo: '2027-06' })] }
+    const daFolha = { ...ORCAMENTO_VAZIO, objetivos: [objetivo({ id: 'b' }), objetivo({ id: 'c', nome: 'Férias' })] }
+    const r = manterDaApp(antes, daFolha).objetivos
+    expect(r[0].prazo).toBe('2027-06')
+    expect(r[1].prazo).toBeUndefined()
+    expect(r[1].inicio).toBeUndefined()
+  })
 })
