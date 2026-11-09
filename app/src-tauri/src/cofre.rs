@@ -110,6 +110,43 @@ pub fn apagar_google(app: &AppHandle, uid: &str) -> Result<(), String> {
     Ok(())
 }
 
+// Sessão da conta: no disco, escrita no momento. O armazenamento do WebView grava com atraso
+// e perdia a sessão quando o Windows fechava a app logo depois de entrar.
+fn caminho_sessao(app: &AppHandle, chave: &str) -> Result<PathBuf, String> {
+    let valida = !chave.is_empty() && chave.len() <= 128 && chave.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.');
+    if !valida || chave.starts_with('.') {
+        return Err("Chave inválida.".into());
+    }
+    let pasta = app.path().app_data_dir().map_err(|e| e.to_string())?.join("sessao");
+    fs::create_dir_all(&pasta).map_err(|e| e.to_string())?;
+    Ok(pasta.join(format!("{chave}.dat")))
+}
+
+#[tauri::command]
+pub fn sessao_ler(app: AppHandle, chave: String) -> Result<Option<String>, String> {
+    let Some(cifrado) = ler_se_existir(&caminho_sessao(&app, &chave)?)? else {
+        return Ok(None);
+    };
+    let dados = dpapi::decifrar(&cifrado)?;
+    String::from_utf8(dados).map(Some).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn sessao_guardar(app: AppHandle, chave: String, valor: String) -> Result<(), String> {
+    let ficheiro = caminho_sessao(&app, &chave)?;
+    let temporario = ficheiro.with_extension("tmp");
+    fs::write(&temporario, dpapi::cifrar(valor.as_bytes())?).map_err(|e| e.to_string())?;
+    fs::rename(&temporario, &ficheiro).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn sessao_apagar(app: AppHandle, chave: String) -> Result<(), String> {
+    match fs::remove_file(caminho_sessao(&app, &chave)?) {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
 #[tauri::command]
 pub fn financas_ler(app: AppHandle, uid: String) -> Result<Option<String>, String> {
     let ficheiro = caminho(&app, &uid)?;
