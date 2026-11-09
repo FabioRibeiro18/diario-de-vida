@@ -669,3 +669,5 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
   .m-anim .m-prop, .m-anim .m-wing-l, .m-anim .m-wing-r, .m-anim .m-flame, .m-anim .m-balloon, .m-anim .m-steam,
   .m-anim .m-rain, .m-anim .m-snow, .m-anim .m-cape, .mascote-companheiro-balao { animation: none; }
 }
+
+.mascote-esconder { display: block; margin-top: 6px; font-size: 12px; color: var(--suave); }

@@ -301,3 +301,64 @@ export function falasDaPagina(pagina: string, cfg: Pick<Config, 'phrases' | 'onl
   if (cfg.onlyMine && proprias.length) return proprias
   return [...(FALAS_PAGINA[pagina] ?? ['Estou aqui contigo. 🤖']), ...proprias]
 }
+
+// ── guardar na conta ──
+
+// Cada conta tem o seu gato, mesmo quando duas contas usam o mesmo computador.
+// A primeira vez, aproveita o gato que já estava guardado só neste computador.
+export function armazemDaConta(s: KeyValue, uid: string): KeyValue {
+  const chave = (k: string) => `${k}:${uid}`
+  return {
+    getItem: (k) => s.getItem(chave(k)) ?? (k === CHAVE ? s.getItem(k) : null),
+    setItem: (k, v) => s.setItem(chave(k), v),
+  }
+}
+
+// Ao entrar: o gato guardado na conta tem prioridade; se a conta ainda não tem nenhum,
+// envia-se o deste computador. Depois, cada mudança é enviada pouco depois de feita.
+export function ligarConta(
+  s: KeyValue,
+  remoto: unknown,
+  gravar: (cfg: Config) => Promise<unknown>,
+  esperar = 1500,
+  temporizador: { set: typeof setTimeout; clear: typeof clearTimeout } = { set: setTimeout, clear: clearTimeout },
+): () => void {
+  let aplicar = false
+  if (remoto && typeof remoto === 'object') {
+    aplicar = true
+    guardarConfig(s, normalizar(remoto))
+    aplicar = false
+  } else if (s.getItem(CHAVE)) {
+    void gravar(lerConfig(s)).catch(() => {})
+  }
+  let t: ReturnType<typeof setTimeout> | undefined
+  const parar = subscrever(() => {
+    if (aplicar) return
+    if (t !== undefined) temporizador.clear(t)
+    t = temporizador.set(() => { void gravar(lerConfig(s)).catch(() => {}) }, esperar)
+  })
+  return () => {
+    parar()
+    if (t !== undefined) temporizador.clear(t)
+  }
+}
+
+// ── esconder só por hoje ──
+
+const CHAVE_ESCONDIDO = 'dv2:mascote-escondido'
+const ouvintesEscondido = new Set<() => void>()
+
+// devolve a data (AAAA-MM-DD) em que o gato foi escondido, ou '' se está visível
+export function lerEscondido(s: KeyValue): string {
+  return s.getItem(CHAVE_ESCONDIDO) ?? ''
+}
+
+export function esconderNoDia(s: KeyValue, data: string): void {
+  s.setItem(CHAVE_ESCONDIDO, data)
+  ouvintesEscondido.forEach((f) => f())
+}
+
+export function subscreverEscondido(f: () => void): () => void {
+  ouvintesEscondido.add(f)
+  return () => { ouvintesEscondido.delete(f) }
+}

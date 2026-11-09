@@ -8,6 +8,7 @@ import { ArranqueCard } from './conta/ArranqueCard'
 import { guardarUltimaPagina, lerUltimaPagina } from './conta/aparencia'
 import { ContaPage, type ContaApi } from './conta/ContaPage'
 import { MascoteCompanheiro, MascoteEditor } from './mascote/MascoteCard'
+import { armazemDaConta, ligarConta } from './mascote/mascote'
 import { lerPerfil } from './conta/conta'
 import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './compras/lista'
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
@@ -162,6 +163,20 @@ export default function App() {
   const [modoIa, setModoIa] = useState(() => lerModo(window.localStorage))
   const [podeVerRanking, setPodeVerRanking] = useState(false)
   const prefs: Prefs = useMemo(() => lerPrefs(config), [config])
+
+  // o gato é de cada conta: fica guardado na conta e neste computador
+  const armazemMascote = useMemo(() => (uid ? armazemDaConta(window.localStorage, uid) : window.localStorage), [uid])
+  const configPronta = config !== null
+  const configAtual = useRef<unknown>(null)
+  configAtual.current = config
+  useEffect(() => {
+    if (!uid || !configPronta) return
+    const remoto = (configAtual.current as { mascote?: unknown } | null)?.mascote
+    return ligarConta(armazemMascote, remoto, async (mascote) => {
+      const { error } = await supabase.rpc('merge_config', { p_patch: { mascote } })
+      if (error) console.error('Mascote:', error.message)
+    })
+  }, [uid, configPronta, armazemMascote])
 
   useEffect(() => {
     if (!uid) return
@@ -493,7 +508,7 @@ export default function App() {
             email={session.user.email ?? ''}
             horaAgora={horaAgora}
             api={contaApi}
-            topo={<MascoteEditor storage={window.localStorage} />}
+            topo={<MascoteEditor storage={armazemMascote} />}
             extra={(
               <>
               <AparenciaCard storage={window.localStorage} />
@@ -567,7 +582,7 @@ export default function App() {
           />
         )}
       </main>
-      {store ? <MascoteCompanheiro storage={window.localStorage} store={store} hoje={hoje} pagina={pagina} onPersonalizar={abrirMascote} carregar={carregarPainel} porComprar={numeroPorComprar} /> : null}
+      {store ? <MascoteCompanheiro storage={armazemMascote} store={store} hoje={hoje} pagina={pagina} onPersonalizar={abrirMascote} carregar={carregarPainel} porComprar={numeroPorComprar} /> : null}
       {paletaAberta ? (
         <Paleta
           seccoes={[

@@ -2,13 +2,13 @@ import { useEffect, useState, useSyncExternalStore, type CSSProperties, type Rea
 import type { DayStore, KeyValue } from '../dados/dayStore'
 import { lerHumor } from '../dados/humor'
 import { horasDeSono } from '../dados/pesoSono'
-import { resumirDia, somarDias } from '../dados/resumoDia'
+import { dataLocal, resumirDia, somarDias } from '../dados/resumoDia'
 import type { DadosPainel } from '../dados/PainelHoje'
 import { desenhar, rgb, temCenario } from './desenho'
 import { falasComDados } from './falasDados'
 import {
   CORES, EXPRESSOES, INTERVALO_FALA, OPCOES, PECAS, TEMAS, aleatoria, coresDoTema, falasDaPagina, guardarConfig, lerConfig,
-  listaDeDicas, normalizar, proximaDica, reagir, reporConfig, sequencia, subscrever,
+  esconderNoDia, lerEscondido, listaDeDicas, normalizar, proximaDica, reagir, reporConfig, sequencia, subscrever, subscreverEscondido,
   type CampoCor, type Config, type Estado, type Expressao, type Opcao, type Peca,
 } from './mascote'
 
@@ -63,6 +63,7 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
 }) {
   const cfg = useConfig(storage)
   useSyncExternalStore(store.subscribe, store.version)
+  const escondido = useSyncExternalStore(subscreverEscondido, () => lerEscondido(storage))
   const agora = useAgora()
   const hora = Number(agora.slice(0, 2))
   const [painel, setPainel] = useState<{ dados: DadosPainel; em: number } | null>(null)
@@ -116,7 +117,8 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
     return () => clearTimeout(t)
   }, [fala.visivel, fala.n, fala.pagina])
 
-  if (cfg.companion === 'off') return null
+  // escondido só hoje: amanhã volta sozinho
+  if (cfg.companion === 'off' || escondido === hoje) return null
   const lado = TAMANHO[cfg.cardSize] ?? 80
 
   return (
@@ -124,6 +126,7 @@ export function MascoteCompanheiro({ storage, store, hoje, pagina, onPersonaliza
       {cfg.bubble && fala.visivel ? (
         <div className="mascote-companheiro-balao" role="status">
           <span>{texto}</span>
+          <button type="button" className="ligacao mascote-esconder" onClick={() => esconderNoDia(storage, hoje)}>Esconder por hoje</button>
           <button type="button" className="mascote-fechar" aria-label="Fechar balão" onClick={() => setFala((f) => ({ ...f, visivel: false }))}>×</button>
         </div>
       ) : null}
@@ -162,6 +165,8 @@ const MANTER_NA_SURPRESA = ['name', 'nick', 'phrases', 'animate', 'glow', 'tips'
 
 export function MascoteEditor({ storage }: { storage: KeyValue }) {
   const cfg = useConfig(storage)
+  const escondido = useSyncExternalStore(subscreverEscondido, () => lerEscondido(storage))
+  const [hoje] = useState(() => dataLocal(new Date()))
   const hora = useHora()
   const [ver, setVer] = useState<Expressao>('neutral')
   const [nome, setNome] = useState(cfg.name)
@@ -245,6 +250,9 @@ export function MascoteEditor({ storage }: { storage: KeyValue }) {
 
           <Seccao titulo="🧭 Onde aparece">
             {pecas(['companion', 'corner', 'chatter', 'cardSize'])}
+            {escondido === hoje ? (
+              <p className="detalhe">Escondeste o gato por hoje; amanhã volta sozinho. <button type="button" className="ligacao" onClick={() => esconderNoDia(storage, '')}>Mostrar já</button></p>
+            ) : null}
             <p className="detalhe">O gato fica num canto de todas as páginas e diz coisas sobre a página onde estás; no Dia comenta o teu humor, sono e água. Clica nele para uma dica; o botão direito abre esta personalização.</p>
           </Seccao>
 
