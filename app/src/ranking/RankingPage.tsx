@@ -23,6 +23,22 @@ function Medida({ rotulo, valor, unidade, maximo }: { rotulo: string; valor: num
 export function RankingPage({ pedir }: { pedir: PedirRanking }) {
   const [periodo, setPeriodo] = useState('semana')
   const [estado, setEstado] = useState<{ periodo: string; pessoas: Pessoa[] | null; erro: boolean }>({ periodo: '', pessoas: null, erro: false })
+  const [recarga, setRecarga] = useState(0)
+
+  // Volta a pedir os números quando a janela regressa ao primeiro plano e a cada minuto.
+  useEffect(() => {
+    const recarregar = () => {
+      if (document.visibilityState === 'visible') setRecarga((n) => n + 1)
+    }
+    window.addEventListener('focus', recarregar)
+    document.addEventListener('visibilitychange', recarregar)
+    const relogio = window.setInterval(recarregar, 60_000)
+    return () => {
+      window.removeEventListener('focus', recarregar)
+      document.removeEventListener('visibilitychange', recarregar)
+      window.clearInterval(relogio)
+    }
+  }, [])
 
   useEffect(() => {
     let ativo = true
@@ -34,7 +50,7 @@ export function RankingPage({ pedir }: { pedir: PedirRanking }) {
     return () => {
       ativo = false
     }
-  }, [pedir, periodo])
+  }, [pedir, periodo, recarga])
 
   const pronto = estado.periodo === periodo
   const pessoas = estado.pessoas ?? []
