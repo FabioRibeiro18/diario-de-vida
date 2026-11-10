@@ -79,4 +79,26 @@ describe('DiaPage: nova organização', () => {
     await screen.findByText('Passadeira')
     expect(screen.queryByText('A seguir: passadeira')).toBeNull()
   })
+
+  it('a faixa do resumo abre o separador certo', async () => {
+    const { user } = montar({ weight: '80' })
+    const faixa = await screen.findByRole('region', { name: 'Resumo do dia' })
+    await user.click(within(faixa).getByRole('button', { name: /^Peso/ }))
+    expect(screen.getByLabelText('Peso (kg)')).toBeVisible()
+    await user.click(within(faixa).getByRole('button', { name: /^Sono/ }))
+    expect(screen.getByLabelText('Deitar')).toBeVisible()
+    expect(screen.getByText('Sono, 30 dias')).toBeVisible()
+  })
+
+  it('Alt+setas mudam de dia sem passar de hoje', async () => {
+    const { user } = montar({})
+    const titulo = () => screen.getByRole('heading', { level: 2 }).textContent
+    expect(titulo()).toMatch(/^Hoje/)
+    await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+    expect(titulo()).toMatch(/^Hoje/)
+    await user.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+    expect(titulo()).not.toMatch(/^Hoje/)
+    await user.keyboard('{Alt>}{ArrowRight}{/Alt}')
+    expect(titulo()).toMatch(/^Hoje/)
+  })
 })

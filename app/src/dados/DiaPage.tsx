@@ -105,6 +105,18 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
     }
   }, [carregarPlano])
 
+  // Alt+← e Alt+→ mudam de dia, sem passar o dia de hoje
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      e.preventDefault()
+      setData((d) => (e.key === 'ArrowLeft' ? somarDias(d, -1) : d < hoje ? somarDias(d, 1) : d))
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [hoje])
+
   const dados = store.getDay(data)
   const dia = resumirDia(dados)
   const peso = paraNumero(dados.weight)
@@ -121,6 +133,8 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   const rPesos = resumoSerie(pesos)
   const variacao = rPesos.dias > 1 && rPesos.primeiro !== null && rPesos.ultimo !== null ? rPesos.ultimo - rPesos.primeiro : null
   const mediaPeso = tendencia(pesos)
+  const sonos = serie([...historico, { data, dados }], data, 30, METRICAS.sono)
+  const rSonos = resumoSerie(sonos)
   const humor = lerHumor(dados)
   const faltamKcal = metaKcal ? metaKcal - dia.kcal : null
   const sessao = data === hoje && plano ? lerPlano(plano, hoje).find((s) => s.data === hoje) : undefined
@@ -143,14 +157,14 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
       </div>
 
       <section className="faixa" aria-label="Resumo do dia">
-        <div>
+        <button type="button" title="Abrir Refeição" aria-pressed={painel === 'refeicao'} onClick={() => setPainel('refeicao')}>
           <span>{faltamKcal === null ? 'Calorias' : faltamKcal >= 0 ? `Calorias · faltam ${formatarNumero(faltamKcal)}` : `Calorias · mais ${formatarNumero(-faltamKcal)}`}</span>
           <strong>{formatarNumero(dia.kcal)}{metaKcal ? <small> / {formatarNumero(metaKcal)}</small> : null}</strong>
-        </div>
-        <div><span>Peso</span><strong>{peso === null ? '—' : formatarNumero(peso)} {peso === null ? null : <small>kg</small>}</strong></div>
-        <div><span>Sono</span><strong>{sono === null ? '—' : formatarHorasMin(sono)}</strong></div>
-        <div><span>Trabalho</span><strong>{trabalho ? formatarHoras(trabalho.trabalhado) : '—'}</strong></div>
-        <div><span>Banco de horas</span><strong className="realce">{formatarSaldo(banco.totalMin)}</strong></div>
+        </button>
+        <button type="button" title="Abrir Peso" aria-pressed={painel === 'peso'} onClick={() => setPainel('peso')}><span>Peso</span><strong>{peso === null ? '—' : formatarNumero(peso)} {peso === null ? null : <small>kg</small>}</strong></button>
+        <button type="button" title="Abrir Sono" aria-pressed={painel === 'sono'} onClick={() => setPainel('sono')}><span>Sono</span><strong>{sono === null ? '—' : formatarHorasMin(sono)}</strong></button>
+        <button type="button" title="Abrir Trabalho" aria-pressed={painel === 'trabalho'} onClick={() => setPainel('trabalho')}><span>Trabalho</span><strong>{trabalho ? formatarHoras(trabalho.trabalhado) : '—'}</strong></button>
+        <button type="button" title="Abrir Trabalho" onClick={() => setPainel('trabalho')}><span>Banco de horas</span><strong className="realce">{formatarSaldo(banco.totalMin)}</strong></button>
       </section>
 
       <RegistoRapido key={`rapido-${data}`} dia={dados} horaAgora={data === hoje ? horaAgora : undefined} onGuardar={guardar} />
@@ -214,7 +228,16 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             />
           </div>
           <div hidden={painel !== 'peso'}><PesoCard key={`peso-${data}`} dia={dados} historico={historico} horaAgora={horaAgora} onGuardar={guardar} /></div>
-          <div hidden={painel !== 'sono'}><SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} /></div>
+          <div className="dia-info" hidden={painel !== 'sono'}>
+            <SonoCard key={`sono-${data}`} dia={dados} onGuardar={guardar} />
+            <Grafico
+              titulo="Sono, 30 dias"
+              unidade="h"
+              tipo="barras"
+              pontos={sonos}
+              resumo={rSonos.media === null ? undefined : `Média: ${formatarHorasMin(rSonos.media)} em ${rSonos.dias} ${rSonos.dias === 1 ? 'noite' : 'noites'}`}
+            />
+          </div>
           <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} data={data} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
 
           <section className="cartao" hidden={painel !== 'dia'}>
