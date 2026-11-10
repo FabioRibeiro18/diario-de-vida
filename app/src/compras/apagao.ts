@@ -75,6 +75,33 @@ function contas(dias: number) {
     lenha: 12 * dias,
     dinheiro: Math.max(100, 40 * dias),
     racao: 60 * dias,
+    rolos: dias + 7,
+    gel: Math.ceil((2 * dias) / 5),
+    toalhitas: Math.ceil(dias / 2.5),
+    cafe: Math.ceil(dias / 7),
+    champo: Math.ceil(dias / 7),
+    sacosLixo: Math.ceil(dias / 10),
+    pessego: diasDe('pêssego', dias).length,
+    ananas: diasDe('ananás', dias).length,
+  }
+}
+
+/**
+ * Quanto é preciso de cada item, num número: é com isto que se contam as embalagens a comprar.
+ * Unidades: garrafões, frascos, latas, gramas (tostas, bolachas, aveia), litros (leite), pratos, pilhas, rolos, pacotes.
+ * Itens que não estão aqui precisam de 1.
+ */
+export function necessidades(diasPedidos: number): Record<string, number> {
+  const dias = limitarDias(diasPedidos)
+  const c = contas(dias)
+  return {
+    'k-agua': c.garrafoes, 'k-c-grao': dias, 'k-c-feijao': dias, 'k-c-atum': 2 * dias, 'k-c-salsichas': dias, 'k-c-milho': dias,
+    'k-c-tostas': 250 * dias, 'k-c-bolachas': 200 * dias, 'k-c-aveia': 100 * dias, 'k-c-leite': dias,
+    'k-c-pessego': c.pessego, 'k-c-ananas': c.ananas, 'k-c-cafe': c.cafe, 'k-c-descartaveis': 4 * dias,
+    'k-pilhas': c.pilhasAa, 'k-pilhas-aaa': c.frontais + c.presenca + 1,
+    'k-h-papel': c.rolos, 'k-h-gel': c.gel, 'k-toalhitas': c.toalhitas, 'k-h-champo-seco': c.champo, 'k-sacos-lixo': c.sacosLixo,
+    'k-f-maos': 2 * dias, 'k-l-lenha': c.lenha,
+    'k-lampiao': 2, 'k-f-termicas': 2, 'k-f-saco-cama': 2,
   }
 }
 
@@ -86,12 +113,7 @@ export function kitSugerido(diasPedidos: number): ItemKit[] {
   const ananas = diasDe('ananás', dias)
   const sobremesa = (ds: number[]) => `${plural(ds.length, 'lata', 'latas')}: sobremesa ${ds.length === 1 ? 'do dia' : 'dos dias'} ${enumerar(ds)}`
   const garrafoes = plural(c.garrafoes, 'garrafão', 'garrafões')
-  const rolos = dias + 7
-  const gel = Math.ceil((2 * dias) / 5)
-  const toalhitas = Math.ceil(dias / 2.5)
-  const cafe = Math.ceil(dias / 7)
-  const champo = Math.ceil(dias / 7)
-  const sacosLixo = Math.ceil(dias / 10)
+  const { rolos, gel, toalhitas, cafe, champo, sacosLixo } = c
   const sacosLenha = Math.ceil(c.lenha / 20)
   const kit: (ItemKit | null)[] = [
     { id: 'k-agua', grupo: 'comida', nome: 'Água engarrafada', qtd: `${c.litros} L, ou seja ${garrafoes} de 5 L: para beber e comer, e a do gato`, paraLista: garrafoes, tem: true },

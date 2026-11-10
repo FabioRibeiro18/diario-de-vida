@@ -563,6 +563,9 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .apagao-passos strong { display: block; font-weight: 500; }
 .apagao-alerta { color: var(--acento); font-weight: 500; margin: 0 0 8px; }
 .apagao-curto { color: var(--acento); }
+.apagao-sugestao { display: block; margin-top: 2px; color: var(--suave); font-size: 12px; }
+.apagao-sugestao button.ligacao { font-size: 12px; color: var(--suave); }
+.apagao-orcamento { margin: 10px 0 0; }
 .apagao-intervalo { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
 .apagao-falta li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .apagao-falta li > span { min-width: 0; overflow-wrap: anywhere; }

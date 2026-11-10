@@ -23,6 +23,7 @@ import {
   kitSugerido,
 } from './apagao'
 import { ApagaoCard } from '../conta/ApagaoCard'
+import { RECOMENDACOES, orcamentoEmFalta, sugestao } from './apagaoLojas'
 import { ComprasPage } from './ComprasPage'
 import { juntarListas } from './juntar'
 import { LISTA_VAZIA, adicionarItem, criarListaStore, estaNaLista, mesDe, validarLista, type Lista } from './lista'
@@ -202,6 +203,24 @@ describe('Plano Apagão: dados', () => {
     expect(itens.find((x) => x.id === 'b')?.qty).toBe('6 L')
   })
 
+  it('sugere produto, loja e preço, com as embalagens certas para os dias', () => {
+    const item = (id: string) => KIT_SUGERIDO.find((x) => x.id === id)!
+    expect(sugestao(item('k-c-atum'), 5)).toMatchObject({ loja: 'Continente', embalagens: 10, total: 940 })
+    expect(sugestao(item('k-c-tostas'), 5)?.embalagens).toBe(6) // 1250 g em pacotes de 225 g
+    expect(sugestao(item('k-pilhas'), 5)?.embalagens).toBe(1)
+    expect(sugestao(item('k-pilhas'), 14)?.embalagens).toBe(2)
+    expect(sugestao(item('k-l-lenha'), 5)).toBeNull()
+    for (const [id, r] of Object.entries(RECOMENDACOES)) {
+      expect(KIT_SUGERIDO.some((x) => x.id === id), id).toBe(true)
+      expect(r.link).toMatch(/^https:\/\/www\.(continente|decathlon|worten)\.pt\//)
+      expect(r.centimos).toBeGreaterThan(0)
+    }
+    const o = orcamentoEmFalta(planoDe(LISTA_VAZIA), 5)
+    expect(o.total).toBe(o.porLoja.reduce((t, l) => t + l.total, 0))
+    expect(o.porLoja.map((l) => l.loja).sort()).toEqual(['Continente', 'Decathlon', 'Worten'])
+    expect(orcamentoEmFalta(planoDe(LISTA_VAZIA), 10).total).toBeGreaterThan(o.total)
+  })
+
   it('os dias escolhidos num computador chegam ao outro', () => {
     const base = alterarItemKit(LISTA_VAZIA, 'k-agua', { tem: true })
     const local = definirDias(base, 7)
@@ -262,6 +281,16 @@ describe('Plano Apagão: ecrã', () => {
     expect(screen.getByRole('heading', { name: 'Ementa dos 8 dias' })).toBeTruthy()
     expect(screen.getByText('Dia 8')).toBeTruthy()
     expect(screen.getAllByText(/16 latas: 2 por dia/).length).toBeGreaterThan(0)
+  })
+
+  it('mostra quanto custa e põe na lista com a loja e o link', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Plano Apagão' }))
+    expect(screen.getByText(/Custa cerca de/)).toBeTruthy()
+    await userEvent.click(screen.getByRole('button', { name: 'Pôr Abre-latas manual na lista de compras' }))
+    const l = store.obter()
+    expect(mesDe(l, '2026-11').items.find((x) => x.name === 'Abre-latas manual')?.store).toBe('Continente')
+    expect(l.produtos?.find((p) => p.name === 'Abre-latas manual')?.link).toContain('continente.pt')
   })
 
   it('o cartão das definições liga e desliga', async () => {

@@ -25,8 +25,10 @@ import {
   proximaRevisao,
   removerItemKit,
 } from './apagao'
-import { adicionarItem, estaNaLista, type Lista, type ListaStore } from './lista'
+import { adicionarItem, definirLink, estaNaLista, type Lista, type ListaStore } from './lista'
 import type { ItemKit } from './apagao'
+import { PRECOS_VISTOS_EM, euros, orcamentoEmFalta, sugestao } from './apagaoLojas'
+import { abrirExterno } from '../lib/sistema'
 
 type Props = {
   store: ListaStore
@@ -51,9 +53,15 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
   const falta = emFalta(plano)
   const preparar = porPreparar(plano)
   const porPor = falta.filter((x) => !estaNaLista(lista, chave, x.nome))
+  const orcamento = orcamentoEmFalta(plano, dias)
 
+  // vai com a loja e o link do produto sugerido: a lista de compras relê o preço todos os meses
   function porNaLista(itens: ItemKit[]) {
-    store.alterar((l) => itens.reduce((acc, x) => adicionarItem(acc, chave, x.nome, x.paraLista ?? '', '', novo()).lista, l))
+    store.alterar((l) => itens.reduce((acc, x) => {
+      const s = sugestao(x, dias)
+      const comItem = adicionarItem(acc, chave, x.nome, x.paraLista ?? '', '', novo(), s?.loja ?? '').lista
+      return s ? definirLink(comItem, x.nome, s.link) : comItem
+    }, l))
   }
 
   function adicionar(e: FormEvent) {
@@ -98,6 +106,15 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
                     <span>
                       {x.nome}
                       {x.qtd ? <small className="detalhe"> · {x.qtd}</small> : null}
+                      {(() => {
+                        const s = sugestao(x, dias)
+                        return s ? (
+                          <small className="apagao-sugestao">
+                            {' '}Sugestão: {s.produto} · {s.loja} · {s.embalagens > 1 ? `${s.embalagens} × ${euros(s.centimos)} = ` : ''}{euros(s.total)}{s.nota ? ` (${s.nota})` : ''}
+                            {' '}<button type="button" className="ligacao" aria-label={`Abrir ${s.produto} no site da ${s.loja}`} onClick={(e) => { e.preventDefault(); void abrirExterno(s.link) }}>Abrir</button>
+                          </small>
+                        ) : null
+                      })()}
                       {curto ? <small className="apagao-curto"> · O que tens chega para {x.temDias ?? 5} dias: marca outra vez quando completares</small> : null}
                     </span>
                   </label>
@@ -173,13 +190,20 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               <ul className="itens apagao-falta">
                 {falta.map((x) => (
                   <li key={x.id}>
-                    <span>{x.nome}{x.paraLista || x.qtd ? <small className="detalhe"> · {x.paraLista ?? x.qtd}</small> : null}</span>
+                    <span>{x.nome}{x.paraLista || x.qtd ? <small className="detalhe"> · {x.paraLista ?? x.qtd}</small> : null}{(() => { const s = sugestao(x, dias); return s ? <small className="detalhe"> · {s.loja} {euros(s.total)}</small> : null })()}</span>
                     {estaNaLista(lista, chave, x.nome)
                       ? <small className="estado">Na lista</small>
                       : <button type="button" className="sugestao" aria-label={`Pôr ${x.nome} na lista de compras`} onClick={() => porNaLista([x])}>Pôr na lista</button>}
                   </li>
                 ))}
               </ul>
+              {orcamento.total > 0 ? (
+                <p className="apagao-orcamento" role="status">
+                  Custa cerca de <strong>{euros(orcamento.total)}</strong>
+                  {orcamento.porLoja.length > 1 ? ` (${orcamento.porLoja.map((l) => `${l.loja} ${euros(l.total)}`).join(', ')})` : ` ${['Decathlon', 'Worten'].includes(orcamento.porLoja[0].loja) ? 'na' : 'no'} ${orcamento.porLoja[0].loja}`}.
+                  <small className="detalhe"> Preços vistos a {formatarData(PRECOS_VISTOS_EM)}{orcamento.semSugestao ? `; ${orcamento.semSugestao} ${orcamento.semSugestao === 1 ? 'item sem sugestão' : 'itens sem sugestão'} fora da conta` : ''}.</small>
+                </p>
+              ) : null}
               {porPor.length > 1 ? <div className="acoes"><button type="button" className="secundario" onClick={() => porNaLista(porPor)}>Pôr tudo na lista de compras</button></div> : null}
               <p className="detalhe">Vai para a lista de compras deste mês. Quando o tiveres em casa, marca-o no kit.</p>
             </>
