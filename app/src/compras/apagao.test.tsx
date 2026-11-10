@@ -17,6 +17,10 @@ import {
   proximaRevisao,
   removerItemKit,
   somarMeses,
+  contasApagao,
+  definirDias,
+  ementaApagao,
+  kitSugerido,
 } from './apagao'
 import { ApagaoCard } from '../conta/ApagaoCard'
 import { ComprasPage } from './ComprasPage'
@@ -145,6 +149,48 @@ describe('Plano Apagão: dados', () => {
     expect(partesCasa({ receitas: true, partilha: true }).some((p) => p.id === 'apagao')).toBe(false)
     expect(partesCasa({ receitas: true, partilha: true, apagao: true }).some((p) => p.id === 'apagao')).toBe(true)
   })
+
+  it('as quantidades acompanham os dias de reserva', () => {
+    const qtd = (dias: number, id: string) => kitSugerido(dias).find((x) => x.id === id)
+    expect(kitSugerido(5)).toEqual(KIT_SUGERIDO)
+    expect(qtd(10, 'k-c-atum')?.qtd).toBe('20 latas: 2 por dia')
+    expect(qtd(10, 'k-agua')?.paraLista).toBe('11 garrafões')
+    expect(qtd(1, 'k-c-grao')?.qtd).toBe('1 frasco: 1 por dia')
+    expect(qtd(1, 'k-c-ananas')).toBeUndefined()
+    expect(qtd(3, 'k-l-lenha')?.paraLista).toBe('36 kg')
+    expect(qtd(7, 'k-c-tostas')?.paraLista).toBe('1,75 kg')
+    expect(kitSugerido(99)).toEqual(kitSugerido(14))
+    for (const d of [1, 3, 7, 14]) for (const x of kitSugerido(d)) expect((x.paraLista ?? '').length).toBeLessThanOrEqual(14)
+    const ementa = ementaApagao(8)
+    expect(ementa).toHaveLength(8)
+    const texto = ementa.flatMap((d) => d.refeicoes.map((r) => r.texto)).join(' ')
+    expect(texto.split('2 latas de atum').length - 1).toBe(8)
+    expect(contasApagao(3).find((c) => c.titulo === 'Água')?.texto).toContain('= 15 L')
+  })
+
+  it('aumentar os dias avisa do que já não chega e diminuir não desmarca', () => {
+    let l = alterarItemKit(LISTA_VAZIA, 'k-c-atum', { tem: true })
+    l = alterarItemKit(l, 'k-abre-latas', { tem: true })
+    l = definirDias(l, 10)
+    let p = planoDe(l)
+    expect(p.dias).toBe(10)
+    expect(emFalta(p).map((x) => x.id)).toContain('k-c-atum')
+    expect(emFalta(p).map((x) => x.id)).not.toContain('k-abre-latas')
+    l = alterarItemKit(l, 'k-c-atum', { tem: true })
+    expect(emFalta(planoDe(l)).map((x) => x.id)).not.toContain('k-c-atum')
+    l = definirDias(l, 3)
+    p = planoDe(l)
+    expect(p.kit.find((x) => x.id === 'k-c-atum')?.tem).toBe(true)
+    expect(emFalta(p).map((x) => x.id)).not.toContain('k-c-atum')
+    expect(validarLista(l)?.apagao?.dias).toBe(3)
+  })
+
+  it('os dias escolhidos num computador chegam ao outro', () => {
+    const base = alterarItemKit(LISTA_VAZIA, 'k-agua', { tem: true })
+    const local = definirDias(base, 7)
+    const remota = alterarItemKit(base, 'k-radio', { tem: true })
+    expect(juntarListas(base, local, remota).apagao?.dias).toBe(7)
+  })
 })
 
 describe('Plano Apagão: ecrã', () => {
@@ -189,6 +235,16 @@ describe('Plano Apagão: ecrã', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pôr tudo na lista de compras' }))
     expect(falta.filter((x) => !estaNaLista(store.obter(), "2026-11", x.nome)).map((x) => x.nome)).toEqual([])
     expect(screen.queryByRole('button', { name: 'Pôr tudo na lista de compras' })).toBeNull()
+  })
+
+  it('escolher os dias muda o kit e a ementa', async () => {
+    pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Plano Apagão' }))
+    expect(screen.getByRole('heading', { name: 'Ementa dos 5 dias' })).toBeTruthy()
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Dias de reserva' }), '8')
+    expect(screen.getByRole('heading', { name: 'Ementa dos 8 dias' })).toBeTruthy()
+    expect(screen.getByText('Dia 8')).toBeTruthy()
+    expect(screen.getAllByText(/16 latas: 2 por dia/).length).toBeGreaterThan(0)
   })
 
   it('o cartão das definições liga e desliga', async () => {

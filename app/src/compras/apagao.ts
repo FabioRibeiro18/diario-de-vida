@@ -21,97 +21,167 @@ export type GrupoKit = (typeof GRUPOS_KIT)[number]['id']
  * `paraLista`: quantidade curta que segue para a lista de compras (máximo 14 caracteres).
  * `preparar`: não se compra, prepara-se (por exemplo, a lista da medicação em papel).
  */
-export type ItemKit = { id: string; nome: string; qtd: string; tem: boolean; validade?: string; grupo?: GrupoKit; paraLista?: string; preparar?: boolean }
-/** `retirados`: itens sugeridos que a casa tirou do kit e que não devem voltar. */
-export type PlanoApagao = { kit: ItemKit[]; revistoEm?: string; mesesRevisao?: number; retirados?: string[] }
+export type ItemKit = { id: string; nome: string; qtd: string; tem: boolean; validade?: string; grupo?: GrupoKit; paraLista?: string; preparar?: boolean; temDias?: number }
+/**
+ * `retirados`: itens sugeridos que a casa tirou do kit e que não devem voltar.
+ * `dias`: quantos dias de reserva a casa quer (5 se não estiver escolhido).
+ * `temDias` num item: para quantos dias estava o plano quando o item foi marcado como em casa.
+ */
+export type PlanoApagao = { kit: ItemKit[]; revistoEm?: string; mesesRevisao?: number; retirados?: string[]; dias?: number }
 
 export const MESES_REVISAO = 6
 export const DIAS_AVISO_VALIDADE = 30
 
 // Pensado para esta casa (respostas de 2026-11-08): 2 adultos e um gato, apartamento sem elevador,
 // placa elétrica, água da rede sem bomba, frigorífico combinado, carro, medicação diária, intolerância
-// à lactose, 5 dias de reserva. As quantidades saem de EMENTA_APAGAO e CONTAS_APAGAO.
+// à lactose. A casa escolhe quantos dias de reserva quer (5 por omissão); as quantidades saem de contas().
 export const DIAS_RESERVA = 5
 
 // Ids fixos começados por "k-": se os dois computadores começarem o plano ao mesmo tempo, os itens
 // juntam-se em vez de duplicar, e uma versão nova da app atualiza-os sem perder o que já foi marcado.
-export const KIT_SUGERIDO: ItemKit[] = [
-  { id: 'k-agua', grupo: 'comida', nome: 'Água engarrafada', qtd: '30 L, ou seja 6 garrafões de 5 L: para beber e comer, e a do gato', paraLista: '6 garrafões', tem: true },
-  { id: 'k-c-grao', grupo: 'comida', nome: 'Grão cozido em frasco (cerca de 540 g)', qtd: '5 frascos: 1 por dia', paraLista: '5 frascos', tem: false },
-  { id: 'k-c-feijao', grupo: 'comida', nome: 'Feijão cozido em frasco (cerca de 540 g)', qtd: '5 frascos: 1 por dia', paraLista: '5 frascos', tem: false },
-  { id: 'k-c-atum', grupo: 'comida', nome: 'Atum em lata (cerca de 120 g)', qtd: '10 latas: 2 por dia', paraLista: '10 latas', tem: false },
-  { id: 'k-c-salsichas', grupo: 'comida', nome: 'Salsichas em lata, sem lactose', qtd: '5 latas: 1 por dia (confirma o rótulo)', paraLista: '5 latas', tem: false },
-  { id: 'k-c-milho', grupo: 'comida', nome: 'Milho em lata pequena', qtd: '5 latas: 1 por dia', paraLista: '5 latas', tem: false },
-  { id: 'k-c-tostas', grupo: 'comida', nome: 'Tostas', qtd: '1,25 kg: 200 g por dia para os dois, com margem (por exemplo 5 pacotes de 250 g)', paraLista: '1,25 kg', tem: false },
-  { id: 'k-c-bolachas', grupo: 'comida', nome: 'Bolachas sem lactose', qtd: '1 kg: 150 g por dia para os dois, com margem (por exemplo 5 pacotes de 200 g)', paraLista: '1 kg', tem: false },
-  { id: 'k-c-aveia', grupo: 'comida', nome: 'Flocos de aveia', qtd: '500 g: 50 g por dia para o pequeno-almoço dela, com margem', paraLista: '500 g', tem: false },
-  { id: 'k-c-leite', grupo: 'comida', nome: 'Leite UHT sem lactose', qtd: '5 pacotes de 1 L: 1 por dia, porque aberto e sem frio não aguenta para o dia seguinte', paraLista: '5 L', tem: false },
-  { id: 'k-c-pessego', grupo: 'comida', nome: 'Pêssego em calda', qtd: '2 latas: sobremesa dos dias 1 e 4', paraLista: '2 latas', tem: false },
-  { id: 'k-c-ananas', grupo: 'comida', nome: 'Ananás em lata', qtd: '3 latas: sobremesa dos dias 2, 3 e 5', paraLista: '3 latas', tem: false },
-  { id: 'k-c-cafe', grupo: 'comida', nome: 'Café solúvel', qtd: '1 frasco de 100 g: dissolve em água fria', paraLista: '1 frasco', tem: false },
-  { id: 'k-c-descartaveis', grupo: 'comida', nome: 'Pratos, copos e talheres descartáveis', qtd: 'Para 5 dias: sem loiça para lavar à luz da lanterna', paraLista: '1 conjunto', tem: false },
-  { id: 'k-c-termo', grupo: 'comida', nome: 'Garrafa térmica de 1 L', qtd: 'Enchida com água quente quando houver aviso de tempestade: dá café e chá quentes', paraLista: '1', tem: false },
-  { id: 'k-c-acumuladores', grupo: 'comida', nome: 'Acumuladores de frio', qtd: '4, sempre no congelador: no apagão passam para o frigorífico', paraLista: '4', tem: false },
-  { id: 'k-abre-latas', grupo: 'comida', nome: 'Abre-latas manual', qtd: '1, mesmo que as latas tenham abertura fácil', paraLista: '1', tem: false },
+export const DIAS_MIN = 1
+export const DIAS_MAX = 14
 
-  { id: 'k-lanternas', grupo: 'energia', nome: 'Lanternas', qtd: '2 frontais e 1 de mão', tem: true },
-  { id: 'k-lampiao', grupo: 'energia', nome: 'Lanterna de mesa LED a pilhas AA', qtd: '2, sala e quarto. A pilhas e não por USB, para a powerbank ficar para os telemóveis', paraLista: '2', tem: false },
-  { id: 'k-presenca', grupo: 'energia', nome: 'Luzes de presença LED com sensor, a pilhas AAA', qtd: '3, casa de banho, corredor e cozinha: só acendem quando passas', paraLista: '3', tem: false },
-  { id: 'k-velas-led', grupo: 'energia', nome: 'Velas LED', qtd: '4, luz suave na mesa: a pilha de botão dura cerca de 100 horas', paraLista: '4', tem: false },
-  { id: 'k-pilhas', grupo: 'energia', nome: 'Pilhas alcalinas AA', qtd: '20: 12 para as lanternas de mesa, 4 para o rádio e 4 de margem (confirma as medidas)', paraLista: '20', tem: false },
-  { id: 'k-pilhas-aaa', grupo: 'energia', nome: 'Pilhas alcalinas AAA', qtd: '16: 6 para as frontais, 9 para as luzes de presença e 1 de margem', paraLista: '16', tem: false },
-  { id: 'k-radio', grupo: 'energia', nome: 'Rádio a pilhas', qtd: '1: confirma que pilhas usa', tem: true },
-  { id: 'k-powerbank', grupo: 'energia', nome: 'Powerbanks atuais', qtd: 'Fracas: só para emergência', tem: true },
-  { id: 'k-powerbank-forte', grupo: 'energia', nome: 'Powerbank de 20 000 mAh', qtd: '1: dá cerca de 3 cargas completas de telemóvel', paraLista: '1', tem: false },
-  { id: 'k-solar', grupo: 'energia', nome: 'Painel solar dobrável USB de 20 a 30 W', qtd: '1: num dia de sol de novembro, cerca de meia carga da powerbank', paraLista: '1', tem: false },
-  { id: 'k-carro-usb', grupo: 'energia', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens): para os dias sem sol', paraLista: '1', tem: false },
-  { id: 'k-isqueiro', grupo: 'energia', nome: 'Isqueiro ou fósforos', qtd: '1', paraLista: '1', tem: false },
+export function limitarDias(n: number): number {
+  return Number.isFinite(n) ? Math.min(DIAS_MAX, Math.max(DIAS_MIN, Math.round(n))) : DIAS_RESERVA
+}
 
-  { id: 'k-medicamentos', grupo: 'saude', nome: 'Medicação diária de reserva', qtd: '7 dias além da caixa em uso: gasta sempre a mais antiga primeiro', tem: false },
-  { id: 'k-medicacao-lista', grupo: 'saude', nome: 'Lista da medicação em papel', qtd: 'Nome, dose e hora: fica no saco dos documentos', preparar: true, tem: false },
-  { id: 'k-socorros', grupo: 'saude', nome: 'Kit de primeiros socorros', qtd: '1: pensos, compressas, desinfetante, paracetamol e termómetro', paraLista: '1', tem: false },
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`
+const decimal = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',')
+const peso = (g: number) => (g >= 1000 ? `${decimal(g / 1000)} kg` : `${g} g`)
+const enumerar = (ns: number[]) => (ns.length < 2 ? ns.join('') : `${ns.slice(0, -1).join(', ')} e ${ns.at(-1)}`)
 
-  { id: 'k-h-papel', grupo: 'higiene', nome: 'Papel higiénico de reserva', qtd: '12 rolos: 5 chegam para 5 dias, o resto é margem', paraLista: '12 rolos', tem: false },
-  { id: 'k-h-balde', grupo: 'higiene', nome: 'Balde de 10 L', qtd: '1: para o autoclismo com a água da banheira, se a rede falhar', paraLista: '1', tem: false },
-  { id: 'k-h-gel', grupo: 'higiene', nome: 'Gel desinfetante para as mãos', qtd: '2 frascos: antes de comer, sem água quente', paraLista: '2', tem: false },
-  { id: 'k-toalhitas', grupo: 'higiene', nome: 'Toalhitas húmidas', qtd: '2 pacotes: 1 a cada 2 ou 3 dias', paraLista: '2 pacotes', tem: false },
-  { id: 'k-h-champo-seco', grupo: 'higiene', nome: 'Champô seco', qtd: '1: o esquentador elétrico para sem luz', paraLista: '1', tem: false },
-  { id: 'k-h-pensos', grupo: 'higiene', nome: 'Pensos higiénicos ou tampões', qtd: '1 pacote de reserva', paraLista: '1 pacote', tem: false },
-  { id: 'k-h-dentes', grupo: 'higiene', nome: 'Escova e pasta de dentes de viagem', qtd: '2 conjuntos: ficam no kit', paraLista: '2', tem: false },
-  { id: 'k-sacos-lixo', grupo: 'higiene', nome: 'Sacos do lixo', qtd: '1 rolo: as latas passadas por água e o saco bem fechado', paraLista: '1 rolo', tem: false },
+// a sobremesa segue sempre este ciclo de 5 dias
+const CICLO_FRUTA = ['pêssego', 'ananás', 'ananás', 'pêssego', 'ananás'] as const
+const frutaDoDia = (dia: number) => CICLO_FRUTA[(dia - 1) % CICLO_FRUTA.length]
+const diasDe = (fruta: string, dias: number) => Array.from({ length: dias }, (_, i) => i + 1).filter((d) => frutaDoDia(d) === fruta)
 
-  { id: 'k-mantas', grupo: 'frio', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
-  { id: 'k-f-termicas', grupo: 'frio', nome: 'Mantas térmicas de alumínio', qtd: '2: por cima da manta, guardam o calor', paraLista: '2', tem: false },
-  { id: 'k-f-saco-cama', grupo: 'frio', nome: 'Sacos-cama', qtd: '2 (confirma se já tens): conforto entre 5 e 10 °C chega para dentro de casa', paraLista: '2', tem: false },
-  { id: 'k-f-maos', grupo: 'frio', nome: 'Aquecedores de mãos descartáveis', qtd: '10: 1 por pessoa por noite', paraLista: '10', tem: false },
+// Contas partilhadas pelo kit e pelo texto "As contas do plano"
+function contas(dias: number) {
+  const garrafoes = Math.ceil((dias * 5.25) / 5 + 0.5)
+  const jogosLanterna = Math.ceil(dias / 5) + 1
+  const pilhasLanternas = 2 * 3 * jogosLanterna
+  const jogosRadio = Math.ceil(dias / 5)
+  const reservaAaa = Math.ceil(dias / 5)
+  return {
+    garrafoes,
+    litros: garrafoes * 5,
+    jogosLanterna,
+    pilhasLanternas,
+    jogosRadio,
+    pilhasRadio: 4 * jogosRadio,
+    pilhasAa: pilhasLanternas + 4 * jogosRadio + 4,
+    frontais: 6 * reservaAaa,
+    presenca: 9 * reservaAaa,
+    lenha: 12 * dias,
+    racao: 60 * dias,
+  }
+}
 
-  { id: 'k-l-inspecao', grupo: 'lareira', nome: 'Limpeza e inspeção da chaminé', qtd: 'Por um limpa-chaminés, antes do primeiro uso. Perguntem ao condomínio se a chaminé é partilhada', preparar: true, tem: false },
-  { id: 'k-l-teste', grupo: 'lareira', nome: 'Testar a lareira com um fogo pequeno', qtd: 'Num dia normal, depois da limpeza: o fumo tem de subir pela chaminé, sem entrar na sala', preparar: true, tem: false },
-  { id: 'k-l-co', grupo: 'lareira', nome: 'Detetor de monóxido de carbono a pilhas', qtd: '1, na sala: indispensável com a lareira acesa', paraLista: '1', tem: false },
-  { id: 'k-l-lenha', grupo: 'lareira', nome: 'Lenha seca', qtd: '60 kg (por exemplo 3 sacos de 20 kg), guardada num sítio seco', paraLista: '60 kg', tem: false },
-  { id: 'k-l-acendalhas', grupo: 'lareira', nome: 'Acendalhas', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
-  { id: 'k-l-fosforos', grupo: 'lareira', nome: 'Fósforos longos de lareira', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
-  { id: 'k-l-guarda', grupo: 'lareira', nome: 'Guarda-fogo (rede de proteção)', qtd: '1: segura as faúlhas e afasta o gato', paraLista: '1', tem: false },
-  { id: 'k-l-ferros', grupo: 'lareira', nome: 'Atiçador e pá', qtd: '1 conjunto (confirma se já tens)', paraLista: '1', tem: false },
-  { id: 'k-l-luvas', grupo: 'lareira', nome: 'Luvas resistentes ao calor', qtd: '1 par', paraLista: '1 par', tem: false },
-  { id: 'k-l-grelha', grupo: 'lareira', nome: 'Grelha ou tripé de lareira', qtd: '1: para pôr o tacho e a chaleira sobre as brasas', paraLista: '1', tem: false },
-  { id: 'k-l-chaleira', grupo: 'lareira', nome: 'Chaleira e tacho de ferro', qtd: '1 de cada: água quente e jantar aquecido', paraLista: '2', tem: false },
-  { id: 'k-l-cinzas', grupo: 'lareira', nome: 'Balde de metal com tampa para as cinzas', qtd: '1: as cinzas ficam quentes durante dias; guardá-lo na varanda', paraLista: '1', tem: false },
+/** Kit sugerido para um número de dias: as quantidades que dependem dos dias são calculadas. */
+export function kitSugerido(diasPedidos: number): ItemKit[] {
+  const dias = limitarDias(diasPedidos)
+  const c = contas(dias)
+  const pessego = diasDe('pêssego', dias)
+  const ananas = diasDe('ananás', dias)
+  const sobremesa = (ds: number[]) => `${plural(ds.length, 'lata', 'latas')}: sobremesa ${ds.length === 1 ? 'do dia' : 'dos dias'} ${enumerar(ds)}`
+  const garrafoes = plural(c.garrafoes, 'garrafão', 'garrafões')
+  const rolos = Math.max(12, 2 * dias + 2)
+  const gel = Math.ceil((2 * dias) / 5)
+  const toalhitas = Math.ceil(dias / 2.5)
+  const cafe = Math.ceil(dias / 7)
+  const sacosLenha = Math.ceil(c.lenha / 20)
+  const kit: (ItemKit | null)[] = [
+    { id: 'k-agua', grupo: 'comida', nome: 'Água engarrafada', qtd: `${c.litros} L, ou seja ${garrafoes} de 5 L: para beber e comer, e a do gato`, paraLista: garrafoes, tem: true },
+    { id: 'k-c-grao', grupo: 'comida', nome: 'Grão cozido em frasco (cerca de 540 g)', qtd: `${plural(dias, 'frasco', 'frascos')}: 1 por dia`, paraLista: plural(dias, 'frasco', 'frascos'), tem: false },
+    { id: 'k-c-feijao', grupo: 'comida', nome: 'Feijão cozido em frasco (cerca de 540 g)', qtd: `${plural(dias, 'frasco', 'frascos')}: 1 por dia`, paraLista: plural(dias, 'frasco', 'frascos'), tem: false },
+    { id: 'k-c-atum', grupo: 'comida', nome: 'Atum em lata (cerca de 120 g)', qtd: `${2 * dias} latas: 2 por dia`, paraLista: `${2 * dias} latas`, tem: false },
+    { id: 'k-c-salsichas', grupo: 'comida', nome: 'Salsichas em lata, sem lactose', qtd: `${plural(dias, 'lata', 'latas')}: 1 por dia (confirma o rótulo)`, paraLista: plural(dias, 'lata', 'latas'), tem: false },
+    { id: 'k-c-milho', grupo: 'comida', nome: 'Milho em lata pequena', qtd: `${plural(dias, 'lata', 'latas')}: 1 por dia`, paraLista: plural(dias, 'lata', 'latas'), tem: false },
+    { id: 'k-c-tostas', grupo: 'comida', nome: 'Tostas', qtd: `${peso(250 * dias)}: 200 g por dia para os dois, com margem (por exemplo ${plural(dias, 'pacote', 'pacotes')} de 250 g)`, paraLista: peso(250 * dias), tem: false },
+    { id: 'k-c-bolachas', grupo: 'comida', nome: 'Bolachas sem lactose', qtd: `${peso(200 * dias)}: 150 g por dia para os dois, com margem (por exemplo ${plural(dias, 'pacote', 'pacotes')} de 200 g)`, paraLista: peso(200 * dias), tem: false },
+    { id: 'k-c-aveia', grupo: 'comida', nome: 'Flocos de aveia', qtd: `${peso(100 * dias)}: 50 g por dia para o pequeno-almoço dela, com margem`, paraLista: peso(100 * dias), tem: false },
+    { id: 'k-c-leite', grupo: 'comida', nome: 'Leite UHT sem lactose', qtd: `${plural(dias, 'pacote', 'pacotes')} de 1 L: 1 por dia, porque aberto e sem frio não aguenta para o dia seguinte`, paraLista: `${dias} L`, tem: false },
+    pessego.length ? { id: 'k-c-pessego', grupo: 'comida', nome: 'Pêssego em calda', qtd: sobremesa(pessego), paraLista: plural(pessego.length, 'lata', 'latas'), tem: false } : null,
+    ananas.length ? { id: 'k-c-ananas', grupo: 'comida', nome: 'Ananás em lata', qtd: sobremesa(ananas), paraLista: plural(ananas.length, 'lata', 'latas'), tem: false } : null,
+    { id: 'k-c-cafe', grupo: 'comida', nome: 'Café solúvel', qtd: `${plural(cafe, 'frasco', 'frascos')} de 100 g: dissolve em água fria`, paraLista: plural(cafe, 'frasco', 'frascos'), tem: false },
+    { id: 'k-c-descartaveis', grupo: 'comida', nome: 'Pratos, copos e talheres descartáveis', qtd: `Para ${plural(dias, 'dia', 'dias')}: sem loiça para lavar à luz da lanterna`, paraLista: '1 conjunto', tem: false },
+    { id: 'k-c-termo', grupo: 'comida', nome: 'Garrafa térmica de 1 L', qtd: 'Enchida com água quente quando houver aviso de tempestade: dá café e chá quentes', paraLista: '1', tem: false },
+    { id: 'k-c-acumuladores', grupo: 'comida', nome: 'Acumuladores de frio', qtd: '4, sempre no congelador: no apagão passam para o frigorífico', paraLista: '4', tem: false },
+    { id: 'k-abre-latas', grupo: 'comida', nome: 'Abre-latas manual', qtd: '1, mesmo que as latas tenham abertura fácil', paraLista: '1', tem: false },
 
-  { id: 'k-t-fita', grupo: 'ferramentas', nome: 'Fita-cola larga', qtd: '1 rolo', paraLista: '1', tem: false },
-  { id: 'k-t-multi', grupo: 'ferramentas', nome: 'Canivete multiusos', qtd: '1', paraLista: '1', tem: false },
-  { id: 'k-t-extintor', grupo: 'ferramentas', nome: 'Extintor de 1 kg ou manta ignífuga', qtd: '1, perto da cozinha', paraLista: '1', tem: false },
-  { id: 'k-t-detetor', grupo: 'ferramentas', nome: 'Detetor de fumo a pilhas', qtd: '1, no corredor', paraLista: '1', tem: false },
+    { id: 'k-lanternas', grupo: 'energia', nome: 'Lanternas', qtd: '2 frontais e 1 de mão', tem: true },
+    { id: 'k-lampiao', grupo: 'energia', nome: 'Lanterna de mesa LED a pilhas AA', qtd: '2, sala e quarto. A pilhas e não por USB, para a powerbank ficar para os telemóveis', paraLista: '2', tem: false },
+    { id: 'k-presenca', grupo: 'energia', nome: 'Luzes de presença LED com sensor, a pilhas AAA', qtd: '3, casa de banho, corredor e cozinha: só acendem quando passas', paraLista: '3', tem: false },
+    { id: 'k-velas-led', grupo: 'energia', nome: 'Velas LED', qtd: '4, luz suave na mesa: a pilha de botão dura cerca de 100 horas', paraLista: '4', tem: false },
+    { id: 'k-pilhas', grupo: 'energia', nome: 'Pilhas alcalinas AA', qtd: `${c.pilhasAa}: ${c.pilhasLanternas} para as lanternas de mesa, ${c.pilhasRadio} para o rádio e 4 de margem (confirma as medidas)`, paraLista: String(c.pilhasAa), tem: false },
+    { id: 'k-pilhas-aaa', grupo: 'energia', nome: 'Pilhas alcalinas AAA', qtd: `${c.frontais + c.presenca + 1}: ${c.frontais} para as frontais, ${c.presenca} para as luzes de presença e 1 de margem`, paraLista: String(c.frontais + c.presenca + 1), tem: false },
+    { id: 'k-radio', grupo: 'energia', nome: 'Rádio a pilhas', qtd: '1: confirma que pilhas usa', tem: true },
+    { id: 'k-powerbank', grupo: 'energia', nome: 'Powerbanks atuais', qtd: 'Fracas: só para emergência', tem: true },
+    { id: 'k-powerbank-forte', grupo: 'energia', nome: 'Powerbank de 20 000 mAh', qtd: '1: dá cerca de 3 cargas completas de telemóvel', paraLista: '1', tem: false },
+    { id: 'k-solar', grupo: 'energia', nome: 'Painel solar dobrável USB de 20 a 30 W', qtd: '1: num dia de sol de novembro, cerca de meia carga da powerbank', paraLista: '1', tem: false },
+    { id: 'k-carro-usb', grupo: 'energia', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens): para os dias sem sol', paraLista: '1', tem: false },
+    { id: 'k-isqueiro', grupo: 'energia', nome: 'Isqueiro ou fósforos', qtd: '1', paraLista: '1', tem: false },
 
-  { id: 'k-gato-racao', grupo: 'gato', nome: 'Ração extra do gato', qtd: '300 g além da do dia a dia: cerca de 60 g por dia para um gato de 4 a 5 kg (confirma no saco)', tem: true },
-  { id: 'k-gato-areia', grupo: 'gato', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', paraLista: '1 saco', tem: false },
-  { id: 'k-gato-transportadora', grupo: 'gato', nome: 'Transportadora do gato', qtd: '1 (confirma se já tens): se tiverem de sair de casa', paraLista: '1', tem: false },
+    { id: 'k-medicamentos', grupo: 'saude', nome: 'Medicação diária de reserva', qtd: `${Math.max(7, dias + 2)} dias além da caixa em uso: gasta sempre a mais antiga primeiro`, tem: false },
+    { id: 'k-medicacao-lista', grupo: 'saude', nome: 'Lista da medicação em papel', qtd: 'Nome, dose e hora: fica no saco dos documentos', preparar: true, tem: false },
+    { id: 'k-socorros', grupo: 'saude', nome: 'Kit de primeiros socorros', qtd: '1: pensos, compressas, desinfetante, paracetamol e termómetro', paraLista: '1', tem: false },
 
-  { id: 'k-dinheiro', grupo: 'outros', nome: 'Dinheiro em notas e moedas', qtd: '200 € em notas de 5, 10 e 20 e algumas moedas', tem: true },
-  { id: 'k-documentos', grupo: 'outros', nome: 'Saco à prova de água para documentos', qtd: '1', paraLista: '1', tem: false },
-  { id: 'k-documentos-copias', grupo: 'outros', nome: 'Cópias dos documentos em papel', qtd: 'Cartões de cidadão, seguros e contactos importantes: ficam no saco', preparar: true, tem: false },
-  { id: 'k-jogos', grupo: 'outros', nome: 'Baralho de cartas ou jogo de tabuleiro', qtd: '1: para passar o tempo sem ecrãs', paraLista: '1', tem: false },
-]
+    { id: 'k-h-papel', grupo: 'higiene', nome: 'Papel higiénico de reserva', qtd: `${rolos} rolos: ${dias} chegam para ${plural(dias, 'dia', 'dias')}, o resto é margem`, paraLista: `${rolos} rolos`, tem: false },
+    { id: 'k-h-balde', grupo: 'higiene', nome: 'Balde de 10 L', qtd: '1: para o autoclismo com a água da banheira, se a rede falhar', paraLista: '1', tem: false },
+    { id: 'k-h-gel', grupo: 'higiene', nome: 'Gel desinfetante para as mãos', qtd: `${plural(gel, 'frasco', 'frascos')}: antes de comer, sem água quente`, paraLista: String(gel), tem: false },
+    { id: 'k-toalhitas', grupo: 'higiene', nome: 'Toalhitas húmidas', qtd: `${plural(toalhitas, 'pacote', 'pacotes')}: 1 a cada 2 ou 3 dias`, paraLista: plural(toalhitas, 'pacote', 'pacotes'), tem: false },
+    { id: 'k-h-champo-seco', grupo: 'higiene', nome: 'Champô seco', qtd: '1: o esquentador elétrico para sem luz', paraLista: '1', tem: false },
+    { id: 'k-h-pensos', grupo: 'higiene', nome: 'Pensos higiénicos ou tampões', qtd: '1 pacote de reserva', paraLista: '1 pacote', tem: false },
+    { id: 'k-h-dentes', grupo: 'higiene', nome: 'Escova e pasta de dentes de viagem', qtd: '2 conjuntos: ficam no kit', paraLista: '2', tem: false },
+    { id: 'k-sacos-lixo', grupo: 'higiene', nome: 'Sacos do lixo', qtd: '1 rolo: as latas passadas por água e o saco bem fechado', paraLista: '1 rolo', tem: false },
+
+    { id: 'k-mantas', grupo: 'frio', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
+    { id: 'k-f-termicas', grupo: 'frio', nome: 'Mantas térmicas de alumínio', qtd: '2: por cima da manta, guardam o calor', paraLista: '2', tem: false },
+    { id: 'k-f-saco-cama', grupo: 'frio', nome: 'Sacos-cama', qtd: '2 (confirma se já tens): conforto entre 5 e 10 °C chega para dentro de casa', paraLista: '2', tem: false },
+    { id: 'k-f-maos', grupo: 'frio', nome: 'Aquecedores de mãos descartáveis', qtd: `${2 * dias}: 1 por pessoa por noite`, paraLista: String(2 * dias), tem: false },
+
+    { id: 'k-l-inspecao', grupo: 'lareira', nome: 'Limpeza e inspeção da chaminé', qtd: 'Por um limpa-chaminés, antes do primeiro uso. Perguntem ao condomínio se a chaminé é partilhada', preparar: true, tem: false },
+    { id: 'k-l-teste', grupo: 'lareira', nome: 'Testar a lareira com um fogo pequeno', qtd: 'Num dia normal, depois da limpeza: o fumo tem de subir pela chaminé, sem entrar na sala', preparar: true, tem: false },
+    { id: 'k-l-co', grupo: 'lareira', nome: 'Detetor de monóxido de carbono a pilhas', qtd: '1, na sala: indispensável com a lareira acesa', paraLista: '1', tem: false },
+    { id: 'k-l-lenha', grupo: 'lareira', nome: 'Lenha seca', qtd: `${c.lenha} kg (por exemplo ${plural(sacosLenha, 'saco', 'sacos')} de 20 kg), guardada num sítio seco`, paraLista: `${c.lenha} kg`, tem: false },
+    { id: 'k-l-acendalhas', grupo: 'lareira', nome: 'Acendalhas', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
+    { id: 'k-l-fosforos', grupo: 'lareira', nome: 'Fósforos longos de lareira', qtd: '1 caixa', paraLista: '1 caixa', tem: false },
+    { id: 'k-l-guarda', grupo: 'lareira', nome: 'Guarda-fogo (rede de proteção)', qtd: '1: segura as faúlhas e afasta o gato', paraLista: '1', tem: false },
+    { id: 'k-l-ferros', grupo: 'lareira', nome: 'Atiçador e pá', qtd: '1 conjunto (confirma se já tens)', paraLista: '1', tem: false },
+    { id: 'k-l-luvas', grupo: 'lareira', nome: 'Luvas resistentes ao calor', qtd: '1 par', paraLista: '1 par', tem: false },
+    { id: 'k-l-grelha', grupo: 'lareira', nome: 'Grelha ou tripé de lareira', qtd: '1: para pôr o tacho e a chaleira sobre as brasas', paraLista: '1', tem: false },
+    { id: 'k-l-chaleira', grupo: 'lareira', nome: 'Chaleira e tacho de ferro', qtd: '1 de cada: água quente e jantar aquecido', paraLista: '2', tem: false },
+    { id: 'k-l-cinzas', grupo: 'lareira', nome: 'Balde de metal com tampa para as cinzas', qtd: '1: as cinzas ficam quentes durante dias; guardá-lo na varanda', paraLista: '1', tem: false },
+
+    { id: 'k-t-fita', grupo: 'ferramentas', nome: 'Fita-cola larga', qtd: '1 rolo', paraLista: '1', tem: false },
+    { id: 'k-t-multi', grupo: 'ferramentas', nome: 'Canivete multiusos', qtd: '1', paraLista: '1', tem: false },
+    { id: 'k-t-extintor', grupo: 'ferramentas', nome: 'Extintor de 1 kg ou manta ignífuga', qtd: '1, perto da cozinha', paraLista: '1', tem: false },
+    { id: 'k-t-detetor', grupo: 'ferramentas', nome: 'Detetor de fumo a pilhas', qtd: '1, no corredor', paraLista: '1', tem: false },
+
+    { id: 'k-gato-racao', grupo: 'gato', nome: 'Ração extra do gato', qtd: `${peso(c.racao)} além da do dia a dia: cerca de 60 g por dia para um gato de 4 a 5 kg (confirma no saco)`, tem: true },
+    { id: 'k-gato-areia', grupo: 'gato', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', paraLista: '1 saco', tem: false },
+    { id: 'k-gato-transportadora', grupo: 'gato', nome: 'Transportadora do gato', qtd: '1 (confirma se já tens): se tiverem de sair de casa', paraLista: '1', tem: false },
+
+    { id: 'k-dinheiro', grupo: 'outros', nome: 'Dinheiro em notas e moedas', qtd: '200 € em notas de 5, 10 e 20 e algumas moedas', tem: true },
+    { id: 'k-documentos', grupo: 'outros', nome: 'Saco à prova de água para documentos', qtd: '1', paraLista: '1', tem: false },
+    { id: 'k-documentos-copias', grupo: 'outros', nome: 'Cópias dos documentos em papel', qtd: 'Cartões de cidadão, seguros e contactos importantes: ficam no saco', preparar: true, tem: false },
+    { id: 'k-jogos', grupo: 'outros', nome: 'Baralho de cartas ou jogo de tabuleiro', qtd: '1: para passar o tempo sem ecrãs', paraLista: '1', tem: false },
+  ]
+  return kit.filter((x): x is ItemKit => x !== null)
+}
+
+export const KIT_SUGERIDO: ItemKit[] = kitSugerido(DIAS_RESERVA)
+
+// Itens cuja quantidade depende dos dias: se a casa aumentar os dias, o que estava marcado deixa de chegar.
+const POR_DIA = new Set([
+  ...kitSugerido(DIAS_MAX).filter((x) => kitSugerido(DIAS_MIN).find((y) => y.id === x.id)?.qtd !== x.qtd).map((x) => x.id),
+])
+
+/** O item marcado como "tem" foi marcado para menos dias do que o plano pede agora. */
+export function naoChega(x: ItemKit, dias: number): boolean {
+  return x.tem && POR_DIA.has(x.id) && (x.temDias ?? DIAS_RESERVA) < dias
+}
 
 // ── Ementa: 2 pessoas, sem fogão e sem frio ──
 // Por dia, para os dois: 1 frasco de grão, 1 de feijão, 2 latas de atum, 1 de salsichas, 1 de milho,
@@ -125,7 +195,7 @@ const LANCHE = 'Cada um: 50 g de bolachas e 250 ml de leite.'
 const DIA_A = { almoco: 'Salada de grão (1 frasco) com 2 latas de atum e 1 lata de milho, com 100 g de tostas.', jantar: 'Feijão (1 frasco) com 1 lata de salsichas, com 100 g de tostas.' }
 const DIA_B = { almoco: 'Salada de feijão (1 frasco) com 2 latas de atum e 1 lata de milho, com 100 g de tostas.', jantar: 'Grão (1 frasco) com 1 lata de salsichas, com 100 g de tostas.' }
 
-function dia(base: { almoco: string; jantar: string }, fruta: string): RefeicaoApagao[] {
+function refeicoesDoDia(base: { almoco: string; jantar: string }, fruta: string): RefeicaoApagao[] {
   return [
     { momento: 'Pequeno-almoço', texto: PEQUENO_ALMOCO },
     { momento: 'Almoço', texto: base.almoco },
@@ -134,30 +204,41 @@ function dia(base: { almoco: string; jantar: string }, fruta: string): RefeicaoA
   ]
 }
 
-export const EMENTA_APAGAO: { dia: number; refeicoes: RefeicaoApagao[] }[] = [
-  { dia: 1, refeicoes: dia(DIA_A, 'pêssego') },
-  { dia: 2, refeicoes: dia(DIA_B, 'ananás') },
-  { dia: 3, refeicoes: dia(DIA_A, 'ananás') },
-  { dia: 4, refeicoes: dia(DIA_B, 'pêssego') },
-  { dia: 5, refeicoes: dia(DIA_A, 'ananás') },
-]
+/** Ementa com um dia por cada dia de reserva: alterna grão e feijão, e a fruta segue o ciclo. */
+export function ementaApagao(dias: number): { dia: number; refeicoes: RefeicaoApagao[] }[] {
+  return Array.from({ length: limitarDias(dias) }, (_, i) => ({ dia: i + 1, refeicoes: refeicoesDoDia(i % 2 === 0 ? DIA_A : DIA_B, frutaDoDia(i + 1)) }))
+}
+
+export const EMENTA_APAGAO = ementaApagao(DIAS_RESERVA)
 
 export const NOTA_LAREIRA = 'Com a lareira acesa (só depois de a chaminé estar inspecionada e testada): ao jantar, o feijão ou o grão com as salsichas aquecem no tacho de ferro sobre as brasas, e a chaleira dá água quente para o café e para lavar. Sem lareira, come-se tudo frio.'
 
-export const NOTA_EMENTA = 'No primeiro dia comam primeiro o que está no frigorífico (aguenta cerca de 4 horas fechado) e depois o do congelador (cerca de 24 horas). O kit fica para quando isso acabar, e assim dura mais de 5 dias. Lata aberta come-se no próprio dia.'
+export function notaEmenta(dias: number): string {
+  return `No primeiro dia comam primeiro o que está no frigorífico (aguenta cerca de 4 horas fechado) e depois o do congelador (cerca de 24 horas). O kit fica para quando isso acabar, e assim dura mais de ${plural(limitarDias(dias), 'dia', 'dias')}. Lata aberta come-se no próprio dia.`
+}
 
 // ── As contas por trás das quantidades ──
 
-export const CONTAS_APAGAO: { titulo: string; texto: string }[] = [
-  { titulo: 'Comida', texto: 'A ementa dá cerca de 2000 kcal e 70 g de proteína por pessoa por dia, o que chega para dias parados em casa. Tostas e bolachas têm margem, se tiverem mais fome. Tudo sem lactose e sem precisar de fogão nem de frio.' },
-  { titulo: 'Água', texto: '2,5 L por pessoa por dia para beber e comer, × 2 pessoas × 5 dias = 25 L. Mais cerca de 250 ml por dia para o gato. Com margem: 30 L, ou seja 6 garrafões de 5 L. A água para o autoclismo e para lavar vem da banheira cheia no início (cada descarga gasta 6 a 9 L).' },
-  { titulo: 'Telemóveis', texto: 'Em modo de poupança, cada telemóvel gasta cerca de meia carga por dia: os dois, em 5 dias, cerca de 5 cargas. A powerbank de 20 000 mAh dá cerca de 3 (perde-se cerca de um terço na passagem). O resto vem do painel solar, que dá meia carga da powerbank num dia de sol, ou do carro.' },
-  { titulo: 'Luz e pilhas', texto: 'Em novembro está escuro das 18h às 7h30. Com 5 horas de luz por noite, as 2 lanternas de mesa somam 50 horas em 5 noites. Cada uma gasta um jogo de 3 pilhas AA a cada 25 horas, mais ou menos: 4 jogos, 12 pilhas AA. O rádio, umas 4 horas por dia, precisa de um jogo extra. As frontais e as luzes com sensor gastam pouco: um jogo de reserva para cada. Pilhas alcalinas guardadas duram cerca de 10 anos.' },
-  { titulo: 'Gato', texto: 'Um gato de 4 a 5 kg come cerca de 60 g de ração seca por dia: 300 g de reserva para 5 dias. Bebe cerca de 250 ml de água por dia, já contada nos garrafões.' },
-  { titulo: 'Dinheiro', texto: 'Sem luz, o multibanco e os terminais de pagamento não funcionam. 200 € chegam para farmácia, combustível ou um táxi. Em notas pequenas, porque ninguém vai ter troco.' },
-  { titulo: 'Frio', texto: 'Sem aquecimento, a casa arrefece um pouco cada dia. Numa só divisão, com portas e estores fechados, o calor dos dois e do gato ajuda. À noite, o saco-cama com a manta térmica por cima.' },
-  { titulo: 'Lareira e lenha', texto: 'Uma lareira aberta aquece sobretudo a sala: passem lá o fim do dia, com as portas fechadas. Gasta cerca de 3 kg de lenha por hora. Acesa 4 horas por noite durante 5 noites: 60 kg. Lenha seca (abaixo de 20 % de humidade) aquece mais e faz menos fumo; lenha verde suja a chaminé. A lareira não fica acesa enquanto dormem.' },
-]
+export function contasApagao(diasPedidos: number): { titulo: string; texto: string }[] {
+  const dias = limitarDias(diasPedidos)
+  const c = contas(dias)
+  const noites = plural(dias, 'noite', 'noites')
+  const telemoveis = dias <= 3
+    ? 'A powerbank de 20 000 mAh dá cerca de 3 (perde-se cerca de um terço na passagem): chega sozinha.'
+    : 'A powerbank de 20 000 mAh dá cerca de 3 (perde-se cerca de um terço na passagem). O resto vem do painel solar, que dá meia carga da powerbank num dia de sol, ou do carro.'
+  return [
+    { titulo: 'Comida', texto: 'A ementa dá cerca de 2000 kcal e 70 g de proteína por pessoa por dia, o que chega para dias parados em casa. Tostas e bolachas têm margem, se tiverem mais fome. Tudo sem lactose e sem precisar de fogão nem de frio.' },
+    { titulo: 'Água', texto: `2,5 L por pessoa por dia para beber e comer, × 2 pessoas × ${plural(dias, 'dia', 'dias')} = ${5 * dias} L. Mais cerca de 250 ml por dia para o gato. Com margem: ${c.litros} L, ou seja ${plural(c.garrafoes, 'garrafão', 'garrafões')} de 5 L. A água para o autoclismo e para lavar vem da banheira cheia no início (cada descarga gasta 6 a 9 L).` },
+    { titulo: 'Telemóveis', texto: `Em modo de poupança, cada telemóvel gasta cerca de meia carga por dia: os dois, em ${plural(dias, 'dia', 'dias')}, cerca de ${plural(dias, 'carga', 'cargas')}. ${telemoveis}` },
+    { titulo: 'Luz e pilhas', texto: `Em novembro está escuro das 18h às 7h30. Cada lanterna de mesa, com 5 horas de luz por noite, faz ${5 * dias} horas em ${noites} e gasta um jogo de 3 pilhas AA a cada 25 horas, mais ou menos. Com um jogo de reserva, são ${c.jogosLanterna} jogos por lanterna: ${c.pilhasLanternas} pilhas AA. O rádio, umas 4 horas por dia, precisa de ${plural(c.jogosRadio, 'jogo extra', 'jogos extra')}. As frontais e as luzes com sensor gastam pouco: um jogo de reserva para cada, por cada 5 dias. Pilhas alcalinas guardadas duram cerca de 10 anos.` },
+    { titulo: 'Gato', texto: `Um gato de 4 a 5 kg come cerca de 60 g de ração seca por dia: ${peso(c.racao)} de reserva para ${plural(dias, 'dia', 'dias')}. Bebe cerca de 250 ml de água por dia, já contada nos garrafões.` },
+    { titulo: 'Dinheiro', texto: 'Sem luz, o multibanco e os terminais de pagamento não funcionam. 200 € chegam para farmácia, combustível ou um táxi. Em notas pequenas, porque ninguém vai ter troco.' },
+    { titulo: 'Frio', texto: 'Sem aquecimento, a casa arrefece um pouco cada dia. Numa só divisão, com portas e estores fechados, o calor dos dois e do gato ajuda. À noite, o saco-cama com a manta térmica por cima.' },
+    { titulo: 'Lareira e lenha', texto: `Uma lareira aberta aquece sobretudo a sala: passem lá o fim do dia, com as portas fechadas. Gasta cerca de 3 kg de lenha por hora. Acesa 4 horas por noite durante ${noites}: ${c.lenha} kg. Lenha seca (abaixo de 20 % de humidade) aquece mais e faz menos fumo; lenha verde suja a chaminé. A lareira não fica acesa enquanto dormem.` },
+  ]
+}
+
+export const CONTAS_APAGAO = contasApagao(DIAS_RESERVA)
 
 // ── O que fazer, por fases ──
 
@@ -231,9 +312,9 @@ export function planoDe(lista: Lista): PlanoApagao {
   if (!guardado) return { kit: KIT_SUGERIDO }
   const retirados = new Set(guardado.retirados ?? [])
   const porId = new Map(guardado.kit.map((x) => [x.id, x]))
-  const sugeridos = KIT_SUGERIDO.filter((s) => !retirados.has(s.id)).map((s) => {
+  const sugeridos = kitSugerido(guardado.dias ?? DIAS_RESERVA).filter((s) => !retirados.has(s.id)).map((s) => {
     const g = porId.get(s.id)
-    return g ? { ...s, tem: g.tem, ...(g.validade ? { validade: g.validade } : {}) } : s
+    return g ? { ...s, tem: g.tem, ...(g.validade ? { validade: g.validade } : {}), ...(g.temDias ? { temDias: g.temDias } : {}) } : s
   })
   const proprios = guardado.kit.filter((x) => !ehSugerido(x.id))
   return { ...guardado, kit: [...sugeridos, ...proprios] }
@@ -250,6 +331,9 @@ export function alterarItemKit(lista: Lista, id: string, mudanca: Partial<Omit<I
       if (x.id !== id) return x
       const novo = { ...x, ...mudanca }
       if (!novo.validade) delete novo.validade
+      // lembra para quantos dias chegava, para avisar se a casa aumentar os dias
+      if (mudanca.tem === true) novo.temDias = diasDe_(p)
+      else if (mudanca.tem === false) delete novo.temDias
       return novo
     }),
   }))
@@ -269,6 +353,16 @@ export function removerItemKit(lista: Lista, id: string): Lista {
   }))
 }
 
+const diasDe_ = (p: PlanoApagao) => p.dias ?? DIAS_RESERVA
+
+export function diasDoPlano(p: PlanoApagao): number {
+  return diasDe_(p)
+}
+
+export function definirDias(lista: Lista, dias: number): Lista {
+  return comPlano(lista, (p) => ({ ...p, dias: limitarDias(dias) }))
+}
+
 export function marcarRevisto(lista: Lista, hoje: string): Lista {
   return comPlano(lista, (p) => ({ ...p, revistoEm: hoje }))
 }
@@ -283,7 +377,7 @@ export function porGrupo(kit: ItemKit[]): { id: GrupoKit; nome: string; itens: I
 
 /** O que falta comprar (sem o que só se prepara). */
 export function emFalta(p: PlanoApagao): ItemKit[] {
-  return p.kit.filter((x) => !x.tem && !x.preparar)
+  return p.kit.filter((x) => (!x.tem || naoChega(x, diasDe_(p))) && !x.preparar)
 }
 
 export function porPreparar(p: PlanoApagao): ItemKit[] {
@@ -328,7 +422,7 @@ export function avisosApagao(p: PlanoApagao, hoje: string): AvisosApagao {
   return {
     revisao: !proxima ? 'nunca' : proxima <= hoje ? 'em-atraso' : null,
     validades,
-    emFalta: p.kit.filter((x) => !x.tem).length,
+    emFalta: p.kit.filter((x) => !x.tem || naoChega(x, diasDe_(p))).length,
   }
 }
 
@@ -336,7 +430,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 export function validarApagao(v: unknown): PlanoApagao | undefined {
   if (!v || typeof v !== 'object') return undefined
-  const { kit, revistoEm, mesesRevisao, retirados } = v as Partial<PlanoApagao>
+  const { kit, revistoEm, mesesRevisao, retirados, dias } = v as Partial<PlanoApagao>
   if (!Array.isArray(kit)) return undefined
   const fora = Array.isArray(retirados) ? retirados.filter((x) => typeof x === 'string') : []
   return {
@@ -349,10 +443,12 @@ export function validarApagao(v: unknown): PlanoApagao | undefined {
       ...(GRUPOS_KIT.some((g) => g.id === x.grupo) ? { grupo: x.grupo } : {}),
       ...(typeof x.paraLista === 'string' && x.paraLista ? { paraLista: x.paraLista.slice(0, 14) } : {}),
       ...(x.preparar === true ? { preparar: true } : {}),
+      ...(Number.isInteger(x.temDias) && x.temDias! >= DIAS_MIN ? { temDias: x.temDias } : {}),
     })),
     ...(typeof revistoEm === 'string' && DATA.test(revistoEm) ? { revistoEm } : {}),
     ...(Number(mesesRevisao) >= 1 ? { mesesRevisao: Number(mesesRevisao) } : {}),
     ...(fora.length ? { retirados: fora } : {}),
+    ...(Number.isInteger(dias) && dias! >= DIAS_MIN && dias! <= DIAS_MAX ? { dias } : {}),
   }
 }
 
@@ -361,9 +457,9 @@ export function juntarApagao(base: PlanoApagao | undefined, local: PlanoApagao |
   if (!remota) return local
   const kit = juntarPorChave(base?.kit ?? [], local.kit, remota.kit, (x) => x.id)
   const resto = juntarCampos(
-    base ? { revistoEm: base.revistoEm, mesesRevisao: base.mesesRevisao } : undefined,
-    { revistoEm: local.revistoEm, mesesRevisao: local.mesesRevisao },
-    { revistoEm: remota.revistoEm, mesesRevisao: remota.mesesRevisao },
+    base ? { revistoEm: base.revistoEm, mesesRevisao: base.mesesRevisao, dias: base.dias } : undefined,
+    { revistoEm: local.revistoEm, mesesRevisao: local.mesesRevisao, dias: local.dias },
+    { revistoEm: remota.revistoEm, mesesRevisao: remota.mesesRevisao, dias: remota.dias },
   )
   // os dois reviram: vale a revisão mais recente
   const revistoEm = [local.revistoEm, remota.revistoEm].filter(Boolean).sort().pop()
@@ -373,6 +469,7 @@ export function juntarApagao(base: PlanoApagao | undefined, local: PlanoApagao |
     kit: retirados.length ? kit.filter((x) => !retirados.includes(x.id)) : kit,
     ...(revistoEm ? { revistoEm } : {}),
     ...(resto.mesesRevisao ? { mesesRevisao: resto.mesesRevisao } : {}),
+    ...(resto.dias ? { dias: resto.dias } : {}),
     ...(retirados.length ? { retirados } : {}),
   }
 }

@@ -562,6 +562,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .apagao-passos li { display: list-item; }
 .apagao-passos strong { display: block; font-weight: 500; }
 .apagao-alerta { color: var(--acento); font-weight: 500; margin: 0 0 8px; }
+.apagao-curto { color: var(--acento); }
 .apagao-intervalo { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; margin-top: 10px; }
 .apagao-falta li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .apagao-falta li > span { min-width: 0; overflow-wrap: anywhere; }

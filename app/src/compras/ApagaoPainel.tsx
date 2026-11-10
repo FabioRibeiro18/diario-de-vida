@@ -1,16 +1,20 @@
 import { useState, type FormEvent } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import {
-  CONTAS_APAGAO,
-  DIAS_RESERVA,
-  EMENTA_APAGAO,
+  DIAS_MAX,
+  DIAS_MIN,
   FASES_APAGAO,
   MESES_REVISAO,
-  NOTA_EMENTA,
   NOTA_LAREIRA,
   adicionarItemKit,
   alterarItemKit,
   avisosApagao,
+  contasApagao,
+  definirDias,
+  diasDoPlano,
+  ementaApagao,
+  naoChega,
+  notaEmenta,
   definirMesesRevisao,
   emFalta,
   estadoValidade,
@@ -40,6 +44,8 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
   const avisos = avisosApagao(plano, hoje)
   const proxima = proximaRevisao(plano)
   const meses = plano.mesesRevisao ?? MESES_REVISAO
+  const dias = diasDoPlano(plano)
+  const opcoesDias = Array.from({ length: DIAS_MAX - DIAS_MIN + 1 }, (_, i) => DIAS_MIN + i)
   const tenho = plano.kit.length - avisos.emFalta
   const chave = hoje.slice(0, 7)
   const falta = emFalta(plano)
@@ -63,7 +69,14 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
       <main className="dia-principal">
         <section className="cartao">
           <div className="momento-topo"><h3>Kit de emergência</h3><span className="estado">{tenho} de {plano.kit.length} em casa</span></div>
-          <p className="detalhe">{`O suficiente para aguentarem ${DIAS_RESERVA} dias sem luz, os dois e o gato.`} Marca o que já tens e põe a validade no que se estraga.</p>
+          <label className="apagao-intervalo">
+            Aguentar
+            <select aria-label="Dias de reserva" value={dias} onChange={(e) => store.alterar((l) => definirDias(l, Number(e.target.value)))}>
+              {opcoesDias.map((n) => <option key={n} value={n}>{n === 1 ? '1 dia' : `${n} dias`}</option>)}
+            </select>
+            sem luz, os dois e o gato
+          </label>
+          <p className="detalhe">As quantidades, a ementa e as contas mudam com os dias. Marca o que já tens e põe a validade no que se estraga.</p>
           {avisos.validades.length ? (
             <ul className="apagao-avisos" aria-label="Validades">
               {avisos.validades.map(({ item, estado }) => (
@@ -77,13 +90,15 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
               <ul className="itens apagao-kit">
             {g.itens.map((x) => {
               const estado = estadoValidade(x, hoje)
+              const curto = naoChega(x, dias)
               return (
                 <li key={x.id} className="linha-apagao">
                   <label className="opcao item-nome">
-                    <input type="checkbox" checked={x.tem} onChange={(e) => store.alterar((l) => alterarItemKit(l, x.id, { tem: e.target.checked }))} />
+                    <input type="checkbox" checked={x.tem && !curto} onChange={(e) => store.alterar((l) => alterarItemKit(l, x.id, { tem: e.target.checked }))} />
                     <span>
                       {x.nome}
                       {x.qtd ? <small className="detalhe"> · {x.qtd}</small> : null}
+                      {curto ? <small className="apagao-curto"> · O que tens chega para {x.temDias ?? 5} dias: marca outra vez quando completares</small> : null}
                     </span>
                   </label>
                   <label className={`apagao-validade ${estado ?? ''}`}>
@@ -110,10 +125,10 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
         </section>
 
         <section className="cartao">
-          <h3>Ementa dos {DIAS_RESERVA} dias</h3>
-          <p className="detalhe">{NOTA_EMENTA}</p>
+          <h3>{dias === 1 ? 'Ementa de 1 dia' : `Ementa dos ${dias} dias`}</h3>
+          <p className="detalhe">{notaEmenta(dias)}</p>
           <p className="detalhe">{NOTA_LAREIRA}</p>
-          {EMENTA_APAGAO.map((d) => (
+          {ementaApagao(dias).map((d) => (
             <details key={d.dia} className="apagao-dia" open={d.dia === 1}>
               <summary>Dia {d.dia}</summary>
               <dl className="apagao-refeicoes">
@@ -143,7 +158,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
           <h3>As contas do plano</h3>
           <p className="detalhe">De onde vêm as quantidades do kit.</p>
           <dl className="apagao-contas">
-            {CONTAS_APAGAO.map((c) => (
+            {contasApagao(dias).map((c) => (
               <div key={c.titulo}><dt>{c.titulo}</dt><dd>{c.texto}</dd></div>
             ))}
           </dl>
