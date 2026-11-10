@@ -165,7 +165,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             </div>
           </section>
 
-          <aside className="dia-info" aria-label="Progresso">
+          <aside className="dia-info" aria-label="Progresso" hidden={painel !== 'dia'}>
             {data === hoje ? painelHoje : null}
             <section className="cartao">
               <h3>Como te sentes?</h3>
