@@ -71,7 +71,7 @@ export function ApagaoPainel({ store, lista, hoje, comDesfazer }: Props) {
           <div className="momento-topo"><h3>Kit de emergência</h3><span className="estado">{tenho} de {plano.kit.length} em casa</span></div>
           <label className="apagao-intervalo">
             Aguentar
-            <select aria-label="Dias de reserva" value={dias} onChange={(e) => store.alterar((l) => definirDias(l, Number(e.target.value)))}>
+            <select aria-label="Dias de reserva" value={dias} onChange={(e) => store.alterar((l) => definirDias(l, Number(e.target.value), chave))}>
               {opcoesDias.map((n) => <option key={n} value={n}>{n === 1 ? '1 dia' : `${n} dias`}</option>)}
             </select>
             sem luz, os dois e o gato

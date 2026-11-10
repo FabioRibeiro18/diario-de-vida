@@ -1,5 +1,5 @@
 import { juntarCampos, juntarPorChave } from './juntar'
-import type { Lista, Novo } from './lista'
+import { normalizar, type Lista, type Novo } from './lista'
 
 // Plano Apagão: o kit de emergência da casa, a ementa, as contas, o que fazer em cada fase e a revisão.
 // Fica dentro da lista da Casa, por isso é partilhado com quem está na casa.
@@ -59,14 +59,13 @@ const diasDe = (fruta: string, dias: number) => Array.from({ length: dias }, (_,
 // Contas partilhadas pelo kit e pelo texto "As contas do plano"
 function contas(dias: number) {
   const garrafoes = Math.ceil((dias * 5.25) / 5 + 0.5)
-  const jogosLanterna = Math.ceil(dias / 5) + 1
-  const pilhasLanternas = 2 * 3 * jogosLanterna
+  // as 2 lanternas gastam juntas cerca de 1,2 pilhas AA por dia (10 horas, um jogo de 3 a cada 25), mais um jogo de reserva cada
+  const pilhasLanternas = 3 * Math.ceil(0.4 * dias) + 6
   const jogosRadio = Math.ceil(dias / 5)
   const reservaAaa = Math.ceil(dias / 5)
   return {
     garrafoes,
     litros: garrafoes * 5,
-    jogosLanterna,
     pilhasLanternas,
     jogosRadio,
     pilhasRadio: 4 * jogosRadio,
@@ -74,6 +73,7 @@ function contas(dias: number) {
     frontais: 6 * reservaAaa,
     presenca: 9 * reservaAaa,
     lenha: 12 * dias,
+    dinheiro: Math.max(100, 40 * dias),
     racao: 60 * dias,
   }
 }
@@ -86,10 +86,12 @@ export function kitSugerido(diasPedidos: number): ItemKit[] {
   const ananas = diasDe('ananás', dias)
   const sobremesa = (ds: number[]) => `${plural(ds.length, 'lata', 'latas')}: sobremesa ${ds.length === 1 ? 'do dia' : 'dos dias'} ${enumerar(ds)}`
   const garrafoes = plural(c.garrafoes, 'garrafão', 'garrafões')
-  const rolos = Math.max(12, 2 * dias + 2)
+  const rolos = dias + 7
   const gel = Math.ceil((2 * dias) / 5)
   const toalhitas = Math.ceil(dias / 2.5)
   const cafe = Math.ceil(dias / 7)
+  const champo = Math.ceil(dias / 7)
+  const sacosLixo = Math.ceil(dias / 10)
   const sacosLenha = Math.ceil(c.lenha / 20)
   const kit: (ItemKit | null)[] = [
     { id: 'k-agua', grupo: 'comida', nome: 'Água engarrafada', qtd: `${c.litros} L, ou seja ${garrafoes} de 5 L: para beber e comer, e a do gato`, paraLista: garrafoes, tem: true },
@@ -105,7 +107,7 @@ export function kitSugerido(diasPedidos: number): ItemKit[] {
     pessego.length ? { id: 'k-c-pessego', grupo: 'comida', nome: 'Pêssego em calda', qtd: sobremesa(pessego), paraLista: plural(pessego.length, 'lata', 'latas'), tem: false } : null,
     ananas.length ? { id: 'k-c-ananas', grupo: 'comida', nome: 'Ananás em lata', qtd: sobremesa(ananas), paraLista: plural(ananas.length, 'lata', 'latas'), tem: false } : null,
     { id: 'k-c-cafe', grupo: 'comida', nome: 'Café solúvel', qtd: `${plural(cafe, 'frasco', 'frascos')} de 100 g: dissolve em água fria`, paraLista: plural(cafe, 'frasco', 'frascos'), tem: false },
-    { id: 'k-c-descartaveis', grupo: 'comida', nome: 'Pratos, copos e talheres descartáveis', qtd: `Para ${plural(dias, 'dia', 'dias')}: sem loiça para lavar à luz da lanterna`, paraLista: '1 conjunto', tem: false },
+    { id: 'k-c-descartaveis', grupo: 'comida', nome: 'Pratos, copos e talheres descartáveis', qtd: `Para ${plural(dias, 'dia', 'dias')}, 2 pessoas e 4 refeições por dia: sem loiça para lavar à luz da lanterna`, paraLista: `para ${plural(dias, 'dia', 'dias')}`, tem: false },
     { id: 'k-c-termo', grupo: 'comida', nome: 'Garrafa térmica de 1 L', qtd: 'Enchida com água quente quando houver aviso de tempestade: dá café e chá quentes', paraLista: '1', tem: false },
     { id: 'k-c-acumuladores', grupo: 'comida', nome: 'Acumuladores de frio', qtd: '4, sempre no congelador: no apagão passam para o frigorífico', paraLista: '4', tem: false },
     { id: 'k-abre-latas', grupo: 'comida', nome: 'Abre-latas manual', qtd: '1, mesmo que as latas tenham abertura fácil', paraLista: '1', tem: false },
@@ -123,18 +125,18 @@ export function kitSugerido(diasPedidos: number): ItemKit[] {
     { id: 'k-carro-usb', grupo: 'energia', nome: 'Carregador USB para o carro', qtd: '1 (confirma se já tens): para os dias sem sol', paraLista: '1', tem: false },
     { id: 'k-isqueiro', grupo: 'energia', nome: 'Isqueiro ou fósforos', qtd: '1', paraLista: '1', tem: false },
 
-    { id: 'k-medicamentos', grupo: 'saude', nome: 'Medicação diária de reserva', qtd: `${Math.max(7, dias + 2)} dias além da caixa em uso: gasta sempre a mais antiga primeiro`, tem: false },
+    { id: 'k-medicamentos', grupo: 'saude', nome: 'Medicação diária de reserva', qtd: `${dias + 2} dias além da caixa em uso: gasta sempre a mais antiga primeiro`, tem: false },
     { id: 'k-medicacao-lista', grupo: 'saude', nome: 'Lista da medicação em papel', qtd: 'Nome, dose e hora: fica no saco dos documentos', preparar: true, tem: false },
     { id: 'k-socorros', grupo: 'saude', nome: 'Kit de primeiros socorros', qtd: '1: pensos, compressas, desinfetante, paracetamol e termómetro', paraLista: '1', tem: false },
 
-    { id: 'k-h-papel', grupo: 'higiene', nome: 'Papel higiénico de reserva', qtd: `${rolos} rolos: ${dias} chegam para ${plural(dias, 'dia', 'dias')}, o resto é margem`, paraLista: `${rolos} rolos`, tem: false },
+    { id: 'k-h-papel', grupo: 'higiene', nome: 'Papel higiénico de reserva', qtd: `${rolos} rolos: cerca de 1 por dia para os dois, mais 7 de margem`, paraLista: `${rolos} rolos`, tem: false },
     { id: 'k-h-balde', grupo: 'higiene', nome: 'Balde de 10 L', qtd: '1: para o autoclismo com a água da banheira, se a rede falhar', paraLista: '1', tem: false },
     { id: 'k-h-gel', grupo: 'higiene', nome: 'Gel desinfetante para as mãos', qtd: `${plural(gel, 'frasco', 'frascos')}: antes de comer, sem água quente`, paraLista: String(gel), tem: false },
     { id: 'k-toalhitas', grupo: 'higiene', nome: 'Toalhitas húmidas', qtd: `${plural(toalhitas, 'pacote', 'pacotes')}: 1 a cada 2 ou 3 dias`, paraLista: plural(toalhitas, 'pacote', 'pacotes'), tem: false },
-    { id: 'k-h-champo-seco', grupo: 'higiene', nome: 'Champô seco', qtd: '1: o esquentador elétrico para sem luz', paraLista: '1', tem: false },
+    { id: 'k-h-champo-seco', grupo: 'higiene', nome: 'Champô seco', qtd: `${champo}: o esquentador elétrico para sem luz`, paraLista: String(champo), tem: false },
     { id: 'k-h-pensos', grupo: 'higiene', nome: 'Pensos higiénicos ou tampões', qtd: '1 pacote de reserva', paraLista: '1 pacote', tem: false },
     { id: 'k-h-dentes', grupo: 'higiene', nome: 'Escova e pasta de dentes de viagem', qtd: '2 conjuntos: ficam no kit', paraLista: '2', tem: false },
-    { id: 'k-sacos-lixo', grupo: 'higiene', nome: 'Sacos do lixo', qtd: '1 rolo: as latas passadas por água e o saco bem fechado', paraLista: '1 rolo', tem: false },
+    { id: 'k-sacos-lixo', grupo: 'higiene', nome: 'Sacos do lixo', qtd: `${plural(sacosLixo, 'rolo', 'rolos')}: as latas passadas por água e o saco bem fechado`, paraLista: plural(sacosLixo, 'rolo', 'rolos'), tem: false },
 
     { id: 'k-mantas', grupo: 'frio', nome: 'Mantas à mão', qtd: '1 por pessoa', tem: false },
     { id: 'k-f-termicas', grupo: 'frio', nome: 'Mantas térmicas de alumínio', qtd: '2: por cima da manta, guardam o calor', paraLista: '2', tem: false },
@@ -163,7 +165,7 @@ export function kitSugerido(diasPedidos: number): ItemKit[] {
     { id: 'k-gato-areia', grupo: 'gato', nome: 'Areia do gato de reserva', qtd: '1 saco (confirma se já tens)', paraLista: '1 saco', tem: false },
     { id: 'k-gato-transportadora', grupo: 'gato', nome: 'Transportadora do gato', qtd: '1 (confirma se já tens): se tiverem de sair de casa', paraLista: '1', tem: false },
 
-    { id: 'k-dinheiro', grupo: 'outros', nome: 'Dinheiro em notas e moedas', qtd: '200 € em notas de 5, 10 e 20 e algumas moedas', tem: true },
+    { id: 'k-dinheiro', grupo: 'outros', nome: 'Dinheiro em notas e moedas', qtd: `${c.dinheiro} € em notas de 5, 10 e 20 e algumas moedas: cerca de 40 € por dia`, tem: true },
     { id: 'k-documentos', grupo: 'outros', nome: 'Saco à prova de água para documentos', qtd: '1', paraLista: '1', tem: false },
     { id: 'k-documentos-copias', grupo: 'outros', nome: 'Cópias dos documentos em papel', qtd: 'Cartões de cidadão, seguros e contactos importantes: ficam no saco', preparar: true, tem: false },
     { id: 'k-jogos', grupo: 'outros', nome: 'Baralho de cartas ou jogo de tabuleiro', qtd: '1: para passar o tempo sem ecrãs', paraLista: '1', tem: false },
@@ -230,9 +232,9 @@ export function contasApagao(diasPedidos: number): { titulo: string; texto: stri
     { titulo: 'Comida', texto: 'A ementa dá cerca de 2000 kcal e 70 g de proteína por pessoa por dia, o que chega para dias parados em casa. Tostas e bolachas têm margem, se tiverem mais fome. Tudo sem lactose e sem precisar de fogão nem de frio.' },
     { titulo: 'Água', texto: `2,5 L por pessoa por dia para beber e comer, × 2 pessoas × ${plural(dias, 'dia', 'dias')} = ${5 * dias} L. Mais cerca de 250 ml por dia para o gato. Com margem: ${c.litros} L, ou seja ${plural(c.garrafoes, 'garrafão', 'garrafões')} de 5 L. A água para o autoclismo e para lavar vem da banheira cheia no início (cada descarga gasta 6 a 9 L).` },
     { titulo: 'Telemóveis', texto: `Em modo de poupança, cada telemóvel gasta cerca de meia carga por dia: os dois, em ${plural(dias, 'dia', 'dias')}, cerca de ${plural(dias, 'carga', 'cargas')}. ${telemoveis}` },
-    { titulo: 'Luz e pilhas', texto: `Em novembro está escuro das 18h às 7h30. Cada lanterna de mesa, com 5 horas de luz por noite, faz ${5 * dias} horas em ${noites} e gasta um jogo de 3 pilhas AA a cada 25 horas, mais ou menos. Com um jogo de reserva, são ${c.jogosLanterna} jogos por lanterna: ${c.pilhasLanternas} pilhas AA. O rádio, umas 4 horas por dia, precisa de ${plural(c.jogosRadio, 'jogo extra', 'jogos extra')}. As frontais e as luzes com sensor gastam pouco: um jogo de reserva para cada, por cada 5 dias. Pilhas alcalinas guardadas duram cerca de 10 anos.` },
+    { titulo: 'Luz e pilhas', texto: `Em novembro está escuro das 18h às 7h30. Cada lanterna de mesa, com 5 horas de luz por noite, faz ${5 * dias} horas em ${noites} e gasta um jogo de 3 pilhas AA a cada 25 horas, mais ou menos. As duas juntas, com um jogo de reserva cada: ${c.pilhasLanternas} pilhas AA. O rádio, umas 4 horas por dia, precisa de ${plural(c.jogosRadio, 'jogo extra', 'jogos extra')}. As frontais e as luzes com sensor gastam pouco: um jogo de reserva para cada, por cada 5 dias. Pilhas alcalinas guardadas duram cerca de 10 anos.` },
     { titulo: 'Gato', texto: `Um gato de 4 a 5 kg come cerca de 60 g de ração seca por dia: ${peso(c.racao)} de reserva para ${plural(dias, 'dia', 'dias')}. Bebe cerca de 250 ml de água por dia, já contada nos garrafões.` },
-    { titulo: 'Dinheiro', texto: 'Sem luz, o multibanco e os terminais de pagamento não funcionam. 200 € chegam para farmácia, combustível ou um táxi. Em notas pequenas, porque ninguém vai ter troco.' },
+    { titulo: 'Dinheiro', texto: `Sem luz, o multibanco e os terminais de pagamento não funcionam. Cerca de 40 € por dia (${c.dinheiro} € para ${plural(dias, 'dia', 'dias')}) chegam para farmácia, combustível ou um táxi. Em notas pequenas, porque ninguém vai ter troco.` },
     { titulo: 'Frio', texto: 'Sem aquecimento, a casa arrefece um pouco cada dia. Numa só divisão, com portas e estores fechados, o calor dos dois e do gato ajuda. À noite, o saco-cama com a manta térmica por cima.' },
     { titulo: 'Lareira e lenha', texto: `Uma lareira aberta aquece sobretudo a sala: passem lá o fim do dia, com as portas fechadas. Gasta cerca de 3 kg de lenha por hora. Acesa 4 horas por noite durante ${noites}: ${c.lenha} kg. Lenha seca (abaixo de 20 % de humidade) aquece mais e faz menos fumo; lenha verde suja a chaminé. A lareira não fica acesa enquanto dormem.` },
   ]
@@ -359,8 +361,23 @@ export function diasDoPlano(p: PlanoApagao): number {
   return diasDe_(p)
 }
 
-export function definirDias(lista: Lista, dias: number): Lista {
-  return comPlano(lista, (p) => ({ ...p, dias: limitarDias(dias) }))
+/**
+ * Muda os dias de reserva. Com `chave` (mês da lista de compras), o que já estava na lista e ainda
+ * não foi comprado passa a ter a quantidade nova.
+ */
+export function definirDias(lista: Lista, dias: number, chave?: string): Lista {
+  const nova = comPlano(lista, (p) => ({ ...p, dias: limitarDias(dias) }))
+  const mes = chave ? lista.months[chave] : undefined
+  if (!chave || !mes) return nova
+  const porNome = new Map(planoDe(nova).kit.filter((x) => x.paraLista).map((x) => [normalizar(x.nome), x.paraLista!]))
+  let mudou = false
+  const items = mes.items.map((i) => {
+    const qty = i.done ? undefined : porNome.get(normalizar(i.name))
+    if (qty === undefined || qty === i.qty) return i
+    mudou = true
+    return { ...i, qty }
+  })
+  return mudou ? { ...nova, months: { ...nova.months, [chave]: { ...mes, items } } } : nova
 }
 
 export function marcarRevisto(lista: Lista, hoje: string): Lista {

@@ -25,7 +25,7 @@ import {
 import { ApagaoCard } from '../conta/ApagaoCard'
 import { ComprasPage } from './ComprasPage'
 import { juntarListas } from './juntar'
-import { LISTA_VAZIA, criarListaStore, estaNaLista, mesDe, validarLista, type Lista } from './lista'
+import { LISTA_VAZIA, adicionarItem, criarListaStore, estaNaLista, mesDe, validarLista, type Lista } from './lista'
 import { partesCasa } from './partesCasa'
 
 function memoria() {
@@ -183,6 +183,23 @@ describe('Plano Apagão: dados', () => {
     expect(p.kit.find((x) => x.id === 'k-c-atum')?.tem).toBe(true)
     expect(emFalta(p).map((x) => x.id)).not.toContain('k-c-atum')
     expect(validarLista(l)?.apagao?.dias).toBe(3)
+  })
+
+  it('o que se gasta por dia muda logo de um dia para o outro', () => {
+    const qtd = (dias: number) => new Map(kitSugerido(dias).map((x) => [x.id, x.qtd]))
+    const a = qtd(4)
+    const b = qtd(5)
+    const mudaram = [...b.keys()].filter((id) => a.get(id) !== b.get(id))
+    for (const id of ['k-agua', 'k-c-atum', 'k-c-leite', 'k-h-papel', 'k-medicamentos', 'k-dinheiro', 'k-l-lenha', 'k-gato-racao', 'k-f-maos', 'k-c-descartaveis']) expect(mudaram).toContain(id)
+  })
+
+  it('mudar os dias atualiza o que já estava na lista de compras', () => {
+    let l = adicionarItem(LISTA_VAZIA, '2026-11', 'Atum em lata (cerca de 120 g)', '10 latas', '', { id: 'a', agora: 1 }).lista
+    l = adicionarItem(l, '2026-11', 'Leite', '6 L', '', { id: 'b', agora: 2 }).lista
+    l = definirDias(l, 8, '2026-11')
+    const itens = mesDe(l, '2026-11').items
+    expect(itens.find((x) => x.id === 'a')?.qty).toBe('16 latas')
+    expect(itens.find((x) => x.id === 'b')?.qty).toBe('6 L')
   })
 
   it('os dias escolhidos num computador chegam ao outro', () => {
