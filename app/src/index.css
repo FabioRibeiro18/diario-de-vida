@@ -258,6 +258,7 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .dia-lateral { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 .dia-info { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
 .dia-info[hidden] { display: none; }
+.dia-info > .grafico { flex: 1 1 520px; max-width: 720px; }
 .dia-info > * { flex: 1 1 260px; min-width: 0; margin: 0; }
 .registar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .registar-rotulo { margin-right: 8px; font-size: 14px; font-weight: 600; }
