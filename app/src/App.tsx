@@ -122,6 +122,24 @@ export default function App() {
     [uid],
   )
 
+  // O que ficou por enviar (app fechada, rede em baixo) segue ao abrir, ao voltar à janela
+  // e quando a ligação volta, em qualquer página — antes só o Dia o fazia.
+  useEffect(() => {
+    if (!store) return
+    const enviar = () => {
+      if (document.visibilityState === 'visible' && store.pendingCount() > 0) void store.retry()
+    }
+    enviar()
+    window.addEventListener('focus', enviar)
+    window.addEventListener('online', enviar)
+    document.addEventListener('visibilitychange', enviar)
+    return () => {
+      window.removeEventListener('focus', enviar)
+      window.removeEventListener('online', enviar)
+      document.removeEventListener('visibilitychange', enviar)
+    }
+  }, [store])
+
   const lista = useMemo(() => (uid ? criarListaStore(remoteLista(uid), window.localStorage, uid) : null), [uid])
   // o número ao lado de Casa tem de estar certo mesmo antes de se abrir a secção
   const subscreverLista = useCallback((f: () => void) => lista?.subscrever(f) ?? (() => {}), [lista])
