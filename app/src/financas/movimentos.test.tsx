@@ -50,6 +50,17 @@ const mov = (id: string, comerciante: string, centimos: number, categoria: strin
 const comExtrato = (itens: ItemTexto[], regras = {}) => importarExtrato({ ...vazio(), regras }, lerExtratoBpi([TOPO, [...ANTERIOR, ...itens]]))
 
 describe('categorias', () => {
+  it('saúde, casa, roupa, transportes e viagens têm categoria própria', () => {
+    expect(categoriaPorRegra('FARMACIA ALVALADE', {})).toBe('Saúde')
+    expect(categoriaPorRegra('CLINICA DENTARIA SORRISO', {})).toBe('Saúde')
+    expect(categoriaPorRegra('CABELEIREIRO ANA', {})).toBe('Cuidados pessoais')
+    expect(categoriaPorRegra('IKEA LOURES', {})).toBe('Casa e manutenção')
+    expect(categoriaPorRegra('PRIMARK COLOMBO', {})).toBe('Roupa e calçado')
+    expect(categoriaPorRegra('UBER EATS', {})).toBe('Lazer')
+    expect(categoriaPorRegra('UBER TRIP', {})).toBe('Transportes públicos')
+    expect(categoriaPorRegra('RYANAIR', {})).toBe('Viagens')
+  })
+
   it('Comida deixou de existir: restaurantes e fast food vão para Lazer', () => {
     expect(categoriasDe(vazio(), 'despesa')).not.toContain('Comida')
     expect(categoriaPorRegra('BURGER KING COLOMBO', {})).toBe('Lazer')
@@ -58,13 +69,13 @@ describe('categorias', () => {
   })
 
   it('separa as categorias de despesa e de entrada', () => {
-    const despesa = categoriasDe({ ...vazio(), extra: ['Saúde'] }, 'despesa')
-    const entrada = categoriasDe({ ...vazio(), extra: ['Saúde'] }, 'entrada')
-    expect(despesa).toEqual(expect.arrayContaining(['Lazer', 'Crédito', 'Saúde', 'Transferência interna']))
+    const despesa = categoriasDe({ ...vazio(), extra: ['Mota'] }, 'despesa')
+    const entrada = categoriasDe({ ...vazio(), extra: ['Mota'] }, 'entrada')
+    expect(despesa).toEqual(expect.arrayContaining(['Lazer', 'Crédito', 'Mota', 'Transferência interna']))
     expect(despesa).not.toContain('Rendimento')
     expect(entrada).toEqual(expect.arrayContaining(['Rendimento', 'Reembolso', 'Outras entradas', 'Transferência interna']))
     expect(entrada).not.toContain('Lazer')
-    expect(entrada).not.toContain('Saúde')
+    expect(entrada).not.toContain('Mota')
   })
 
   it('não aceita contas específicas sem pista no nome', () => {
@@ -74,9 +85,9 @@ describe('categorias', () => {
   })
 
   it('cria categorias novas sem repetir', () => {
-    const a = adicionarCategoria(vazio(), ' Saúde ')
-    expect(a.extra).toEqual(['Saúde'])
-    for (const repetida of ['saude', 'lazer', 'rendimento', '   ']) expect(adicionarCategoria(a, repetida)).toBe(a)
+    const a = adicionarCategoria(vazio(), ' Mota ')
+    expect(a.extra).toEqual(['Mota'])
+    for (const repetida of ['mota', 'lazer', 'rendimento', '   ']) expect(adicionarCategoria(a, repetida)).toBe(a)
   })
 })
 
@@ -133,12 +144,12 @@ describe('associações', () => {
   })
 
   it('exporta e importa, sem aceitar categorias inválidas nem tocar em escolhas manuais', () => {
-    const origem = { ...vazio(), regras: { 'loja x': 'Saúde' }, extra: ['Saúde'] }
+    const origem = { ...vazio(), regras: { 'loja x': 'Mota' }, extra: ['Mota'] }
     const destino = { ...vazio(), movimentos: [mov('1', 'LOJA X', -1, null, null), mov('2', 'LOJA X', -2, 'Compras')] }
     const r = importarAssociacoes(destino, exportarAssociacoes(origem))
     expect(r.importadas).toBe(1)
-    expect(r.estado.extra).toEqual(['Saúde'])
-    expect(r.estado.movimentos.map((m) => m.categoria)).toEqual(['Saúde', 'Compras'])
+    expect(r.estado.extra).toEqual(['Mota'])
+    expect(r.estado.movimentos.map((m) => m.categoria)).toEqual(['Mota', 'Compras'])
     const mau = importarAssociacoes(vazio(), JSON.stringify({ versao: 1, regras: { a: 'Inventada', '+b': 'Lazer', c: 'Lazer' } }))
     expect(mau.estado.regras).toEqual({ c: 'Lazer' })
     expect(() => importarAssociacoes(vazio(), '{"versao":9}')).toThrow()
@@ -226,11 +237,11 @@ describe('dados de versões anteriores', () => {
     const e = normalizarEstado(JSON.stringify({
       movimentos: [mov('1', 'BK', -1, 'Comida'), mov('2', 'S', -1, 'Seguro Carro')],
       regras: { 'burger king': 'Comida', fidelidade: 'Seguro Carro' },
-      extra: ['Comida', 'Saúde'],
+      extra: ['Comida', 'Mota'],
     }))
     expect(e.movimentos.map((m) => m.categoria)).toEqual(['Lazer', 'Seguro'])
     expect(e.regras).toEqual({ 'burger king': 'Lazer', fidelidade: 'Seguro' })
-    expect(e.extra).toEqual(['Saúde'])
+    expect(e.extra).toEqual(['Mota'])
   })
 
   it('acerta movimentos e associações do lado errado', () => {

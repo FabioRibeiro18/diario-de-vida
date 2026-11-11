@@ -1,3 +1,4 @@
+import { OpcoesCategoria } from './OpcoesCategoria'
 import type { ParteFinancas } from './SubmenuFinancas'
 import { dataLocal } from '../dados/resumoDia'
 import { AnaliseGastos } from './AnaliseGastos'
@@ -22,7 +23,6 @@ import {
   aplicarSugestoes,
   alterarAssociacao,
   carregarEstado,
-  categoriasDe,
   classificar,
   exportarAssociacoes,
   importarAssociacoes,
@@ -72,7 +72,7 @@ function SeletorCategoria({ estado, m, rotulo, vazio, onEscolher }: {
   return (
     <select aria-label={`${rotulo} ${m.comerciante}`} value={m.categoria ?? ''} onChange={(e) => e.target.value && onEscolher(e.target.value)}>
       <option value="">{vazio}</option>
-      {categoriasDe(estado, tipoDe(m.centimos)).map((c) => <option key={c} value={c}>{c}</option>)}
+      <OpcoesCategoria estado={estado} tipo={tipoDe(m.centimos)} />
     </select>
   )
 }
@@ -556,7 +556,7 @@ export function FinancasPage({ uid, cofre, armazemAntigo, lerPdf, pedirLocal, gu
                     <small>{a.tipo === 'entrada' ? 'Entrada' : 'Despesa'} · {a.movimentos} {a.movimentos === 1 ? 'movimento' : 'movimentos'}</small>
                   </div>
                   <select aria-label={`Categoria associada a ${a.nome}`} value={a.categoria} onChange={(e) => atualizar(alterarAssociacao(atual, a.regra, e.target.value))}>
-                    {categoriasDe(atual, a.tipo).map((c) => <option key={c} value={c}>{c}</option>)}
+                    <OpcoesCategoria estado={atual} tipo={a.tipo} />
                   </select>
                   <button type="button" className="remover" aria-label={`Apagar associação de ${a.nome}`} onClick={() => atualizar(removerAssociacao(atual, a.regra))}>×</button>
                 </li>

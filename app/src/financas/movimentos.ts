@@ -4,13 +4,19 @@ import type { PedirIa } from '../ia/ia'
 import { extrairJson } from '../ia/ia'
 import { nomeComerciante, type ExtratoLido } from './extratoBpi'
 
-// Baseadas nas linhas da folha Despesas. Podem não corresponder uma a uma:
-// a ligação à folha terá de indicar para onde vai cada categoria.
-export const DESPESAS = [
-  'Renda/hipoteca', 'Eletricidade', 'Água', 'Gatos', 'NOS Telemóveis, TV e NET', 'Compras', 'Seguro',
-  'Despesas com automóvel', 'Netflix+Amazon', 'Empregada', 'Cuidados pessoais', 'Lazer',
-  'Diversos', 'Stocks', 'Certificados de Aforro', 'Condomínio', 'Crédito',
+// Começaram nas linhas da folha Despesas; os grupos só servem para a lista se ler melhor.
+export const GRUPOS_DESPESA = [
+  ['Casa', ['Renda/hipoteca', 'Condomínio', 'Eletricidade', 'Água', 'NOS Telemóveis, TV e NET', 'Casa e manutenção', 'Empregada']],
+  ['Dia a dia', ['Compras', 'Roupa e calçado', 'Cuidados pessoais', 'Gatos']],
+  ['Saúde', ['Saúde']],
+  ['Transportes', ['Despesas com automóvel', 'Transportes públicos']],
+  ['Lazer', ['Lazer', 'Viagens', 'Desporto', 'Netflix+Amazon', 'Prendas']],
+  ['Família', ['Educação']],
+  ['Dinheiro', ['Seguro', 'Crédito', 'Impostos e taxas', 'Stocks', 'Certificados de Aforro']],
+  ['Outros', ['Diversos']],
 ] as const
+
+export const DESPESAS = GRUPOS_DESPESA.flatMap(([, cs]) => cs)
 
 export const ENTRADAS = ['Rendimento', 'Reembolso', 'Outras entradas'] as const
 
@@ -38,7 +44,9 @@ export function tipoDe(centimos: number): Tipo {
 }
 
 export function categoriasDe(estado: EstadoFinancas, tipo: Tipo): string[] {
-  return tipo === 'entrada' ? [...ENTRADAS, ...NEUTRAS] : [...DESPESAS, ...estado.extra, ...NEUTRAS]
+  if (tipo === 'entrada') return [...ENTRADAS, ...NEUTRAS]
+  const base = new Set<string>(DESPESAS)
+  return [...DESPESAS, ...estado.extra.filter((c) => !base.has(c)), ...NEUTRAS]
 }
 
 const REGRAS_BASE: [RegExp, string][] = [
@@ -51,7 +59,14 @@ const REGRAS_BASE: [RegExp, string][] = [
   [/\bgalp\b|\bbp\b|repsol|cepsa|via verde|\bprio\b/, 'Despesas com automóvel'],
   [/aguas? (de|do)|epal|smas/, 'Água'],
   [/condominio/, 'Condomínio'],
-  [/farmacia|wells|cabeleireiro|barbeiro/, 'Cuidados pessoais'],
+  [/farmacia|wells|clinica|hospital|dentist|medic|laboratorio|analises|optica|opticas|cuf|lusiadas|luz saude|trofa saude|germano de sousa|unilabs/, 'Saúde'],
+  [/cabeleireiro|barbeiro|perfumaria|sephora|douglas/, 'Cuidados pessoais'],
+  [/ikea|leroy merlin|aki|bricomarche|maxmat|worten|conforama|jysk/, 'Casa e manutenção'],
+  [/zara|primark|h&m|bershka|pull&bear|mango|lefties|c&a|sport zone|foot locker/, 'Roupa e calçado'],
+  [/decathlon|ginasio|fitness|holmes place|solinca|fitness hut/, 'Desporto'],
+  [/metro|carris|cp|comboios|fertagus|navegante|stcp|bolt|uber|flixbus|rede expressos/, 'Transportes públicos'],
+  [/ryanair|easyjet|tap|booking|airbnb|hotel/, 'Viagens'],
+  [/autoridade tributaria|portal das financas|iuc|imi|seguranca social/, 'Impostos e taxas'],
   [/veterinari|zooplus|kiwoko/, 'Gatos'],
 ]
 
@@ -261,7 +276,7 @@ function promptCategorias(estado: EstadoFinancas, tipo: Tipo): string {
   if (tipo === 'entrada') {
     return `${base} Estes movimentos são entradas de dinheiro.\n${lista}\nRendimento = ordenado ou salário. Reembolso = devolução de uma compra. Se não tiveres a certeza, usa "Outras entradas".${exemplos(estado, tipo)}`
   }
-  return `${base} Estes movimentos são saídas de dinheiro.\n${lista}\nSignificado: Lazer = restaurantes, cafés, fast food, entregas de comida, cinema e viagens (por exemplo Burger King, McDonald's, pastelarias). Compras = supermercados. Despesas com automóvel = combustível, portagens, oficina. Cuidados pessoais = farmácia, cabeleireiro.\nUsa Renda/hipoteca, Eletricidade, Água, Seguro, Condomínio ou Crédito só quando o nome o indicar claramente. Se não tiveres a certeza, usa "Diversos".${exemplos(estado, tipo)}`
+  return `${base} Estes movimentos são saídas de dinheiro.\n${lista}\nSignificado: Lazer = restaurantes, cafés, fast food, entregas de comida, cinema e saídas (por exemplo Burger King, McDonald's, pastelarias). Compras = supermercados. Despesas com automóvel = combustível, portagens, oficina. Saúde = farmácia, médico, clínica, dentista, análises, ótica. Cuidados pessoais = cabeleireiro, barbeiro, perfumaria. Casa e manutenção = móveis, bricolage, eletrodomésticos. Roupa e calçado = lojas de roupa e sapatos. Transportes públicos = metro, comboio, autocarro, TVDE. Viagens = voos, hotéis, alojamento. Desporto = ginásio, artigos de desporto. Educação = escola, cursos, livros escolares. Prendas = presentes para outras pessoas. Impostos e taxas = Finanças, IUC, IMI, Segurança Social.\nUsa Renda/hipoteca, Eletricidade, Água, Seguro, Condomínio ou Crédito só quando o nome o indicar claramente. Se não tiveres a certeza, usa "Diversos".${exemplos(estado, tipo)}`
 }
 
 // Só envia os nomes dos comerciantes, nunca valores nem saldos.

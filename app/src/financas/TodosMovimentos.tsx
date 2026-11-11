@@ -1,8 +1,8 @@
+import { OpcoesCategoria } from './OpcoesCategoria'
 import { useState } from 'react'
 import { formatarEuros } from '../compras/lista'
 import {
   SEM_CATEGORIA,
-  categoriasDe,
   classificar,
   classificarSoEste,
   filtrarMovimentos,
@@ -104,7 +104,7 @@ export function TodosMovimentos({ estado, onMudar, textoInicial }: { estado: Est
                   <td>
                     <select aria-label={`Categoria de ${m.comerciante} em ${m.data}`} value={m.categoria ?? ''} onChange={(e) => { if (e.target.value) mudarCategoria(m, e.target.value) }}>
                       {m.categoria ? null : <option value="">{SEM_CATEGORIA}</option>}
-                      {categoriasDe(estado, tipoDe(m.centimos)).map((c) => <option key={c} value={c}>{c}</option>)}
+                      <OpcoesCategoria estado={estado} tipo={tipoDe(m.centimos)} />
                     </select>
                   </td>
                   <td><small>{m.origem ? ORIGEM[m.origem] : '—'}</small></td>
