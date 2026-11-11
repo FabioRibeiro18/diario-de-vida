@@ -13,7 +13,10 @@ export const remoteSupabase: RemoteDays = {
   },
 
   async mergeDay(date, patch, baseVersao) {
-    const { data, error } = await supabase.rpc('merge_dia', { p_data: date, p_patch: patch, p_base_versao: baseVersao })
+    // Um pedido pendurado (rede a mudar, PC a acordar) não pode prender a fila para sempre
+    const { data, error } = await supabase
+      .rpc('merge_dia', { p_data: date, p_patch: patch, p_base_versao: baseVersao })
+      .abortSignal(AbortSignal.timeout(20_000))
     if (error) throw new Error(error.message)
     const r = data as { versao: number; dados: DayData }
     return { versao: r.versao, dados: r.dados }

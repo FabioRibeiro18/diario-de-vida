@@ -72,6 +72,22 @@ describe('createDayStore', () => {
     expect(store.pendingCount()).toBe(1)
   })
 
+  it('guarda a razão real de uma falha que não é de rede e esquece-a quando envia', async () => {
+    const { s, remote } = servidor()
+    s.erro = new Error('sem sessão')
+    const storage = memoria()
+    const store = criar(remote, storage)
+    store.update(DIA, { waterCount: 5 })
+    await store.retry()
+    expect(store.status()).toBe('error')
+    expect(store.lastError()).toBe('sem sessão')
+    expect(storage.getItem('dv2:u1:dias-erro')).toContain('sem sessão')
+    s.erro = null
+    await store.retry()
+    expect(store.lastError()).toBeNull()
+    expect(store.pendingCount()).toBe(0)
+  })
+
   it('envia o que ficou pendente depois de fechar e voltar a abrir', async () => {
     const { s, remote } = servidor()
     const storage = memoria()

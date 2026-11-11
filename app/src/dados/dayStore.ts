@@ -28,6 +28,8 @@ export type DayStore = {
   retry(): Promise<void>
   status(): SyncStatus
   pendingCount(): number
+  // a razão real da última falha de envio, para não dizer "sem ligação" quando é outra coisa
+  lastError(): string | null
   subscribe(listener: () => void): () => void
   // muda sempre que há algo novo para mostrar
   version(): number
@@ -56,6 +58,7 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
   let aEnviar: Job | null = null
   let drenagem: Promise<void> | null = null
   let falha: 'offline' | 'error' | null = null
+  let ultimoErro: string | null = null
   let tentativas = 0
   let temporizador = false
   let versao = 0
@@ -99,6 +102,13 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
 
   function registarFalha(erro: unknown) {
     falha = isNetworkError(erro) ? 'offline' : 'error'
+    ultimoErro = erro instanceof Error ? erro.message : String(erro)
+    console.error('Envio do dia falhou:', erro)
+    try {
+      storage.setItem(`${chave}-erro`, JSON.stringify({ em: now().toISOString(), erro: ultimoErro }))
+    } catch {
+      // só serve para diagnóstico
+    }
   }
 
   function agendarNovaTentativa() {
@@ -125,6 +135,7 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
             estado.queue.shift()
             estado.days[job.date] = { dados: { ...r.dados, ...pendentes(job.date) }, versao: r.versao }
             falha = null
+            ultimoErro = null
             tentativas = 0
             guardar()
           } catch (e) {
@@ -196,6 +207,10 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
 
     pendingCount() {
       return estado.queue.length
+    },
+
+    lastError() {
+      return ultimoErro
     },
 
     subscribe(listener) {

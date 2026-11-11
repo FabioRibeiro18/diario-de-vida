@@ -315,8 +315,14 @@ export default function App() {
       return
     }
     const hora = new Intl.DateTimeFormat('pt-PT', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date())
-    const pendentes = store.pendingCount() > 0 || lista?.estado() === 'porEnviar'
-    setSincronizacao(pendentes ? 'Sem ligação. Fica guardado neste computador e envio quando ela voltar.' : `Tudo guardado às ${hora}`)
+    const diaPendente = store.pendingCount() > 0
+    const listaPendente = lista?.estado() === 'porEnviar'
+    if (!diaPendente && !listaPendente) return setSincronizacao(`Tudo guardado às ${hora}`)
+    const semRede = !navigator.onLine || (diaPendente && store.status() === 'offline')
+    const erro = diaPendente ? store.lastError() : null
+    setSincronizacao(semRede
+      ? 'Sem ligação. Fica guardado neste computador e envio quando ela voltar.'
+      : `Não consegui enviar ${diaPendente ? 'o registo do dia' : 'a lista de compras'}${erro ? ` (${erro})` : ''}. Fica guardado neste computador e tento de novo.`)
   }
 
   // A janela pode ficar escondida junto ao relógio durante dias: a data não pode ficar parada.
