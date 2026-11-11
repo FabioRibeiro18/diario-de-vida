@@ -16,7 +16,7 @@ import { OrcamentoView } from './OrcamentoView'
 import { PartilhaFinancas } from './PartilhaFinancas'
 import { ChaveErrada, cifrarFinancas, criarSincro, decifrarFinancas, gerarChave, juntarFinancas, limparChave, type RemoteFinancas } from './sincroFinancas'
 import { VistaSimples } from './VistaSimples'
-import { normalizarEstado, type EstadoFinancas, type Movimento } from './movimentos'
+import { ESTADO_VAZIO, mesDaData, mesesComDados, normalizarEstado, resumirMes, type EstadoFinancas, type Movimento } from './movimentos'
 import {
   ORCAMENTO_VAZIO,
   normalizarOrcamento,
@@ -86,6 +86,17 @@ describe('lógica do Budget', () => {
     expect(o.linhas[0].noMes).toBe(111100)
     // mês negativo no extrato: não tira dinheiro ao objetivo
     expect(o.linhas[1].noMes).toBe(0)
+  })
+
+  it('o mês começa no dia do ordenado', () => {
+    expect(mesDaData('2026-10-27', 28)).toBe('2026-10')
+    expect(mesDaData('2026-10-28', 28)).toBe('2026-11')
+    expect(mesDaData('2026-12-29', 28)).toBe('2027-01')
+    expect(mesDaData('2026-12-29', 1)).toBe('2026-12')
+    const mov = (data: string, centimos: number) => ({ id: data, data, descricao: '', comerciante: '', centimos, categoria: 'Lazer' })
+    const estado = { ...ESTADO_VAZIO, movimentos: [mov('2026-10-29', 129033), mov('2026-11-05', -5000), mov('2026-11-28', 129033)], orcamento: { ...ORCAMENTO_VAZIO, diaInicio: 28 } } as EstadoFinancas
+    expect(mesesComDados(estado)).toEqual(['2026-11', '2026-12'])
+    expect(resumirMes(estado, '2026-11')).toMatchObject({ entradas: { total: 129033 }, despesas: { total: 5000 } })
   })
 
   it('objetivos: nada entra antes da data de início', () => {

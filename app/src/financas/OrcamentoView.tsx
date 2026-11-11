@@ -362,7 +362,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
     try {
       const r = importarBudget(new Uint8Array(await f.arrayBuffer()), hoje, () => crypto.randomUUID())
       setAntesDeImportar(orc)
-      onMudar({ ...manterDaApp(orc, r), pctPoupanca: orc.pctPoupanca })
+      onMudar({ ...manterDaApp(orc, r), pctPoupanca: orc.pctPoupanca, ...(orc.diaInicio ? { diaInicio: orc.diaInicio } : {}) })
       setAviso(`Importei ${r.historico.length} meses, ${r.objetivos.length} objetivos, ${r.investimentos.length} investimentos, ${r.cobrancas.length} cobrança e ${r.desejos.length} desejos. O ficheiro não foi alterado.`)
     } catch (err) {
       setErro(`${err instanceof Error ? err.message : 'Não foi possível ler o ficheiro.'} Nada foi alterado.`)
@@ -418,6 +418,9 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
         </label>
         <label className="orcamento-pct">Parte da diferença para poupança (%)
           <CampoNumero rotulo="Parte da diferença para poupança" valor={orc.pctPoupanca} onMudar={(n) => onMudar({ ...orc, pctPoupanca: n })} />
+        </label>
+        <label className="orcamento-pct">Dia em que começa o mês (dia do ordenado)
+          <CampoNumero rotulo="Dia em que começa o mês" valor={orc.diaInicio ?? 1} onMudar={(n) => onMudar({ ...orc, diaInicio: Math.min(28, Math.max(1, Math.round(n))) })} />
         </label>
       </div>
       {semHistorico ? <p className="detalhe">Volta a importar o ficheiro Budget para trazer o histórico mês a mês.</p> : null}

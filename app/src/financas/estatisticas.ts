@@ -1,4 +1,4 @@
-import { NEUTRAS, SEM_CATEGORIA, mesesComDados, resumirMes, tipoDe, type EstadoFinancas, type Movimento, type Tipo } from './movimentos'
+import { NEUTRAS, SEM_CATEGORIA, diaInicioDe, mesDaData, mesesComDados, resumirMes, tipoDe, type EstadoFinancas, type Movimento, type Tipo } from './movimentos'
 import type { MesOrcamento } from './orcamento'
 
 // Totais por mês vêm de evolucao() (a folha vale mais do que o extrato).
@@ -84,7 +84,7 @@ export function maioresComerciantes(estado: EstadoFinancas, ano: string | null, 
 
 // O mês em curso ainda não acabou: compará-lo daria sempre uma descida enganadora
 export function categoriasQueSubiram(estado: EstadoFinancas, ano: string | null, hoje: string, maximo = 3): { mes: string; linhas: { categoria: string; centimos: number; media: number; diferenca: number }[] } | null {
-  const meses = mesesComDados(estado).filter((m) => doAno(m, ano) && m < hoje.slice(0, 7))
+  const meses = mesesComDados(estado).filter((m) => doAno(m, ano) && m < mesDaData(hoje, diaInicioDe(estado)))
   if (meses.length < 2) return null
   const ultimo = meses[meses.length - 1]
   const anteriores = meses.slice(0, -1)

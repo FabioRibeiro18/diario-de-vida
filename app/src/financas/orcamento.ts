@@ -23,6 +23,7 @@ export type Desejo = { id: string; quem: string; oque: string; site: string; qtd
 
 export type Orcamento = {
   pctPoupanca: number
+  diaInicio?: number
   historico: MesFolha[]
   objetivos: Objetivo[]
   investimentos: Investimento[]
@@ -54,6 +55,7 @@ export function normalizarOrcamento(v: unknown): Orcamento | undefined {
   const o = v as Record<string, unknown>
   return {
     pctPoupanca: o.pctPoupanca === undefined ? 80 : numero(o.pctPoupanca),
+    ...(o.diaInicio !== undefined ? { diaInicio: numero(o.diaInicio) } : {}),
     historico: lista(o.historico, (x) => ({ mes: texto(x.mes), entradas: numero(x.entradas), despesas: numero(x.despesas), poupanca: numero(x.poupanca) })),
     ...(normalizarCertificados(o.certificados) ? { certificados: normalizarCertificados(o.certificados) } : {}),
     ...(normalizarHistorico(o.historicoAcoes) ? { historicoAcoes: normalizarHistorico(o.historicoAcoes) } : {}),

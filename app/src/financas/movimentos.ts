@@ -119,10 +119,11 @@ export type FiltroMovimentos = { tipo: Tipo | ''; categoria: string; periodo: st
 // Inclui as categorias neutras: é aqui que se confirma o que ficou de fora das contas
 export function filtrarMovimentos(estado: EstadoFinancas, f: FiltroMovimentos): Movimento[] {
   const texto = normalizar(f.texto.trim())
+  const dia = diaInicioDe(estado)
   return estado.movimentos
     .filter((m) => (!f.tipo || tipoDe(m.centimos) === f.tipo)
       && (!f.categoria || (m.categoria ?? SEM_CATEGORIA) === f.categoria)
-      && (!f.periodo || m.data.startsWith(f.periodo))
+      && (!f.periodo || mesDaData(m.data, dia).startsWith(f.periodo))
       && (!texto || normalizar(m.descricao).includes(texto) || normalizar(m.comerciante).includes(texto)))
     .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id))
 }
@@ -356,13 +357,29 @@ function lado(movimentos: Movimento[], tipo: Tipo): LadoDoMes {
   }
 }
 
+// O mês das finanças começa no dia em que entra o ordenado: com início a 28,
+// «2026-11» vai de 28 de outubro a 27 de novembro.
+export function diaInicioDe(estado: EstadoFinancas): number {
+  const d = estado.orcamento?.diaInicio ?? 1
+  return d >= 2 && d <= 28 ? Math.trunc(d) : 1
+}
+
+export function mesDaData(data: string, diaInicio: number): string {
+  const mes = data.slice(0, 7)
+  if (diaInicio <= 1 || Number(data.slice(8, 10)) < diaInicio) return mes
+  const [a, m] = mes.split('-').map(Number)
+  return m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, '0')}`
+}
+
 export function resumirMes(estado: EstadoFinancas, mes: string): ResumoMes {
-  const doMes = estado.movimentos.filter((m) => m.data.startsWith(mes))
+  const dia = diaInicioDe(estado)
+  const doMes = estado.movimentos.filter((m) => mesDaData(m.data, dia) === mes)
   return { entradas: lado(doMes, 'entrada'), despesas: lado(doMes, 'despesa') }
 }
 
 export function mesesComDados(estado: EstadoFinancas): string[] {
-  return [...new Set(estado.movimentos.map((m) => m.data.slice(0, 7)))].sort()
+  const dia = diaInicioDe(estado)
+  return [...new Set(estado.movimentos.map((m) => mesDaData(m.data, dia)))].sort()
 }
 
 // ── Guardar ──
