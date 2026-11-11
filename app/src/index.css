@@ -315,6 +315,7 @@ small.form-ia:empty { display: none; }
 .plano-hoje strong { font-size: 18px; font-weight: 600; }
 .proposta-plano { display: flex; flex-direction: column; gap: 10px; margin: 10px 0; padding: 12px 14px; background: var(--fundo); border-radius: 6px; }
 .proposta-plano h4 { margin: 0; }
+.lateral-atualizar { margin-top: 6px; font-size: 13px; }
 .aviso-rascunho { margin: 0; color: var(--suave); }
 .form-importar { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; font-size: 13px; }
 .form-importar label:first-child { display: flex; flex-direction: column; gap: 6px; }

@@ -4,7 +4,7 @@ import { criarArmazemSessao } from '../auth/armazemSessao'
 
 // Chave publicável: pode estar no cliente. O acesso aos dados é limitado pelo RLS.
 const SUPABASE_URL = 'https://nocafjkyiaigxttwdkei.supabase.co'
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_JemTyDpY6iPhrpSAemaQDg_ws94_aBm'
+export const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_JemTyDpY6iPhrpSAemaQDg_ws94_aBm'
 
 // Na app, a sessão fica no cofre do Windows; no browser (desenvolvimento), no localStorage.
 const naApp = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window

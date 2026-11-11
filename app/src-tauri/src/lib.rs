@@ -88,6 +88,8 @@ pub fn run() {
             paginas::ler_cambio
         ])
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         // fechar a janela deixa a app junto ao relógio, com os lembretes ativos
         .on_window_event(|janela, evento| match evento {

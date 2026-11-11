@@ -18,9 +18,10 @@ import { googleCalendar, abrirExterno, arranqueAtivo, arranqueDefinir, cofreFina
 import { Paleta } from './paleta/Paleta'
 import { recolherItens, type Destino, type ItemPaleta } from './paleta/pesquisa'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
-import { supabase } from './lib/supabase'
+import { SUPABASE_PUBLISHABLE_KEY, supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
+import { procurarNoTauri, useAtualizacao } from './lib/atualizacoes'
 import { avisoEvitarParaIa, ementaDoDia, nomesEvitar } from './compras/ementa'
 import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
 import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './calendario/avisosEventos'
@@ -117,6 +118,9 @@ export default function App() {
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
+  // Só procura versões novas com sessão: o espaço das versões é privado
+  const procurarVersao = useMemo(() => (uid ? procurarNoTauri(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null, SUPABASE_PUBLISHABLE_KEY) : null), [uid])
+  const atualizacao = useAtualizacao(procurarVersao)
   const store = useMemo(
     () => (uid ? createDayStore({ remote: remoteSupabase, storage: window.localStorage, uid }) : null),
     [uid],
@@ -475,6 +479,9 @@ export default function App() {
         <div className="lateral-fim">
           <button type="button" className="lateral-item" onClick={() => void atualizarTudo()}>Atualizar e guardar</button>
           <small role="status" className="lateral-estado">{sincronizacao}</small>
+          {atualizacao.estado.fase === 'pronta' ? <button type="button" className="lateral-atualizar" onClick={() => void atualizacao.instalarAgora()}>Versão nova pronta · reiniciar</button> : null}
+          {atualizacao.estado.fase === 'a-instalar' ? <small role="status" className="lateral-estado">A instalar a versão nova…</small> : null}
+          {atualizacao.estado.fase === 'erro' ? <small role="alert" className="lateral-estado estado-error">A versão nova não instalou: {atualizacao.estado.mensagem}</small> : null}
           <button type="button" className="lateral-item" aria-current={pagina === 'conta' ? 'page' : undefined} onClick={() => abrir('conta')}>Conta</button>
           <button type="button" className="lateral-item" onClick={() => void sair()}>Terminar sessão</button>
         </div>
