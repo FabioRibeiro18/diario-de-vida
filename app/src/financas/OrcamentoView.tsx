@@ -31,7 +31,7 @@ import {
   type Objetivo,
   type Orcamento,
 } from './orcamento'
-import type { EstadoFinancas } from './movimentos'
+import { saldoAtual, type EstadoFinancas } from './movimentos'
 
 const EUR = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' })
 const EUR0 = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
@@ -327,6 +327,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
 
   const meses = evolucao(estado, orc)
   const objetivos = estadoObjetivos(orc, meses)
+  const saldo = saldoAtual(estado)
   const inv = estadoInvestimentos(orc)
   const mediaHistorica = mediaDaCarteira(inv.linhas, orc.historicoAcoes)
   const comCambio = orc.investimentos.find((i) => i.precoOrigem?.cambio)
@@ -482,6 +483,10 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
         ) : null}
         <dl className="resumo-bloco">
           <div><dt>Guardado</dt><dd>{euros(totais.poupanca)}</dd></div>
+          {saldo ? <>
+            <div><dt>Na conta a {dataCurta(saldo.data)}</dt><dd>{euros(saldo.centimos)}</dd></div>
+            <div className={saldo.centimos < totais.poupanca ? 'erro' : undefined}><dt>{saldo.centimos < totais.poupanca ? 'Falta na conta' : 'A mais na conta'}</dt><dd>{euros(Math.abs(saldo.centimos - totais.poupanca))}</dd></div>
+          </> : null}
           <div><dt>Total dos objetivos</dt><dd>{euros(alvoTotal)}</dd></div>
           <div><dt>Em falta</dt><dd>{euros(faltaTotal)}</dd></div>
           <div><dt>{ultimoMes ? `Poupança de ${nomeMes(ultimoMes.mes)}` : 'Poupança do último mês'}</dt><dd>{euros(ultimoMes?.poupanca ?? 0)}</dd></div>

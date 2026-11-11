@@ -10,6 +10,7 @@ import {
   alterarAssociacao,
   carregarEstado,
   categoriaPorRegra,
+  saldoAtual,
   categoriasDe,
   chaveComerciante,
   chavePrincipal,
@@ -48,6 +49,16 @@ const EXTRATO: ItemTexto[][] = [TOPO, [
 const vazio = (): EstadoFinancas => ({ movimentos: [], regras: {}, extra: [] })
 const mov = (id: string, comerciante: string, centimos: number, categoria: string | null, origem: Movimento['origem'] = 'manual'): Movimento => ({ id, data: '2026-11-01', descricao: '', comerciante, centimos, categoria, origem })
 const comExtrato = (itens: ItemTexto[], regras = {}) => importarExtrato({ ...vazio(), regras }, lerExtratoBpi([TOPO, [...ANTERIOR, ...itens]]))
+
+describe('saldo da conta', () => {
+  it('lê o saldo final do último dia do extrato', () => {
+    const mov = (data: string, centimos: number, saldo: number) => ({ id: `${data}|${centimos}|${saldo}|x`, data, descricao: 'x', comerciante: 'x', centimos, categoria: null, origem: null })
+    // no último dia: 900 → 1100 (+200) → 1050 (−50); a ordem na lista não interessa
+    const estado = { movimentos: [mov('2026-11-05', -100, 900), mov('2026-11-06', -50, 1050), mov('2026-11-06', 200, 1100)], regras: {}, extra: [] }
+    expect(saldoAtual(estado)).toEqual({ data: '2026-11-06', centimos: 1050 })
+    expect(saldoAtual({ movimentos: [], regras: {}, extra: [] })).toBeNull()
+  })
+})
 
 describe('categorias', () => {
   it('saúde, casa, roupa, transportes e viagens têm categoria própria', () => {

@@ -392,6 +392,24 @@ export function resumirMes(estado: EstadoFinancas, mes: string): ResumoMes {
   return { entradas: lado(doMes, 'entrada'), despesas: lado(doMes, 'despesa') }
 }
 
+// O extrato traz o saldo depois de cada movimento, guardado no identificador.
+// No último dia, o saldo final é o que nenhum outro movimento desse dia usou como ponto de partida.
+export function saldoAtual(estado: EstadoFinancas): { data: string; centimos: number } | null {
+  const comSaldo = estado.movimentos
+    .map((m) => ({ m, saldo: Number(m.id.split('|')[2]) }))
+    .filter((x) => temSaldo(x.m.id) && Number.isFinite(x.saldo))
+  if (!comSaldo.length) return null
+  const data = comSaldo.reduce((d, x) => (x.m.data > d ? x.m.data : d), '')
+  const doDia = comSaldo.filter((x) => x.m.data === data)
+  const partidas = new Set(doDia.map((x) => x.saldo - x.m.centimos))
+  const fim = doDia.find((x) => !partidas.has(x.saldo)) ?? doDia[doDia.length - 1]
+  return { data, centimos: fim.saldo }
+}
+
+function temSaldo(id: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}\|-?\d+\|-?\d+\|/.test(id)
+}
+
 export function mesesComDados(estado: EstadoFinancas): string[] {
   const dia = diaInicioDe(estado)
   return [...new Set(estado.movimentos.map((m) => mesDaData(m.data, dia)))].sort()
