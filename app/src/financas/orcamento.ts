@@ -144,8 +144,10 @@ export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoOb
     const alvo = alvoDe(o)
     let acumulado = o.inicial
     const linhas = meses.map((m) => {
-      // o valor do mês vem da folha ou foi escrito à mão; sem ele, usa a percentagem geral
-      const noMes = o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100
+      // o valor do mês vem da folha ou foi escrito à mão; sem ele, usa a percentagem geral.
+      // Antes da data de início não entra nada, e um mês sem poupança não tira dinheiro aos objetivos.
+      const antesDoInicio = !!o.inicio && m.mes < o.inicio.slice(0, 7)
+      const noMes = o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : antesDoInicio ? 0 : Math.max(0, Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100)
       acumulado += noMes
       return { mes: m.mes, noMes, acumulado, falta: Math.max(0, alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct }
     })

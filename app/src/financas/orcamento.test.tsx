@@ -84,7 +84,14 @@ describe('lógica do Budget', () => {
     expect(m[0].poupanca).toBe(320000)
     const [o] = estadoObjetivos(orc, m)
     expect(o.linhas[0].noMes).toBe(111100)
-    expect(o.linhas[1].noMes).toBe(-20000)
+    // mês negativo no extrato: não tira dinheiro ao objetivo
+    expect(o.linhas[1].noMes).toBe(0)
+  })
+
+  it('objetivos: nada entra antes da data de início', () => {
+    const meses = [{ mes: '2026-10', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }, { mes: '2026-11', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }]
+    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [{ ...obj('x', 100000, 10), inicio: '2026-11-01' }] }, meses)
+    expect(o.linhas.map((l) => l.noMes)).toEqual([0, 10000])
   })
 
   it('prevê o mês em que o objetivo fica cumprido', () => {
