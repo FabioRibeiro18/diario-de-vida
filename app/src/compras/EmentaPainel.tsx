@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { formatarData, somarDias } from '../dados/resumoDia'
-import { MOMENTOS_EMENTA, definirRefeicao, emFalta, lerIngredientes, porNaListaDeCompras, semanaDe } from './ementa'
+import { MOMENTOS_EMENTA, definirRefeicao, emFalta, evitadosEm, lerIngredientes, nomesEvitar, porNaListaDeCompras, semanaDe } from './ementa'
 import type { Lista, ListaStore, Novo } from './lista'
 import type { Estimativa } from '../ia/ia'
 import { useEstimativa } from '../ia/useEstimativa'
@@ -46,6 +46,11 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
     const nomes = new Set(daAba.map((r) => r.nome.trim().toLowerCase()))
     return [...daAba, ...(lista.receitas ?? []).filter((r) => !nomes.has(r.nome.trim().toLowerCase()))]
   }, [daAba, lista.receitas])
+  const evitar = useMemo(() => nomesEvitar(lista), [lista])
+  // Receitas com algo da lista «Não gostamos» não são sugeridas; se alguém as escrever à mão, fica o aviso.
+  const problemas = useMemo(() => new Map(receitas.map((r) => [r.nome.trim().toLowerCase(), evitadosEm(r.ingredientes, evitar)])), [receitas, evitar])
+  const sugeridas = receitas.filter((r) => !problemas.get(r.nome.trim().toLowerCase())?.length)
+  const avisoDe = (texto: string) => problemas.get(texto.trim().toLowerCase()) ?? evitadosEm([texto], evitar)
   const falta = emFalta(lista, chave, dias, receitas)
   const textoDe = (data: string, momento: string) => lista.ementa?.find((r) => r.id === `${data}|${momento}`)?.texto ?? ''
 
@@ -64,7 +69,7 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
           <button type="button" className="secundario quadrado" aria-label="Semana seguinte" onClick={() => setInicio(somarDias(inicio, 7))}>›</button>
         </div>
       </div>
-      <datalist id="receitas-ementa">{receitas.map((r) => <option key={r.nome} value={r.nome} />)}</datalist>
+      <datalist id="receitas-ementa">{sugeridas.map((r) => <option key={r.nome} value={r.nome} />)}</datalist>
       <div className="ementa">
         {dias.map((d) => (
           <div className="ementa-dia" key={d}>
@@ -81,6 +86,7 @@ export function EmentaPainel({ store, lista, hoje, chave, novo, comDesfazer, lis
                 defaultValue={textoDe(d, m.id)}
                 onBlur={(e) => store.alterar((l) => definirRefeicao(l, d, m.id, e.target.value))}
               />
+              {avisoDe(textoDe(d, m.id)).length ? <small className="ementa-evitar" role="note">Tem {avisoDe(textoDe(d, m.id)).join(', ')}, da lista Não gostamos.</small> : null}
               {calcularKcal ? <KcalPrato texto={textoDe(d, m.id)} calcularKcal={calcularKcal} onKcal={(v) => guardarKcal(`${d}|${m.id}`, v)} /> : null}
               </div>
             ))}

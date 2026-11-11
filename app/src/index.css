@@ -533,6 +533,11 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .estrelas-ver .suave { color: var(--suave); font-style: italic; }
 .cartao ul.ingredientes { margin: 4px 0 0; gap: 2px; padding-left: 18px; list-style: disc; }
 .cartao ul.ingredientes li { display: list-item; }
+.etiqueta-evitar { color: var(--erro); border-color: var(--erro); }
+.ementa-evitar { display: block; font-size: 12px; color: var(--erro); }
+.cartao ul.lista-evitar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.lista-evitar li { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; border: 1px solid var(--borda); border-radius: 999px; }
+.lista-evitar .quadrado { width: 26px; height: 26px; padding: 0; }
 .receita-texto { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .receita-acoes { margin-top: 14px; }
 .etiqueta-receita.adoramos { color: var(--fundo); background: var(--acento); border-color: var(--acento); }

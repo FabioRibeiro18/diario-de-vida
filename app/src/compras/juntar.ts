@@ -88,6 +88,7 @@ export function juntarListas(base: Lista, local: Lista, remota: Lista): Lista {
   const porId = (x: { id: string }) => x.id
   const receitas = juntarPorChave(base.receitas ?? [], local.receitas ?? [], remota.receitas ?? [], porId)
   const ementa = juntarPorChave(base.ementa ?? [], local.ementa ?? [], remota.ementa ?? [], porId)
+  const evitar = juntarPorChave(base.evitar ?? [], local.evitar ?? [], remota.evitar ?? [], (x) => normalizar(x.nome).replace(/s\b/g, ''))
   const apagao = juntarApagao(base.apagao, local.apagao, remota.apagao)
   return {
     months,
@@ -97,6 +98,7 @@ export function juntarListas(base: Lista, local: Lista, remota: Lista): Lista {
     ...(local.produtos || remota.produtos ? { produtos } : {}),
     ...(local.despensa || remota.despensa ? { despensa } : {}),
     ...(local.lojas || remota.lojas ? { lojas } : {}),
+    ...(local.evitar || remota.evitar ? { evitar } : {}),
     ...(apagao ? { apagao } : {}),
   }
 }

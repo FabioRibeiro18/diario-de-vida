@@ -51,6 +51,43 @@ export function removerReceita(lista: Lista, id: string): Lista {
   return { ...lista, receitas: (lista.receitas ?? []).filter((r) => r.id !== id) }
 }
 
+// --- Ingredientes de que a casa não gosta ---
+
+export function nomesEvitar(lista: Lista | null | undefined): string[] {
+  return (lista?.evitar ?? []).map((x) => x.nome)
+}
+
+/** Aceita vários de uma vez, separados por vírgulas ou linhas; ignora os que já lá estão. */
+export function adicionarEvitar(lista: Lista, texto: string): Lista {
+  const atual = lista.evitar ?? []
+  const vistos = new Set(atual.map((x) => raiz(x.nome)))
+  const novos = lerIngredientes(texto).filter((n) => !vistos.has(raiz(n)))
+  return novos.length ? { ...lista, evitar: [...atual, ...novos.map((nome) => ({ nome }))] } : lista
+}
+
+export function removerEvitar(lista: Lista, nome: string): Lista {
+  return { ...lista, evitar: (lista.evitar ?? []).filter((x) => raiz(x.nome) !== raiz(nome)) }
+}
+
+const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Os evitados que aparecem nestes ingredientes, como palavra inteira: «coentros» apanha «1 molho de coentros frescos», «cebola» não apanha «cebolinho». */
+export function evitadosEm(ingredientes: string[], evitar: string[]): string[] {
+  const textos = ingredientes.map(raiz)
+  return evitar.filter((e) => {
+    const k = raiz(e)
+    if (!k) return false
+    const re = new RegExp(`(^|[^a-z0-9])${escapar(k)}($|[^a-z0-9])`)
+    return textos.some((t) => re.test(t))
+  })
+}
+
+/** Linha para o contexto da IA: sem nada na lista, não acrescenta nada. */
+export function avisoEvitarParaIa(nomes: string[]): string {
+  return nomes.length ? `
+Ingredientes de que a casa não gosta (nunca os sugiras em refeições, receitas ou compras, nem como alternativa): ${nomes.join(', ')}.` : ''
+}
+
 function haEmCasa(lista: Lista, nome: string): boolean {
   return (lista.despensa ?? []).some((x) => raiz(x.name) === raiz(nome) && x.tem !== false && (x.qtd === undefined || x.qtd > 0))
 }
@@ -59,12 +96,13 @@ function haEmCasa(lista: Lista, nome: string): boolean {
 // Uma refeição escrita sem receita não tem ingredientes conhecidos, por isso não acrescenta nada.
 export function emFalta(lista: Lista, mes: string, datas: string[], conhecidas: Pick<Receita, 'nome' | 'ingredientes'>[] = lista.receitas ?? []): string[] {
   const receitas = new Map(conhecidas.map((r) => [chave(r.nome), r]))
+  const evitar = nomesEvitar(lista)
   const fora = new Map<string, string>()
   for (const r of lista.ementa ?? []) {
     if (!datas.includes(r.data)) continue
     for (const i of receitas.get(chave(r.texto))?.ingredientes ?? []) {
       const k = raiz(i)
-      if (!fora.has(k) && !haEmCasa(lista, i) && !estaNaLista(lista, mes, i)) fora.set(k, i)
+      if (!fora.has(k) && !evitadosEm([i], evitar).length && !haEmCasa(lista, i) && !estaNaLista(lista, mes, i)) fora.set(k, i)
     }
   }
   return [...fora.values()]

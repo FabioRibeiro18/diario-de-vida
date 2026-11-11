@@ -173,8 +173,8 @@ describe('página Receitas', () => {
 describe('submenu da Casa', () => {
   it('lista todas as partes, com Receitas, e abre a escolhida', async () => {
     const partes = partesCasa({ receitas: true, partilha: true })
-    expect(partes.map((p) => p.nome)).toEqual(['Lista de compras', 'Despensa', 'Ementa', 'Receitas', 'Lojas', 'Partilha'])
-    expect(partesCasa({ receitas: false, partilha: false }).map((p) => p.id)).toEqual(['lista', 'despensa', 'ementa', 'lojas'])
+    expect(partes.map((p) => p.nome)).toEqual(['Lista de compras', 'Despensa', 'Ementa', 'Receitas', 'Não gostamos', 'Lojas', 'Partilha'])
+    expect(partesCasa({ receitas: false, partilha: false }).map((p) => p.id)).toEqual(['lista', 'despensa', 'ementa', 'evitar', 'lojas'])
     const escolher = vi.fn()
     render(<SubmenuCasa parte="lista" partes={partes} onEscolher={escolher} />)
     expect(screen.getByRole('button', { name: 'Lista de compras' })).toHaveAttribute('aria-current', 'page')

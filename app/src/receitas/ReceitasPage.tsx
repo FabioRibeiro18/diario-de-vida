@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
+import { evitadosEm } from '../compras/ementa'
 import {
   etiqueta, filtrar, formatarData, formatarMedia, linhasIngredientes, media, notasDe, ordenar, paraColunas,
   type Nota, type Ordem, type Receita, type ReceitasApi,
@@ -100,12 +101,13 @@ function FormReceita({ eu, aEditar, onGuardado, onCancelar }: {
   )
 }
 
-function CartaoReceita({ receita, eu, onEditar, onApagar }: { receita: Receita; eu: string; onEditar: () => void; onApagar: () => Promise<void> }) {
+function CartaoReceita({ receita, eu, evitar, onEditar, onApagar }: { receita: Receita; eu: string; evitar: string[]; onEditar: () => void; onApagar: () => Promise<void> }) {
   const [erro, setErro] = useState('')
   const { minha, par } = notasDe(receita, eu)
   const m = media(receita)
   const et = etiqueta(receita)
   const ingredientes = linhasIngredientes(receita.ingredientes)
+  const naoGostamos = evitadosEm(ingredientes, evitar)
 
   const apagar = () => {
     if (!window.confirm(`Apagar a receita "${receita.nome}"? Não dá para desfazer.`)) return
@@ -117,6 +119,7 @@ function CartaoReceita({ receita, eu, onEditar, onApagar }: { receita: Receita; 
     <section className="cartao receita" aria-label={receita.nome}>
       <div className="tema-topo">
         <h3>{receita.nome}</h3>
+        {naoGostamos.length ? <span className="etiqueta-prazo etiqueta-evitar" title="Está na lista Não gostamos">tem {naoGostamos.join(', ')}</span> : null}
         {et ? <span className={`etiqueta-prazo etiqueta-receita ${et.replace(/\s/g, '-').normalize('NFD').replace(/[̀-ͯ]/g, '')}`}>{et}</span> : null}
       </div>
       <p className="detalhe">
@@ -141,7 +144,7 @@ function CartaoReceita({ receita, eu, onEditar, onApagar }: { receita: Receita; 
 }
 
 /** Com titulo=false, a página vive dentro de outra (parte Receitas da Casa) e não repete o título. */
-export function ReceitasPage({ api, uid, titulo = true }: { api: ReceitasApi; uid: string; titulo?: boolean }) {
+export function ReceitasPage({ api, uid, titulo = true, evitar = [] }: { api: ReceitasApi; uid: string; titulo?: boolean; evitar?: string[] }) {
   const [receitas, setReceitas] = useState<Receita[] | null>(null)
   const [erro, setErro] = useState(false)
   const [aEditar, setAEditar] = useState<Receita | null>(null)
@@ -202,7 +205,7 @@ export function ReceitasPage({ api, uid, titulo = true }: { api: ReceitasApi; ui
           {receitas !== null && todas.length === 0 ? <p className="vazio">Ainda não há receitas. Cozinhem qualquer coisa boa e registem-na aqui. 🍳</p> : null}
           {todas.length > 0 && lista.length === 0 ? <p className="vazio" role="status">Nenhuma receita com "{termo.trim()}". Experimenta outro prato ou ingrediente.</p> : null}
           <div className="cartoes receitas-cartoes">
-            {lista.map((r) => <CartaoReceita key={r.id} receita={r} eu={uid} onEditar={() => { setAEditar(r); window.scrollTo?.({ top: 0, behavior: 'smooth' }) }} onApagar={apagar(r.id)} />)}
+            {lista.map((r) => <CartaoReceita key={r.id} receita={r} eu={uid} evitar={evitar} onEditar={() => { setAEditar(r); window.scrollTo?.({ top: 0, behavior: 'smooth' }) }} onApagar={apagar(r.id)} />)}
           </div>
         </div>
       </div>

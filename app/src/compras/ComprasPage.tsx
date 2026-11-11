@@ -4,6 +4,8 @@ import { formatarData } from '../dados/resumoDia'
 import { ApagaoPainel } from './ApagaoPainel'
 import { DespensaPainel } from './DespensaPainel'
 import { EmentaPainel } from './EmentaPainel'
+import { EvitarPainel } from './EvitarPainel'
+import { nomesEvitar } from './ementa'
 import { folhaDeProdutos, lerProdutosDeFicheiro } from './excel'
 import type { ApiPartilha } from './listaSupabase'
 import { IrAsCompras } from './IrAsCompras'
@@ -57,7 +59,8 @@ type Props = {
   painel?: ParteCasa
   onPainel?: (p: ParteCasa) => void
   /** Conteúdo da parte Receitas; sem ele, a parte não aparece. */
-  receitas?: ReactNode
+  /** Recebe os ingredientes a evitar, para assinalar as receitas que os têm. */
+  receitas?: ReactNode | ((evitar: string[]) => ReactNode)
   /** Receitas da aba Receitas, para a Ementa sugerir e saber os ingredientes. */
   listarReceitas?: () => Promise<{ nome: string; ingredientes: string }[]>
   calcularKcal?: (nome: string) => Promise<Estimativa>
@@ -516,7 +519,8 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       {painel === 'despensa' ? <DespensaPainel store={store} lista={lista} chave={mesAtual} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comDesfazer={comDesfazerDespensa} textoPreco={textoPreco} formPreco={formPreco} aEditarPreco={aEditarPreco} onEditarPreco={setAEditarPreco} lojas={lojas} onCarregarFolha={(f) => void carregarFolha(f)} onDescarregarFolha={descarregarFolha} /> : null}
 
       {painel === 'ementa' ? <EmentaPainel listarReceitas={listarReceitas} calcularKcal={calcularKcal} store={store} lista={lista} hoje={hoje} chave={mesAtual} novo={novo} comDesfazer={comAnularTudo} /> : null}
-      {painel === 'receitas' ? receitas : null}
+      {painel === 'receitas' ? (typeof receitas === 'function' ? receitas(nomesEvitar(lista)) : receitas) : null}
+      {painel === 'evitar' ? <EvitarPainel store={store} lista={lista} comDesfazer={comAnularTudo} /> : null}
       {painel === 'apagao' && apagao ? <ApagaoPainel store={store} lista={lista} hoje={hoje} comDesfazer={comAnularTudo} /> : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 

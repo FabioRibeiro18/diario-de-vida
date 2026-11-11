@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { proximasDatas, novoEventoPessoal, recolherEventos, gerarIcs, type EventoPessoal } from '../calendario/calendario'
-import { definirRefeicao, ementaDoDia, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
+import { adicionarEvitar, avisoEvitarParaIa, definirRefeicao, evitadosEm, nomesEvitar, removerEvitar, ementaDoDia, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
 import { juntarListas } from './juntar'
 import { LISTA_VAZIA, mesDe, validarLista, type Lista } from './lista'
 
@@ -119,5 +119,42 @@ describe('ementaDoDia', () => {
     l = definirRefeicao(l, '2026-11-10', 'almoco', 'Bacalhau')
     expect(ementaDoDia(l, '2026-11-09')).toEqual([{ momento: 'lunch', texto: 'Arroz de pato' }, { momento: 'dinner', texto: 'Sopa' }])
     expect(ementaDoDia(null, '2026-11-09')).toEqual([])
+  })
+})
+
+describe('ingredientes que não gostamos', () => {
+  const base: Lista = { ...LISTA_VAZIA, months: {} }
+
+  it('acrescenta vários de uma vez, sem repetir singular e plural', () => {
+    const l = adicionarEvitar(adicionarEvitar(base, 'coentros, fígado'), 'Coentro\nbeterraba')
+    expect(nomesEvitar(l)).toEqual(['coentros', 'fígado', 'beterraba'])
+    expect(nomesEvitar(removerEvitar(l, 'coentro'))).toEqual(['fígado', 'beterraba'])
+  })
+
+  it('reconhece a palavra inteira, sem confundir parecidas', () => {
+    expect(evitadosEm(['1 molho de coentros frescos', 'cebolinho'], ['coentro', 'cebola'])).toEqual(['coentro'])
+    expect(evitadosEm(['Fígado de vitela'], ['figado'])).toEqual(['figado'])
+  })
+
+  it('não põe na lista de compras o que não gostamos', () => {
+    let l = adicionarEvitar(base, 'coentros')
+    l = { ...l, receitas: [{ id: 'r', nome: 'Caril', ingredientes: ['frango', 'coentros'] }] }
+    l = definirRefeicao(l, '2026-11-10', 'jantar', 'Caril')
+    expect(emFalta(l, '2026-11', ['2026-11-10'])).toEqual(['frango'])
+  })
+
+  it('sobrevive à validação e junta-se entre os dois computadores', () => {
+    const minha = adicionarEvitar(base, 'coentros')
+    expect(nomesEvitar(validarLista(minha))).toEqual(['coentros'])
+    const dela = adicionarEvitar(base, 'beterraba')
+    expect(nomesEvitar(juntarListas(base, minha, dela)).sort()).toEqual(['beterraba', 'coentros'])
+    // tirado de um lado, não volta
+    const ambos = adicionarEvitar(minha, 'beterraba')
+    expect(nomesEvitar(juntarListas(ambos, removerEvitar(ambos, 'coentros'), ambos))).toEqual(['beterraba'])
+  })
+
+  it('a IA recebe a lista só quando há alguma coisa', () => {
+    expect(avisoEvitarParaIa([])).toBe('')
+    expect(avisoEvitarParaIa(['coentros'])).toContain('coentros')
   })
 })

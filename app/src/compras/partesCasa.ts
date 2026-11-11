@@ -1,10 +1,11 @@
-export type ParteCasa = 'lista' | 'despensa' | 'ementa' | 'receitas' | 'lojas' | 'apagao' | 'partilha'
+export type ParteCasa = 'lista' | 'despensa' | 'ementa' | 'receitas' | 'evitar' | 'lojas' | 'apagao' | 'partilha'
 
 export const PARTES_CASA: { id: ParteCasa; nome: string }[] = [
   { id: 'lista', nome: 'Lista de compras' },
   { id: 'despensa', nome: 'Despensa' },
   { id: 'ementa', nome: 'Ementa' },
   { id: 'receitas', nome: 'Receitas' },
+  { id: 'evitar', nome: 'Não gostamos' },
   { id: 'lojas', nome: 'Lojas' },
   { id: 'apagao', nome: 'Plano Apagão' },
   { id: 'partilha', nome: 'Partilha' },

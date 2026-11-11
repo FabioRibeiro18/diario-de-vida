@@ -21,7 +21,7 @@ import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
 import { supabase } from './lib/supabase'
 import { criarConta, entrar, pedirRecuperacao, sair, useSession } from './auth/useSession'
 import { pesquisarAlimentos } from './dados/alimentos'
-import { ementaDoDia } from './compras/ementa'
+import { avisoEvitarParaIa, ementaDoDia, nomesEvitar } from './compras/ementa'
 import { registarGasto as registarGastoNaDespensa } from './ia/gastosChat'
 import { avisosDevidos, guardarAvisados, lerAvisados, lerMinutosAviso } from './calendario/avisosEventos'
 import { recolherEventos, type Evento } from './calendario/calendario'
@@ -526,7 +526,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={<ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={(evitar: string[]) => <ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} evitar={evitar} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}
@@ -586,7 +586,7 @@ export default function App() {
               const perfil = lerPerfil(config)
               const textoPlano = (config as { treadmillPlan?: { text?: unknown } } | null)?.treadmillPlan?.text
               const sessao = typeof textoPlano === 'string' ? lerPlano(textoPlano, agora).find((s) => s.data >= agora && !s.descanso) : undefined
-              return contextoDaSemana(store.daysBetween(somarDias(agora, -13), agora), agora, store.getDay(agora), { metaKcal: perfil.metaKcal, pesoObjetivo: perfil.pesoObjetivo, proximaSessao: sessao ? descricaoSessao(sessao) : null })
+              return contextoDaSemana(store.daysBetween(somarDias(agora, -13), agora), agora, store.getDay(agora), { metaKcal: perfil.metaKcal, pesoObjetivo: perfil.pesoObjetivo, proximaSessao: sessao ? descricaoSessao(sessao) : null }) + avisoEvitarParaIa(nomesEvitar(lista?.obter()))
             }}
             registarGasto={lista ? async (texto) => {
               await lista.carregar()
