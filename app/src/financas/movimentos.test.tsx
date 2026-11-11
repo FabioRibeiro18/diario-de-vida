@@ -53,6 +53,9 @@ describe('categorias', () => {
   it('saúde, casa, roupa, transportes e viagens têm categoria própria', () => {
     expect(categoriaPorRegra('FARMACIA ALVALADE', {})).toBe('Saúde')
     expect(categoriaPorRegra('CLINICA DENTARIA SORRISO', {})).toBe('Saúde')
+    expect(categoriaPorRegra('ELEC 4518128/26 FARM PINHAL FRADES', {})).toBe('Saúde')
+    expect(categoriaPorRegra('GILENAMAR CENTRO MEDFOGUETEIRO', {})).toBe('Saúde')
+    expect(categoriaPorRegra('SYNLAB II SA', {})).toBe('Saúde')
     expect(categoriaPorRegra('CABELEIREIRO ANA', {})).toBe('Cuidados pessoais')
     expect(categoriaPorRegra('IKEA LOURES', {})).toBe('Casa e manutenção')
     expect(categoriaPorRegra('PRIMARK COLOMBO', {})).toBe('Roupa e calçado')
