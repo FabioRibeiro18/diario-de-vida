@@ -32,7 +32,11 @@ export type Produto = { name: string; qty: string; cat: string; store: string; v
 export type Compra = { id: string; date: string; amount: number; store: string; note: string; at: number }
 export type Mes = { items: ItemLista[]; buys: Compra[] }
 // qtd é o que há em casa; ao chegar a minimo (0, se não houver) o produto vai para a lista
-export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number; qtd?: number; minimo?: number }
+export type ItemDespensa = { id: string; name: string; cat: string; tem: boolean; at: number; qtd?: number; minimo?: number; unidade?: string }
+
+// Unidade em que se conta o produto na despensa (o que vier de uma folha e não estiver aqui também é aceite)
+export const UNIDADES = ['un.', 'kg', 'g', 'L', 'ml', 'pacote', 'embalagem', 'lata', 'garrafa', 'frasco', 'caixa', 'rolo', 'saco', 'dúzia']
+export const limparUnidade = (u: unknown) => (typeof u === 'string' ? u.replace(/\s+/g, ' ').trim().slice(0, 15) : '')
 // `removida` guarda o nome para as compras já registadas
 export type Loja = { id: string; nome: string; removida?: boolean }
 export type Receita = { id: string; nome: string; ingredientes: string[] }
@@ -181,7 +185,7 @@ export function estaNaLista(lista: Lista, chave: string, nome: string): boolean 
   return mesDe(lista, chave).items.some((x) => !x.done && normalizar(x.name) === k)
 }
 
-export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo: Novo, tem = true, contagem: { qtd?: number; minimo?: number } = {}): { lista: Lista; repetido: string | null } {
+export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo: Novo, tem = true, contagem: { qtd?: number; minimo?: number; unidade?: string } = {}): { lista: Lista; repetido: string | null } {
   const limpo = nome.replace(/\s+/g, ' ').trim().slice(0, 60)
   if (!limpo) return { lista, repetido: null }
   const despensa = lista.despensa ?? []
@@ -189,7 +193,7 @@ export function adicionarDespensa(lista: Lista, nome: string, cat: string, novo:
   if (existente) return { lista, repetido: existente.name }
   const conhecido = produtosConhecidos(lista).find((p) => normalizar(p.name) === normalizar(limpo))
   const categoria = CATEGORIAS.some((c) => c.id === cat) ? cat : conhecido?.cat ?? adivinharCategoria(limpo)
-  const item: ItemDespensa = { id: novo.id, name: limpo, cat: categoria, tem, at: novo.agora, ...(contagem.minimo !== undefined ? { minimo: contagem.minimo } : {}) }
+  const item: ItemDespensa = { id: novo.id, name: limpo, cat: categoria, tem, at: novo.agora, ...(contagem.minimo !== undefined ? { minimo: contagem.minimo } : {}), ...(limparUnidade(contagem.unidade) ? { unidade: limparUnidade(contagem.unidade) } : {}) }
   const comItem = { ...lista, despensa: [...despensa, item] }
   if (contagem.qtd === undefined) return { lista: comItem, repetido: null }
   return { lista: definirQuantidade(comItem, novo.id, contagem.qtd, chaveDoMes(novo.agora), novo).lista, repetido: null }
@@ -222,6 +226,18 @@ export function definirMinimo(lista: Lista, id: string, minimo: number | undefin
   const alterada = { ...lista, despensa: (lista.despensa ?? []).map((x) => (x.id === id ? atualizado : x)) }
   if (atualizado.qtd === undefined || atualizado.qtd > (atualizado.minimo ?? 0) || estaNaLista(alterada, chave, item.name)) return { lista: alterada, foiParaLista: false }
   return { lista: porNaLista(alterada, id, chave, novo), foiParaLista: true }
+}
+
+export function definirUnidade(lista: Lista, id: string, unidade: string): Lista {
+  const limpa = limparUnidade(unidade)
+  return {
+    ...lista,
+    despensa: (lista.despensa ?? []).map((x) => {
+      if (x.id !== id) return x
+      const { unidade: _antiga, ...resto } = x
+      return limpa ? { ...resto, unidade: limpa } : resto
+    }),
+  }
 }
 
 // ── Lojas ──
@@ -283,7 +299,7 @@ export function definirLojaProduto(lista: Lista, nome: string, loja: string): Li
 
 // ── Carregar produtos de uma folha ──
 
-export type ProdutoImportado = { nome: string; qtd?: number; minimo?: number; cat: string; loja: string; link: string; preco: number | null }
+export type ProdutoImportado = { nome: string; qtd?: number; minimo?: number; unidade?: string; cat: string; loja: string; link: string; preco: number | null }
 
 // O que vier vazio na folha não apaga o que já está guardado
 export function importarProdutos(lista: Lista, linhas: ProdutoImportado[], chave: string, novo: () => Novo): { lista: Lista; novos: number; atualizados: number; paraLista: number } {
@@ -303,6 +319,7 @@ export function importarProdutos(lista: Lista, linhas: ProdutoImportado[], chave
     }
     const id = item.id
     if (p.cat) atual = { ...atual, despensa: atual.despensa?.map((x) => (x.id === id ? { ...x, cat: p.cat } : x)) }
+    if (limparUnidade(p.unidade)) atual = definirUnidade(atual, id, p.unidade ?? '')
     if (p.minimo !== undefined) {
       const r = definirMinimo(atual, id, p.minimo, chave, novo())
       atual = r.lista
@@ -452,9 +469,10 @@ export function validarLista(v: unknown): Lista | null {
   const validos = Array.isArray(produtos) ? produtos.filter((p) => p && typeof p.name === 'string') : undefined
   const naDespensa = Array.isArray(despensa)
     ? despensa.filter((x) => x && typeof x.name === 'string' && typeof x.id === 'string').map((x) => {
-      const { qtd, minimo, ...resto } = x
+      const { qtd, minimo, unidade, ...resto } = x
       return {
         ...resto,
+        ...(limparUnidade(unidade) ? { unidade: limparUnidade(unidade) } : {}),
         cat: CATEGORIAS.some((c) => c.id === x.cat) ? x.cat : 'outros',
         tem: x.tem !== false,
         ...(Number(qtd) >= 0 && qtd !== undefined && qtd !== null ? { qtd: Number(qtd) } : {}),

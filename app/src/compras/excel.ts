@@ -12,12 +12,13 @@ const TITULOS: Record<keyof Colunas, string[]> = {
   nome: ['produto', 'nome', 'item', 'artigo'],
   qtd: ['quantidade', 'qtd', 'qtd.', 'em casa'],
   minimo: ['minimo', 'min', 'min.', 'stock minimo'],
+  unidade: ['unidade', 'un', 'un.', 'medida'],
   cat: ['categoria', 'tipo'],
   loja: ['loja', 'supermercado'],
   link: ['link', 'url', 'endereco', 'site'],
   preco: ['preco', 'valor'],
 }
-type Colunas = { nome: number; qtd: number; minimo: number; cat: number; loja: number; link: number; preco: number }
+type Colunas = { nome: number; qtd: number; minimo: number; unidade: number; cat: number; loja: number; link: number; preco: number }
 
 const letrasParaColuna = (ref: string) => [...ref.replace(/\d+$/, '')].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1
 
@@ -96,7 +97,7 @@ export function produtosDaFolha(linhas: string[][]): ResultadoFolha {
   if (iTitulos < 0) throw new Error('Não encontrei uma coluna «Produto». Usa a folha modelo, com os títulos na primeira linha.')
   const cabecalho = linhas[iTitulos].map(titulo)
   const coluna = (k: keyof Colunas) => cabecalho.findIndex((c) => TITULOS[k].includes(c))
-  const col: Colunas = { nome: coluna('nome'), qtd: coluna('qtd'), minimo: coluna('minimo'), cat: coluna('cat'), loja: coluna('loja'), link: coluna('link'), preco: coluna('preco') }
+  const col: Colunas = { nome: coluna('nome'), qtd: coluna('qtd'), minimo: coluna('minimo'), unidade: coluna('unidade'), cat: coluna('cat'), loja: coluna('loja'), link: coluna('link'), preco: coluna('preco') }
   const celula = (l: string[], i: number) => (i >= 0 ? (l[i] ?? '').replace(/^'/, '').trim() : '')
 
   const produtos: ProdutoImportado[] = []
@@ -114,6 +115,7 @@ export function produtosDaFolha(linhas: string[][]): ResultadoFolha {
       nome,
       qtd: numeroInteiro(celula(l, col.qtd)),
       minimo: numeroInteiro(celula(l, col.minimo)),
+      ...(celula(l, col.unidade) ? { unidade: celula(l, col.unidade) } : {}),
       cat: CATEGORIAS.find((c) => normalizar(c.nome) === textoCat || c.id === textoCat)?.id ?? '',
       loja: celula(l, col.loja),
       link: validado && 'link' in validado ? validado.link : '',
@@ -147,7 +149,7 @@ export function folhaDeProdutos(lista: Lista, precoDe: (nome: string) => number 
   const linhas = (lista.despensa ?? []).map((x) => {
     const p = conhecidos.find((c) => normalizar(c.name) === normalizar(x.name))
     const preco = precoDe(x.name)
-    return [x.name, x.qtd === undefined ? '' : String(x.qtd), x.minimo === undefined ? '' : String(x.minimo), CATEGORIAS.find((c) => c.id === x.cat)?.nome ?? '', p?.store ?? '', p?.link ?? '', preco ? (preco / 100).toFixed(2).replace('.', ',') : '']
+    return [x.name, x.qtd === undefined ? '' : String(x.qtd), x.minimo === undefined ? '' : String(x.minimo), x.unidade ?? '', CATEGORIAS.find((c) => c.id === x.cat)?.nome ?? '', p?.store ?? '', p?.link ?? '', preco ? (preco / 100).toFixed(2).replace('.', ',') : '']
   })
-  return `﻿${[['Produto', 'Quantidade', 'Mínimo', 'Categoria', 'Loja', 'Link', 'Preço'], ...linhas].map((l) => l.map(celulaCsv).join(';')).join('\r\n')}\r\n`
+  return `﻿${[['Produto', 'Quantidade', 'Mínimo', 'Unidade', 'Categoria', 'Loja', 'Link', 'Preço'], ...linhas].map((l) => l.map(celulaCsv).join(';')).join('\r\n')}\r\n`
 }

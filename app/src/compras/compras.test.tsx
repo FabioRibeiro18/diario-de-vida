@@ -215,10 +215,11 @@ describe('ComprasPage', () => {
   it('carregar um CSV preenche a despensa e Anular repõe tudo', async () => {
     const { user, store } = montar()
     await user.click(screen.getByRole('button', { name: 'Despensa' }))
-    const ficheiro = new File(['Produto;Quantidade;Mínimo;Loja;Preço\nArroz;3;1;Lidl;1,20\nSal;0;;;'], 'p.csv', { type: 'text/csv' })
+    const ficheiro = new File(['Produto;Quantidade;Unidade;Mínimo;Loja;Preço\nArroz;3;kg;1;Lidl;1,20\nSal;0;;;;'], 'p.csv', { type: 'text/csv' })
     await user.upload(screen.getByLabelText('Carregar de Excel'), ficheiro)
     expect(await screen.findByText(/2 produtos novos, 0 atualizados, 1 foi para a lista/)).toBeInTheDocument()
-    expect(store.obter().despensa?.[0]).toMatchObject({ name: 'Arroz', qtd: 3, minimo: 1 })
+    expect(store.obter().despensa?.[0]).toMatchObject({ name: 'Arroz', qtd: 3, minimo: 1, unidade: 'kg' })
+    expect(folhaDeProdutos(store.obter(), () => null)).toContain('Arroz;3;1;kg;')
     expect(screen.getByRole('combobox', { name: 'Loja de Arroz' })).toHaveValue('Lidl')
     await user.click(screen.getByRole('button', { name: 'Anular' }))
     expect(store.obter().despensa ?? []).toEqual([])
@@ -235,6 +236,19 @@ describe('ComprasPage', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Loja de Arroz' }), 'Mercadona')
     expect(store.obter().produtos?.find((p) => p.name === 'Arroz')?.store).toBe('Mercadona')
     expect(screen.getByRole('combobox', { name: 'Loja onde se compra' })).toHaveValue('')
+  })
+
+  it('cada produto da despensa tem a sua unidade', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Produto da despensa' }), 'Arroz')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unidade' }), 'kg')
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(store.obter().despensa?.[0].unidade).toBe('kg')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unidade de Arroz' }), 'pacote')
+    expect(store.obter().despensa?.[0].unidade).toBe('pacote')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Unidade de Arroz' }), '')
+    expect(store.obter().despensa?.[0]).not.toHaveProperty('unidade')
   })
 
   it('um ficheiro errado explica o problema e não muda nada', async () => {

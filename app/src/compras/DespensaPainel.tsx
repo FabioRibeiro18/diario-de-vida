@@ -5,6 +5,8 @@ import {
   definirLojaProduto,
   definirMinimo,
   definirQuantidade,
+  definirUnidade,
+  UNIDADES,
   estaAAcabar,
   estaNaLista,
   marcarDespensa,
@@ -68,6 +70,7 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   const [minimo, setMinimo] = useState('')
   const [cat, setCat] = useState('auto')
   const [loja, setLoja] = useState('')
+  const [unidade, setUnidade] = useState('')
   const itens = lista.despensa ?? []
   const naoTenho = itens.filter((x) => !x.tem)
   const tenho = itens.filter((x) => x.tem)
@@ -79,7 +82,7 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   function adicionar(e: FormEvent) {
     e.preventDefault()
     if (!nome.trim()) return
-    const r = adicionarDespensa(lista, nome, cat, novo(), true, { qtd: lerInteiro(qtd), minimo: lerInteiro(minimo) })
+    const r = adicionarDespensa(lista, nome, cat, novo(), true, { qtd: lerInteiro(qtd), minimo: lerInteiro(minimo), unidade })
     store.alterar(() => (loja && !r.repetido ? definirLojaProduto(r.lista, nome.trim(), loja) : r.lista))
     onAviso(r.repetido ? `«${r.repetido}» já está na despensa.` : '')
     setNome('')
@@ -87,6 +90,7 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
     setMinimo('')
     setCat('auto')
     setLoja('')
+    setUnidade('')
   }
 
   function marcar(x: ItemDespensa, tem: boolean) {
@@ -110,6 +114,10 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
       <div className="contagem">
         <button type="button" className="sugestao" aria-label={`Menos um de ${x.name}`} disabled={!x.qtd} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) - 1, chave, novo()))}>−</button>
         <CampoInteiro key={`q-${x.qtd}`} rotulo={`Quantidade de ${x.name}`} valor={x.qtd} onMudar={(n) => { if (n !== undefined) aplicar(x, (l) => definirQuantidade(l, x.id, n, chave, novo())) }} />
+        <select className="unidade-despensa" aria-label={`Unidade de ${x.name}`} value={x.unidade ?? ''} onChange={(e) => store.alterar((l) => definirUnidade(l, x.id, e.target.value))}>
+          <option value="">—</option>
+          {[...new Set([...UNIDADES, x.unidade].filter(Boolean))].map((u) => <option key={u} value={u}>{u}</option>)}
+        </select>
         <button type="button" className="sugestao" aria-label={`Mais um de ${x.name}`} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) + 1, chave, novo()))}>+</button>
         <label className="minimo">Mínimo <CampoInteiro key={`m-${x.minimo}`} rotulo={`Mínimo de ${x.name}`} valor={x.minimo} onMudar={(n) => aplicar(x, (l) => definirMinimo(l, x.id, n, chave, novo()))} /></label>
         <select className="loja-despensa" aria-label={`Loja de ${x.name}`} value={lojaDe(x.name)} onChange={(e) => store.alterar((l) => definirLojaProduto(l, x.name, e.target.value))}>
@@ -154,6 +162,10 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
           <form className="form-despensa" onSubmit={adicionar}>
             <input name="despensa" autoComplete="off" aria-label="Produto da despensa" placeholder="O que tens em casa…" value={nome} onChange={(e) => setNome(e.target.value)} />
             <input name="qtd-despensa" inputMode="numeric" autoComplete="off" aria-label="Quantidade em casa" placeholder="Qtd." value={qtd} onChange={(e) => setQtd(e.target.value)} />
+            <select name="unidade-despensa" aria-label="Unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)}>
+              <option value="">Unidade</option>
+              {UNIDADES.map((u) => <option key={u} value={u}>{u}</option>)}
+            </select>
             <input name="minimo-despensa" inputMode="numeric" autoComplete="off" aria-label="Mínimo" placeholder="Mínimo" value={minimo} onChange={(e) => setMinimo(e.target.value)} />
             <select name="categoria-despensa" aria-label="Categoria do produto" value={cat} onChange={(e) => setCat(e.target.value)}>
               <option value="auto">Automático</option>

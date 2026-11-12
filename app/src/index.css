@@ -422,7 +422,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 
 .acoes-linha { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.form-despensa { display: grid; grid-template-columns: 72px 84px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
+.form-despensa { display: grid; grid-template-columns: 72px 104px 84px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
 .form-despensa > input[name="despensa"] { grid-column: 1 / -1; }
 .form-despensa input, .form-despensa select { min-width: 0; padding: 8px 10px; font-size: 14px; }
 .itens .linha-despensa { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "nome estado preco remover" "contagem contagem contagem contagem"; align-items: center; gap: 4px 8px; }
@@ -437,6 +437,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .lateral-numero { margin-left: 6px; padding: 0 7px; font-size: 12px; font-weight: 600; background: var(--borda); border-radius: 10px; }
 .linha-despensa > .botao-preco { grid-area: preco; }
 .linha-despensa > .editar-produto { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.unidade-despensa { max-width: 96px; padding: 4px 6px; font-size: 13px; }
 .loja-despensa { margin-left: 8px; max-width: 140px; padding: 4px 6px; font-size: 13px; }
 .preco-despensa { margin-left: auto; padding-left: 8px; text-align: right; }
 .lista-lojas li { gap: 10px; }
