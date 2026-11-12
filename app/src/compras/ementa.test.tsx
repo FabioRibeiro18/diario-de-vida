@@ -159,8 +159,8 @@ describe('ingredientes que não gostamos', () => {
     expect(l.evitar).toEqual([{ nome: 'coentros', quem: 'Marta' }, { nome: 'fígado' }])
     l = definirQuemEvitar(l, 'figado', 'Fábio')
     l = definirQuemEvitar(l, 'coentro')
-    expect(validarLista(l).evitar).toEqual([{ nome: 'coentros' }, { nome: 'fígado', quem: 'Fábio' }])
-    expect(validarLista({ ...l, evitar: [{ nome: 'x', quem: 'Outro' as never }] }).evitar).toEqual([{ nome: 'x' }])
+    expect(validarLista(l)!.evitar).toEqual([{ nome: 'coentros' }, { nome: 'fígado', quem: 'Fábio' }])
+    expect(validarLista({ ...l, evitar: [{ nome: 'x', quem: 'Outro' as never }] })!.evitar).toEqual([{ nome: 'x' }])
   })
 
   it('a IA recebe a lista só quando há alguma coisa', () => {
