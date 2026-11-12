@@ -302,6 +302,8 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .barras .barra { margin-top: 4px; }
 .form-lista-curta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .form-lista-curta input { min-width: 0; padding: 8px 10px; font-size: 14px; }
+.form-lista-curta.com-quem { grid-template-columns: minmax(0, 1fr) auto auto; }
+.form-lista-curta select { padding: 8px 10px; font-size: 14px; }
 .cartao .acoes:first-of-type { margin-top: 10px; }
 .botao-secundario { display: inline-flex; align-items: center; padding: 10px 16px; font-size: 14px; font-weight: 500; color: var(--texto); background: transparent; border: 1px solid var(--borda); border-radius: 6px; cursor: pointer; }
 .botao-secundario:hover { background: var(--borda); filter: none; }
@@ -541,6 +543,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .cartao ul.lista-evitar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .lista-evitar li { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; border: 1px solid var(--borda); border-radius: 999px; }
 .lista-evitar .quadrado { width: 26px; height: 26px; padding: 0; }
+.lista-evitar .evitar-quem { width: auto; min-height: 0; padding: 1px 6px; font-size: 12px; color: var(--suave); background: var(--fundo); border: 1px solid var(--borda); border-radius: 999px; }
 .receita-texto { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .receita-acoes { margin-top: 14px; }
 .etiqueta-receita.adoramos { color: var(--fundo); background: var(--acento); border-color: var(--acento); }

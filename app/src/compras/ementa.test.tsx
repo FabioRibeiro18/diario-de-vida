@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { proximasDatas, novoEventoPessoal, recolherEventos, gerarIcs, type EventoPessoal } from '../calendario/calendario'
-import { adicionarEvitar, avisoEvitarParaIa, definirRefeicao, evitadosEm, nomesEvitar, removerEvitar, ementaDoDia, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
+import { adicionarEvitar, avisoEvitarParaIa, definirQuemEvitar, definirRefeicao, evitadosEm, nomesEvitar, removerEvitar, ementaDoDia, emFalta, guardarReceita, lerIngredientes, porNaListaDeCompras, removerReceita, semanaDe } from './ementa'
 import { juntarListas } from './juntar'
 import { LISTA_VAZIA, mesDe, validarLista, type Lista } from './lista'
 
@@ -151,6 +151,16 @@ describe('ingredientes que não gostamos', () => {
     // tirado de um lado, não volta
     const ambos = adicionarEvitar(minha, 'beterraba')
     expect(nomesEvitar(juntarListas(ambos, removerEvitar(ambos, 'coentros'), ambos))).toEqual(['beterraba'])
+  })
+
+  it('guarda quem não gosta e sobrevive à validação', () => {
+    let l = adicionarEvitar(base, 'coentros', 'Marta')
+    l = adicionarEvitar(l, 'fígado')
+    expect(l.evitar).toEqual([{ nome: 'coentros', quem: 'Marta' }, { nome: 'fígado' }])
+    l = definirQuemEvitar(l, 'figado', 'Fábio')
+    l = definirQuemEvitar(l, 'coentro')
+    expect(validarLista(l).evitar).toEqual([{ nome: 'coentros' }, { nome: 'fígado', quem: 'Fábio' }])
+    expect(validarLista({ ...l, evitar: [{ nome: 'x', quem: 'Outro' as never }] }).evitar).toEqual([{ nome: 'x' }])
   })
 
   it('a IA recebe a lista só quando há alguma coisa', () => {

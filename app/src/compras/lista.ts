@@ -45,7 +45,9 @@ export type RefeicaoEmenta = { id: string; data: string; momento: 'almoco' | 'ja
 export type Lista = { months: Record<string, Mes>; updatedAt: number; produtos?: Produto[]; despensa?: ItemDespensa[]; lojas?: Loja[]; receitas?: Receita[]; ementa?: RefeicaoEmenta[]; apagao?: PlanoApagao; evitar?: IngredienteEvitado[] }
 
 /** Ingrediente de que a casa não gosta: fica fora da ementa, das compras da ementa e das sugestões da IA. */
-export type IngredienteEvitado = { nome: string }
+export type IngredienteEvitado = { nome: string; /** Quem não gosta; sem valor, são os dois. */ quem?: QuemNaoGosta }
+export type QuemNaoGosta = 'Fábio' | 'Marta'
+export const QUEM_NAO_GOSTA: QuemNaoGosta[] = ['Fábio', 'Marta']
 
 export const LISTA_VAZIA: Lista = { months: {}, updatedAt: 0 }
 export const MES_VAZIO: Mes = { items: [], buys: [] }
@@ -480,7 +482,7 @@ export function validarLista(v: unknown): Lista | null {
       }
     })
     : undefined
-  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}), ...(Array.isArray(lojas) ? { lojas: lojas.filter((l) => l && typeof l.id === 'string' && typeof l.nome === 'string') } : {}), ...(Array.isArray(receitas) ? { receitas: receitas.filter((r) => r && typeof r.id === 'string' && typeof r.nome === 'string' && Array.isArray(r.ingredientes)) } : {}), ...(Array.isArray(ementa) ? { ementa: ementa.filter((r) => r && typeof r.id === 'string' && typeof r.texto === 'string' && typeof r.data === 'string') } : {}), ...(plano ? { apagao: plano } : {}), ...(Array.isArray(evitar) ? { evitar: evitar.filter((x) => x && typeof x.nome === 'string' && x.nome.trim()) } : {}) }
+  return { months: limpos, updatedAt: Number(updatedAt) || 0, ...(validos ? { produtos: validos } : {}), ...(naDespensa ? { despensa: naDespensa } : {}), ...(Array.isArray(lojas) ? { lojas: lojas.filter((l) => l && typeof l.id === 'string' && typeof l.nome === 'string') } : {}), ...(Array.isArray(receitas) ? { receitas: receitas.filter((r) => r && typeof r.id === 'string' && typeof r.nome === 'string' && Array.isArray(r.ingredientes)) } : {}), ...(Array.isArray(ementa) ? { ementa: ementa.filter((r) => r && typeof r.id === 'string' && typeof r.texto === 'string' && typeof r.data === 'string') } : {}), ...(plano ? { apagao: plano } : {}), ...(Array.isArray(evitar) ? { evitar: evitar.filter((x) => x && typeof x.nome === 'string' && x.nome.trim()).map((x) => (QUEM_NAO_GOSTA.includes(x.quem as QuemNaoGosta) ? { nome: x.nome, quem: x.quem } : { nome: x.nome })) } : {}) }
 }
 
 // ── Guardar na conta ──

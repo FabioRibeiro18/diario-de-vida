@@ -1,5 +1,5 @@
 import { somarDias } from '../dados/resumoDia'
-import { estaNaLista, importarLinhas, normalizar, type Lista, type Novo, type Receita, type RefeicaoEmenta } from './lista'
+import { estaNaLista, importarLinhas, normalizar, type Lista, type Novo, type QuemNaoGosta, type Receita, type RefeicaoEmenta } from './lista'
 
 export const MOMENTOS_EMENTA = [
   { id: 'almoco', nome: 'Almoço' },
@@ -58,11 +58,16 @@ export function nomesEvitar(lista: Lista | null | undefined): string[] {
 }
 
 /** Aceita vários de uma vez, separados por vírgulas ou linhas; ignora os que já lá estão. */
-export function adicionarEvitar(lista: Lista, texto: string): Lista {
+export function adicionarEvitar(lista: Lista, texto: string, quem?: QuemNaoGosta): Lista {
   const atual = lista.evitar ?? []
   const vistos = new Set(atual.map((x) => raiz(x.nome)))
   const novos = lerIngredientes(texto).filter((n) => !vistos.has(raiz(n)))
-  return novos.length ? { ...lista, evitar: [...atual, ...novos.map((nome) => ({ nome }))] } : lista
+  return novos.length ? { ...lista, evitar: [...atual, ...novos.map((nome) => (quem ? { nome, quem } : { nome }))] } : lista
+}
+
+/** Muda quem não gosta; sem `quem`, passam a ser os dois. */
+export function definirQuemEvitar(lista: Lista, nome: string, quem?: QuemNaoGosta): Lista {
+  return { ...lista, evitar: (lista.evitar ?? []).map((x) => (raiz(x.nome) === raiz(nome) ? (quem ? { nome: x.nome, quem } : { nome: x.nome }) : x)) }
 }
 
 export function removerEvitar(lista: Lista, nome: string): Lista {

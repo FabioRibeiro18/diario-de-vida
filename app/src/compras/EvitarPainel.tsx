@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { adicionarEvitar, nomesEvitar, removerEvitar } from './ementa'
-import type { Lista, ListaStore } from './lista'
+import { adicionarEvitar, definirQuemEvitar, removerEvitar } from './ementa'
+import { QUEM_NAO_GOSTA, type Lista, type ListaStore, type QuemNaoGosta } from './lista'
 
 type Props = {
   store: ListaStore
@@ -10,12 +10,14 @@ type Props = {
 
 export function EvitarPainel({ store, lista, comDesfazer }: Props) {
   const [texto, setTexto] = useState('')
-  const nomes = nomesEvitar(lista)
+  const [quem, setQuem] = useState('')
+  const itens = lista.evitar ?? []
+  const lerQuem = (v: string) => (QUEM_NAO_GOSTA.includes(v as QuemNaoGosta) ? (v as QuemNaoGosta) : undefined)
 
   function adicionar(e: FormEvent) {
     e.preventDefault()
     if (!texto.trim()) return
-    store.alterar((l) => adicionarEvitar(l, texto))
+    store.alterar((l) => adicionarEvitar(l, texto, lerQuem(quem)))
     setTexto('')
   }
 
@@ -26,7 +28,7 @@ export function EvitarPainel({ store, lista, comDesfazer }: Props) {
         Estes ingredientes não aparecem nas sugestões da Ementa, não vão para a lista de compras pela Ementa e a IA não os propõe.
         As receitas que os têm ficam assinaladas. Com a Casa partilhada, a lista é a mesma nos dois computadores.
       </p>
-      <form className="form-lista-curta" onSubmit={adicionar}>
+      <form className="form-lista-curta com-quem" onSubmit={adicionar}>
         <input
           name="evitar"
           autoComplete="off"
@@ -35,13 +37,26 @@ export function EvitarPainel({ store, lista, comDesfazer }: Props) {
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
         />
+        <select aria-label="Quem não gosta" value={quem} onChange={(e) => setQuem(e.target.value)}>
+          <option value="">Os dois</option>
+          {QUEM_NAO_GOSTA.map((q) => <option key={q} value={q}>{q}</option>)}
+        </select>
         <button type="submit">Adicionar</button>
       </form>
-      {nomes.length ? (
+      {itens.length ? (
         <ul className="lista-evitar">
-          {nomes.map((n) => (
+          {itens.map(({ nome: n, quem: q }) => (
             <li key={n}>
               <span>{n}</span>
+              <select
+                className="evitar-quem"
+                aria-label={`Quem não gosta de ${n}`}
+                value={q ?? ''}
+                onChange={(e) => store.alterar((l) => definirQuemEvitar(l, n, lerQuem(e.target.value)))}
+              >
+                <option value="">os dois</option>
+                {QUEM_NAO_GOSTA.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
               <button
                 type="button"
                 className="secundario quadrado"
