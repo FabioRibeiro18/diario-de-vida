@@ -1,0 +1,106 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { ComprasPage } from './ComprasPage'
+import { juntarListas } from './juntar'
+import { LISTA_VAZIA, criarListaStore, validarLista, type Lista } from './lista'
+import { partesCasa } from './partesCasa'
+import {
+  adicionarPrenda,
+  alterarPrenda,
+  anoDasPrendas,
+  definirOrcamento,
+  epocaDeNatal,
+  guardarPrendasAtivo,
+  lerPrendasAtivo,
+  porPessoa,
+  prendasDoAno,
+  resumoPrendas,
+} from './prendas'
+
+function memoria() {
+  const m = new Map<string, string>()
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) }
+}
+
+const com = (l: Lista, id: string, para: string, preco?: number, ano = 2026) => adicionarPrenda(l, { id, ano, para, ideia: `ideia ${id}`, preco })
+
+describe('Prendas de Natal: dados', () => {
+  it('em janeiro ainda conta o Natal anterior; a época é novembro e dezembro', () => {
+    expect(anoDasPrendas('2027-01-05')).toBe(2026)
+    expect(anoDasPrendas('2026-11-12')).toBe(2026)
+    expect(epocaDeNatal('2026-11-12')).toBe(true)
+    expect(epocaDeNatal('2026-03-01')).toBe(false)
+  })
+
+  it('não aceita prenda sem pessoa', () => {
+    expect(adicionarPrenda(LISTA_VAZIA, { id: 'a', ano: 2026, para: '  ', ideia: 'x' })).toBe(LISTA_VAZIA)
+  })
+
+  it('soma o gasto só das que já foram compradas e compara com o orçamento', () => {
+    let l = com(LISTA_VAZIA, 'a', 'Mãe', 3000)
+    l = com(l, 'b', 'Pai', 2000)
+    l = com(l, 'c', 'Mãe', 1000)
+    l = com(l, 'd', 'Avó', 5000, 2025)
+    l = alterarPrenda(l, 'a', { estado: 'comprada' })
+    l = definirOrcamento(l, 2026, 5000)
+    expect(resumoPrendas(l, 2026)).toEqual({ total: 3, porComprar: 2, gasto: 3000, previsto: 6000, orcamento: 5000 })
+    expect(porPessoa(prendasDoAno(l, 2026)).map((g) => [g.para, g.prendas.length])).toEqual([['Mãe', 2], ['Pai', 1]])
+  })
+
+  it('sobrevive à validação e junta o que cada computador acrescentou', () => {
+    const base = com(LISTA_VAZIA, 'a', 'Mãe')
+    const local = alterarPrenda(com(base, 'b', 'Pai'), 'a', { estado: 'embrulhada' })
+    const remota = definirOrcamento(com(base, 'c', 'Irmã'), 2026, 20000)
+    const junta = validarLista(JSON.parse(JSON.stringify(juntarListas(base, local, remota))))
+    expect(junta?.prendas?.map((p) => [p.id, p.estado]).sort()).toEqual([['a', 'embrulhada'], ['b', 'ideia'], ['c', 'ideia']])
+    expect(junta?.prendasOrcamento).toEqual({ 2026: 20000 })
+  })
+
+  it('a opção é de cada conta e a área só existe depois de ligada', () => {
+    const s = memoria()
+    guardarPrendasAtivo(s, 'fabio', true)
+    expect(lerPrendasAtivo(s, 'fabio')).toBe(true)
+    expect(lerPrendasAtivo(s, 'marta')).toBe(false)
+    expect(partesCasa({ receitas: true, partilha: true }).some((p) => p.id === 'prendas')).toBe(false)
+    expect(partesCasa({ receitas: true, partilha: true, prendas: true }).some((p) => p.id === 'prendas')).toBe(true)
+  })
+})
+
+describe('Prendas de Natal: ecrã', () => {
+  function pagina(prendas: boolean) {
+    let guardada: Lista = LISTA_VAZIA
+    const remoto = { ler: async () => guardada, gravar: async (l: Lista) => { guardada = l } }
+    const store = criarListaStore(remoto, memoria(), 'u1')
+    render(<ComprasPage store={store} hoje="2026-11-12" copiar={async () => {}} guardarFicheiro={() => {}} uid="u1" armazem={memoria()} pedirLocal={async () => ''} lerPagina={async () => ''} prendas={prendas} />)
+    return store
+  }
+
+  it('não aparece em Casa sem estar ligada', () => {
+    pagina(false)
+    expect(screen.queryByRole('button', { name: 'Prendas de Natal' })).toBeNull()
+  })
+
+  it('adiciona uma prenda, marca-a como comprada e mostra o gasto', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Prendas de Natal' }))
+    await userEvent.type(screen.getByLabelText('Para quem'), 'Mãe')
+    await userEvent.type(screen.getByLabelText('Prenda'), 'Livro')
+    await userEvent.type(screen.getByLabelText('Preço'), '19,90')
+    await userEvent.selectOptions(screen.getByLabelText('Quem trata'), 'Marta')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(store.obter().prendas).toMatchObject([{ ano: 2026, para: 'Mãe', ideia: 'Livro', preco: 1990, quem: 'Marta', estado: 'ideia' }])
+    await userEvent.selectOptions(screen.getByLabelText('Estado da prenda para Mãe'), 'comprada')
+    expect(resumoPrendas(store.obter(), 2026).gasto).toBe(1990)
+  })
+
+  it('recusa um preço impossível', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Prendas de Natal' }))
+    await userEvent.type(screen.getByLabelText('Para quem'), 'Pai')
+    await userEvent.type(screen.getByLabelText('Preço'), 'abc')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(screen.getByRole('alert').textContent).toContain('preço')
+    expect(store.obter().prendas).toBeUndefined()
+  })
+})

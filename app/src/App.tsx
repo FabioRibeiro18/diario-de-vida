@@ -62,6 +62,8 @@ import { SubmenuCasa } from './compras/SubmenuCasa'
 import { partesCasa, type ParteCasa } from './compras/partesCasa'
 import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
 import { ApagaoCard } from './conta/ApagaoCard'
+import { PrendasCard } from './conta/PrendasCard'
+import { guardarPrendasAtivo, lerPrendasAtivo } from './compras/prendas'
 import { ClaudeCard } from './conta/ClaudeCard'
 import { guardarClaudeLigado, lerClaudeLigado } from './compras/claudePrecos'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
@@ -114,6 +116,8 @@ export default function App() {
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
   const [parteCasa, setParteCasa] = useState<ParteCasa>('lista')
   const [apagaoAtivo, setApagaoAtivo] = useState(() => lerApagaoAtivo(window.localStorage))
+  // as Prendas de Natal ligam-se por conta: cada um decide se as quer ver
+  const [prendasMudou, setPrendasMudou] = useState(0)
   // o Claude Code só existe em alguns computadores; ligá-lo é por conta
   const [claudeExiste, setClaudeExiste] = useState(false)
   const [, setClaudeMudou] = useState(0)
@@ -126,6 +130,7 @@ export default function App() {
   // atualiza ao abrir a secção: a app pode ficar aberta de um dia para o outro
   const [hoje, setHoje] = useState(() => dataLocal(new Date()))
   const uid = session?.user.id
+  const prendasAtivo = useMemo(() => (uid ? lerPrendasAtivo(window.localStorage, uid) : false), [uid, prendasMudou])
   // Só procura versões novas com sessão: o espaço das versões é privado
   const procurarVersao = useMemo(() => (uid ? procurarNoTauri(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null, SUPABASE_PUBLISHABLE_KEY) : null), [uid])
   const atualizacao = useAtualizacao(procurarVersao)
@@ -359,6 +364,13 @@ export default function App() {
     if (!ativo && parteCasa === 'apagao') setParteCasa('lista')
   }
 
+  function mudarPrendas(ativo: boolean) {
+    if (!uid) return
+    guardarPrendasAtivo(window.localStorage, uid, ativo)
+    setPrendasMudou((n) => n + 1)
+    if (!ativo && parteCasa === 'prendas') setParteCasa('lista')
+  }
+
   function escolherParteCasa(p: ParteCasa) {
     setParteCasa(p)
     window.scrollTo(0, 0)
@@ -389,7 +401,6 @@ export default function App() {
   }
 
   const localTempo = lerLocal(config)
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   const carregarTempo = useCallback(() => pedirTempo(localTempo), [localTempo.latitude, localTempo.longitude])
   const guardarLocalTempo = async (tempoLocal: Local) => {
     const { error } = await supabase.rpc('merge_config', { p_patch: { tempoLocal } })
@@ -481,7 +492,7 @@ export default function App() {
           <Fragment key={s.id}>
             <button type="button" className="lateral-item" aria-current={pagina === s.id && s.id !== 'compras' && (s.id !== 'financas' || parteFinancas === 'geral') ? 'page' : undefined} aria-expanded={s.id === 'financas' || s.id === 'compras' ? pagina === s.id : undefined} onClick={() => abrir(s.id)}>{s.nome}{s.id === 'compras' && numeroPorComprar > 0 ? <span className="lateral-numero" aria-label={`${numeroPorComprar} por comprar`}>{numeroPorComprar}</span> : null}</button>
             {s.id === 'financas' && pagina === 'financas' ? <SubmenuFinancas parte={parteFinancas} onEscolher={escolherParte} /> : null}
-            {s.id === 'compras' && pagina === 'compras' ? <SubmenuCasa parte={parteCasa} partes={partesCasa({ receitas: true, partilha: true, apagao: apagaoAtivo })} onEscolher={escolherParteCasa} /> : null}
+            {s.id === 'compras' && pagina === 'compras' ? <SubmenuCasa parte={parteCasa} partes={partesCasa({ receitas: true, partilha: true, apagao: apagaoAtivo, prendas: prendasAtivo })} onEscolher={escolherParteCasa} /> : null}
           </Fragment>
         ))}
         <div className="lateral-fim">
@@ -541,7 +552,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={(evitar: string[]) => <ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} evitar={evitar} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} claude={claudeExiste && lerClaudeLigado(window.localStorage, session.user.id) ? claudeLocal : null} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={(evitar: string[]) => <ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} evitar={evitar} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} prendas={prendasAtivo} claude={claudeExiste && lerClaudeLigado(window.localStorage, session.user.id) ? claudeLocal : null} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}
@@ -556,6 +567,7 @@ export default function App() {
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <TempoLocalCard atual={localTempo} procurar={procurarLocais} onGuardar={guardarLocalTempo} />
               <ApagaoCard ativo={apagaoAtivo} onMudar={mudarApagao} />
+              <PrendasCard ativo={prendasAtivo} hoje={hoje} onMudar={mudarPrendas} />
               {claudeExiste ? <ClaudeCard ligado={lerClaudeLigado(window.localStorage, session.user.id)} onMudar={(v) => { guardarClaudeLigado(window.localStorage, session.user.id, v); setClaudeMudou((n) => n + 1) }} /> : null}
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard

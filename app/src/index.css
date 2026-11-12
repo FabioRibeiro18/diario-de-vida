@@ -545,6 +545,20 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .cartao ul.lista-evitar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
 .lista-evitar li { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 12px; border: 1px solid var(--borda); border-radius: 999px; }
 .lista-evitar .quadrado { width: 26px; height: 26px; padding: 0; }
+.prendas-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.prendas-topo h3 { margin: 0; }
+.prendas-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 12px 0; padding: 10px 14px; border: 1px solid var(--borda); border-radius: 12px; font-size: 14px; color: var(--suave); }
+.prendas-resumo strong { color: var(--texto); }
+.prendas-resumo .prendas-passou, .prendas-resumo .prendas-passou strong { color: var(--erro); }
+.prendas-orc { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.prendas-orc input { width: 100px; }
+.prendas-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 90px auto auto; gap: 8px; }
+.prendas-pessoa { margin-top: 16px; }
+.prendas-pessoa h4 { margin: 0 0 6px; }
+.prendas-pessoa ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.prenda { display: grid; grid-template-columns: minmax(0, 1fr) 90px auto auto 30px; gap: 8px; align-items: center; }
+.prenda .quadrado { width: 30px; height: 30px; padding: 0; }
+.prenda-entregue .prenda-ideia { text-decoration: line-through; color: var(--suave); }
 .lista-evitar .evitar-quem { width: auto; min-height: 0; padding: 1px 6px; font-size: 12px; color: var(--suave); background: var(--fundo); border: 1px solid var(--borda); border-radius: 999px; }
 .receita-texto { margin: 4px 0 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .receita-acoes { margin-top: 14px; }

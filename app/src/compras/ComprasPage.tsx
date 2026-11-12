@@ -2,6 +2,7 @@ import type { Estimativa } from '../ia/ia'
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { formatarData } from '../dados/resumoDia'
 import { ApagaoPainel } from './ApagaoPainel'
+import { PrendasPainel } from './PrendasPainel'
 import { DespensaPainel } from './DespensaPainel'
 import { EmentaPainel } from './EmentaPainel'
 import { EvitarPainel } from './EvitarPainel'
@@ -70,6 +71,7 @@ type Props = {
   calcularKcal?: (nome: string) => Promise<Estimativa>
   /** Plano Apagão ativado nas definições. */
   apagao?: boolean
+  prendas?: boolean
   /** Claude Code deste computador, só quando a conta o ligou nas definições. */
   claude?: ClaudeLocal | null
 }
@@ -213,7 +215,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, calcularKcal, apagao = false, claude = null }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, calcularKcal, apagao = false, prendas = false, claude = null }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -495,7 +497,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       </div>
 
       <div className="registar" role="group" aria-label="Partes de Casa">
-        {partesCasa({ receitas: Boolean(receitas), partilha: Boolean(partilha), apagao }).map((p) => (
+        {partesCasa({ receitas: Boolean(receitas), partilha: Boolean(partilha), apagao, prendas }).map((p) => (
           <button type="button" key={p.id} className="separador" aria-pressed={painel === p.id} onClick={() => setPainel(p.id)}>{p.nome}</button>
         ))}
       </div>
@@ -531,6 +533,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
       {painel === 'receitas' ? (typeof receitas === 'function' ? receitas(nomesEvitar(lista)) : receitas) : null}
       {painel === 'evitar' ? <EvitarPainel store={store} lista={lista} comDesfazer={comAnularTudo} /> : null}
       {painel === 'apagao' && apagao ? <ApagaoPainel store={store} lista={lista} hoje={hoje} comDesfazer={comAnularTudo} /> : null}
+      {painel === 'prendas' && prendas ? <PrendasPainel store={store} lista={lista} hoje={hoje} comDesfazer={comAnularTudo} /> : null}
       {painel === 'partilha' && partilha ? <PartilhaPainel store={store} api={partilha} copiar={copiar} /> : null}
 
       {painel === 'lojas' ? <LojasPainel store={store} lista={lista} onAviso={(t) => { setDesfazer(null); setAviso(t) }} comAnular={comAnularTudo} /> : null}
