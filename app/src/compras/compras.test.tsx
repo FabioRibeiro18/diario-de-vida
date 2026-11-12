@@ -219,10 +219,22 @@ describe('ComprasPage', () => {
     await user.upload(screen.getByLabelText('Carregar de Excel'), ficheiro)
     expect(await screen.findByText(/2 produtos novos, 0 atualizados, 1 foi para a lista/)).toBeInTheDocument()
     expect(store.obter().despensa?.[0]).toMatchObject({ name: 'Arroz', qtd: 3, minimo: 1 })
-    expect(screen.getByText(/Lidl.*1,20/)).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Loja de Arroz' })).toHaveValue('Lidl')
     await user.click(screen.getByRole('button', { name: 'Anular' }))
     expect(store.obter().despensa ?? []).toEqual([])
-    expect(screen.queryByText(/Lidl/)).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Loja de Arroz' })).toBeNull()
+  })
+
+  it('a loja de cada produto escolhe-se na despensa, ao adicionar e na linha', async () => {
+    const { user, store } = montar()
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.type(screen.getByRole('textbox', { name: 'Produto da despensa' }), 'Arroz')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Loja onde se compra' }), 'Continente')
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(screen.getByRole('combobox', { name: 'Loja de Arroz' })).toHaveValue('Continente')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Loja de Arroz' }), 'Mercadona')
+    expect(store.obter().produtos?.find((p) => p.name === 'Arroz')?.store).toBe('Mercadona')
+    expect(screen.getByRole('combobox', { name: 'Loja onde se compra' })).toHaveValue('')
   })
 
   it('um ficheiro errado explica o problema e não muda nada', async () => {

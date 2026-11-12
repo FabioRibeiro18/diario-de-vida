@@ -67,6 +67,7 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   const [qtd, setQtd] = useState('')
   const [minimo, setMinimo] = useState('')
   const [cat, setCat] = useState('auto')
+  const [loja, setLoja] = useState('')
   const itens = lista.despensa ?? []
   const naoTenho = itens.filter((x) => !x.tem)
   const tenho = itens.filter((x) => x.tem)
@@ -79,12 +80,13 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
     e.preventDefault()
     if (!nome.trim()) return
     const r = adicionarDespensa(lista, nome, cat, novo(), true, { qtd: lerInteiro(qtd), minimo: lerInteiro(minimo) })
-    store.alterar(() => r.lista)
+    store.alterar(() => (loja && !r.repetido ? definirLojaProduto(r.lista, nome.trim(), loja) : r.lista))
     onAviso(r.repetido ? `«${r.repetido}» já está na despensa.` : '')
     setNome('')
     setQtd('')
     setMinimo('')
     setCat('auto')
+    setLoja('')
   }
 
   function marcar(x: ItemDespensa, tem: boolean) {
@@ -110,7 +112,11 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
         <CampoInteiro key={`q-${x.qtd}`} rotulo={`Quantidade de ${x.name}`} valor={x.qtd} onMudar={(n) => { if (n !== undefined) aplicar(x, (l) => definirQuantidade(l, x.id, n, chave, novo())) }} />
         <button type="button" className="sugestao" aria-label={`Mais um de ${x.name}`} onClick={() => aplicar(x, (l) => definirQuantidade(l, x.id, (x.qtd ?? 0) + 1, chave, novo()))}>+</button>
         <label className="minimo">Mínimo <CampoInteiro key={`m-${x.minimo}`} rotulo={`Mínimo de ${x.name}`} valor={x.minimo} onMudar={(n) => aplicar(x, (l) => definirMinimo(l, x.id, n, chave, novo()))} /></label>
-        {lojaDe(x.name) || textoPreco(x.name) ? <small className="preco-despensa">{[lojaDe(x.name), textoPreco(x.name)].filter(Boolean).join(' · ')}</small> : null}
+        <select className="loja-despensa" aria-label={`Loja de ${x.name}`} value={lojaDe(x.name)} onChange={(e) => store.alterar((l) => definirLojaProduto(l, x.name, e.target.value))}>
+          <option value="">Loja?</option>
+          {[...new Set([...lojas, lojaDe(x.name)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        {textoPreco(x.name) ? <small className="preco-despensa">{textoPreco(x.name)}</small> : null}
       </div>
       <div className="estado-despensa">
         {estaAAcabar(x) ? <small><strong>A acabar</strong></small> : null}
@@ -124,12 +130,6 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
       <button type="button" className="remover" aria-label={`Retirar ${x.name} da despensa`} onClick={() => comDesfazer(`Retirado da despensa: ${x.name}`, () => store.alterar((l) => removerDespensa(l, x.id)))}>×</button>
       {aEditarPreco === x.name ? (
         <div className="editar-produto">
-          <label>Loja
-            <select aria-label={`Loja de ${x.name}`} value={lojaDe(x.name)} onChange={(e) => store.alterar((l) => definirLojaProduto(l, x.name, e.target.value))}>
-              <option value="">Sem indicar</option>
-              {[...new Set([...lojas, lojaDe(x.name)].filter(Boolean))].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
           {formPreco(x.name)}
         </div>
       ) : null}
@@ -159,9 +159,13 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
               <option value="auto">Automático</option>
               {CATEGORIAS.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
             </select>
+            <select name="loja-despensa" aria-label="Loja onde se compra" value={loja} onChange={(e) => setLoja(e.target.value)}>
+              <option value="">Loja?</option>
+              {lojas.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
             <button type="submit" className="secundario">Adicionar</button>
           </form>
-          <p className="detalhe">Quando a quantidade baixa até ao mínimo, o produto vai sozinho para a lista de compras deste mês. Sem mínimo, vai quando chega a zero. Comprar na lista soma à quantidade. O link e o preço de cada produto ficam aqui, no botão €, e a lista de compras lê-os daqui.</p>
+          <p className="detalhe">Quando a quantidade baixa até ao mínimo, o produto vai sozinho para a lista de compras deste mês. Sem mínimo, vai quando chega a zero. Comprar na lista soma à quantidade. A loja de cada produto escolhe-se na própria linha; o link e o preço ficam no botão €, e a lista de compras lê-os daqui.</p>
           <div className="sugestoes acoes-lista">
             <label className="botao-secundario">
               Carregar de Excel
