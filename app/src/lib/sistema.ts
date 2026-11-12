@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Cofre } from '../financas/movimentos'
 import type { TransporteOllama } from '../ia/iaLocal'
+import type { ClaudeLocal } from '../compras/claudePrecos'
 
 // Na janela do programa, os links abrem no browser do computador.
 // Só abre páginas seguras: os endereços podem vir de dados importados.
@@ -45,6 +46,10 @@ export const cofreFinancas: Cofre = {
 }
 
 export const lerPaginaProduto = (url: string) => invoke<string>('ler_pagina_produto', { url })
+export const claudeLocal: ClaudeLocal = {
+  disponivel: async () => '__TAURI_INTERNALS__' in window && (await invoke<boolean>('claude_disponivel')),
+  procurarLinks: (produtos) => invoke<string>('claude_links', { produtos }),
+}
 export const lerCotacao = (simbolo: string) => invoke<string>('ler_cotacao', { simbolo })
 export const lerHistoricoAcao = (simbolo: string) => invoke<string>('ler_historico_acao', { simbolo })
 export const googleCalendar = (uid: string): ApiGoogle => ({

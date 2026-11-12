@@ -14,7 +14,7 @@ import { criarListaStore, importarLinhas, mesDe, porComprar, repor } from './com
 import { apiPartilha, remoteLista } from './compras/listaSupabase'
 import { LembretesCard } from './lembretes/LembretesCard'
 import { guardarEnviados, lembretesDevidos, lerEnviados, lerPrefs, type Prefs } from './lembretes/lembretes'
-import { googleCalendar, abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
+import { googleCalendar, abrirExterno, arranqueAtivo, arranqueDefinir, cofreFinancas, guardarFicheiro, lerPaginaProduto, claudeLocal, notificar, pedirPermissaoNotificacoes, transporteOllama } from './lib/sistema'
 import { Paleta } from './paleta/Paleta'
 import { recolherItens, type Destino, type ItemPaleta } from './paleta/pesquisa'
 import { RankingPage, type LinhaRanking } from './ranking/RankingPage'
@@ -62,6 +62,8 @@ import { SubmenuCasa } from './compras/SubmenuCasa'
 import { partesCasa, type ParteCasa } from './compras/partesCasa'
 import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
 import { ApagaoCard } from './conta/ApagaoCard'
+import { ClaudeCard } from './conta/ClaudeCard'
+import { guardarClaudeLigado, lerClaudeLigado } from './compras/claudePrecos'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
@@ -112,6 +114,12 @@ export default function App() {
   const [parteFinancas, setParteFinancas] = useState<ParteFinancas>('geral')
   const [parteCasa, setParteCasa] = useState<ParteCasa>('lista')
   const [apagaoAtivo, setApagaoAtivo] = useState(() => lerApagaoAtivo(window.localStorage))
+  // o Claude Code só existe em alguns computadores; ligá-lo é por conta
+  const [claudeExiste, setClaudeExiste] = useState(false)
+  const [, setClaudeMudou] = useState(0)
+  useEffect(() => {
+    claudeLocal.disponivel().then(setClaudeExiste, () => setClaudeExiste(false))
+  }, [])
   const [paletaAberta, setPaletaAberta] = useState(false)
   const [irParaDia, setIrParaDia] = useState<{ data: string; n: number } | null>(null)
   const [pesquisaFinancas, setPesquisaFinancas] = useState<{ texto: string; n: number } | null>(null)
@@ -533,7 +541,7 @@ export default function App() {
         ) : pagina === 'financas' ? (
           <FinancasPage key={pesquisaFinancas?.n ?? 'financas'} pesquisa={pesquisaFinancas} remoto={remoteFinancas} copiar={copiarTexto} parte={parteFinancas} uid={session.user.id} cofre={cofreFinancas} armazemAntigo={window.localStorage} lerPdf={lerTextoDoPdf} pedirLocal={pedirIaLocal} guardarFicheiro={guardarFicheiro} />
         ) : pagina === 'compras' && lista ? (
-          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={(evitar: string[]) => <ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} evitar={evitar} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} />
+          <ComprasPage store={lista} hoje={hoje} copiar={copiarTexto} guardarFicheiro={guardarFicheiro} uid={session.user.id} armazem={window.localStorage} pedirLocal={pedirIaLocal} lerPagina={lerPaginaProduto} partilha={apiPartilha} painel={parteCasa} onPainel={escolherParteCasa} receitas={(evitar: string[]) => <ReceitasPage api={receitasSupabase} uid={session.user.id} titulo={false} evitar={evitar} />} listarReceitas={receitasSupabase.listar} calcularKcal={calcularKcal} apagao={apagaoAtivo} claude={claudeExiste && lerClaudeLigado(window.localStorage, session.user.id) ? claudeLocal : null} />
         ) : pagina === 'conta' ? (
           <ContaPage
             store={store}
@@ -548,6 +556,7 @@ export default function App() {
               <ArranqueCard ler={arranqueAtivo} definir={arranqueDefinir} />
               <TempoLocalCard atual={localTempo} procurar={procurarLocais} onGuardar={guardarLocalTempo} />
               <ApagaoCard ativo={apagaoAtivo} onMudar={mudarApagao} />
+              {claudeExiste ? <ClaudeCard ligado={lerClaudeLigado(window.localStorage, session.user.id)} onMudar={(v) => { guardarClaudeLigado(window.localStorage, session.user.id, v); setClaudeMudou((n) => n + 1) }} /> : null}
               <IaCard transporte={transporteOllama} storage={window.localStorage} onMudarModo={setModoIa} />
               <LembretesCard
                 key={config === null ? 'a-carregar' : 'pronto'}

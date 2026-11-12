@@ -43,6 +43,9 @@ import {
 } from './lista'
 import { comHistorico, estimarPrecos, guardarLidos, guardarPrecos, lerEmFalta, lerLidos, lerPrecos, lerProduto, notaDoPreco, validarLink, type PrecoLido } from './precos'
 
+import { jaProcurouHoje, marcarProcura, procurarPrecos, type ClaudeLocal } from './claudePrecos'
+import { ProcurarClaude } from './ProcurarClaude'
+
 const FORMATO = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' })
 
 type Props = {
@@ -66,6 +69,8 @@ type Props = {
   calcularKcal?: (nome: string) => Promise<Estimativa>
   /** Plano Apagão ativado nas definições. */
   apagao?: boolean
+  /** Claude Code deste computador, só quando a conta o ligou nas definições. */
+  claude?: ClaudeLocal | null
 }
 
 // Em destaque antes do nome: um número simples lê-se como "2 ×", o resto (1 kg) fica como foi escrito.
@@ -207,7 +212,7 @@ function FormCompra({ chave, hoje, temComprados, lojas, onRegistar }: {
   )
 }
 
-export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, calcularKcal, apagao = false }: Props) {
+export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem, pedirLocal, lerPagina, partilha, painel: painelExterno, onPainel, receitas, listarReceitas, calcularKcal, apagao = false, claude = null }: Props) {
   useSyncExternalStore(store.subscrever, store.versao)
   const [ano, setAno] = useState(Number(hoje.slice(0, 4)))
   const [mesN, setMesN] = useState(Number(hoje.slice(5, 7)) - 1)
@@ -533,6 +538,22 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
             <h3>Por comprar ({pendentes.length})</h3>
             {estimativa > 0 ? <small title="Soma os preços lidos, os escritos por ti e as estimativas do modelo local">Total aproximado {formatarEuros(estimativa)}</small> : null}
           </div>
+          {claude ? (
+            <ProcurarClaude
+              produtos={pendentes.length}
+              jaHoje={jaProcurouHoje(armazem, uid, hoje)}
+              onProcurar={async () => {
+                const semLink = new Set(conhecidos.filter((p) => !p.link).map((p) => normalizar(p.name)))
+                const r = await procurarPrecos(pendentes.map((x) => x.name), claude, lerPagina, pedirLocal, mesAtual, hoje, (nomeProduto, preco, link) => {
+                  gravarLido(nomeProduto, preco)
+                  // o mais barato chega por último: fica como link do produto, para a leitura mensal
+                  if (semLink.has(normalizar(nomeProduto))) store.alterar((l) => definirLink(l, nomeProduto, link))
+                })
+                marcarProcura(armazem, uid, hoje)
+                return r
+              }}
+            />
+          ) : null}
           <form className="form-lista" onSubmit={adicionar}>
             <input ref={campoNome} name="item" autoComplete="off" list="produtos-conhecidos" aria-label="Item" placeholder="O que falta comprar…" value={nome} onChange={(e) => setNome(e.target.value)} />
             <datalist id="produtos-conhecidos">{conhecidos.map((p) => <option key={p.name} value={p.name} />)}</datalist>

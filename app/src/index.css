@@ -692,3 +692,4 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 }
 
 .mascote-esconder { display: block; margin-top: 6px; font-size: 12px; color: var(--suave); }
+.procurar-claude { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-bottom: 12px; }

@@ -1,6 +1,7 @@
 mod cofre;
 mod google;
 mod ollama;
+mod claude;
 mod paginas;
 
 use tauri::{
@@ -77,6 +78,8 @@ pub fn run() {
             ollama::ollama_modelos,
             ollama::ollama_chat,
             paginas::ler_pagina_produto,
+            claude::claude_disponivel,
+            claude::claude_links,
             google::google_estado,
             google::google_ligar,
             google::google_desligar,
