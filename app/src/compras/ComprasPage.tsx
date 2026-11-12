@@ -43,6 +43,7 @@ import {
 } from './lista'
 import { comHistorico, estimarPrecos, guardarLidos, guardarPrecos, lerEmFalta, lerLidos, lerPrecos, lerProduto, notaDoPreco, validarLink, type PrecoLido } from './precos'
 
+import { FILTRO_VAZIO, FiltroProdutos, filtroAtivo, passaFiltro } from './FiltroProdutos'
 import { jaProcurouHoje, marcarProcura, procurarPrecos, type ClaudeLocal } from './claudePrecos'
 import { ProcurarClaude } from './ProcurarClaude'
 
@@ -226,6 +227,7 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const aEstimar = useRef(false)
   const [lidos, setLidos] = useState(() => lerLidos(armazem, uid))
   const [aEditarPreco, setAEditarPreco] = useState<string | null>(null)
+  const [filtro, setFiltro] = useState(FILTRO_VAZIO)
   const aLerPaginas = useRef(false)
   const lidosAtuais = useRef(lidos)
   const [aviso, setAviso] = useState('')
@@ -293,6 +295,8 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
   const titulo = FORMATO.format(new Date(ano, mesN, 1))
   const pendentes = mes.items.filter((x) => !x.done)
   const comprados = mes.items.filter((x) => x.done)
+  const filtrando = filtroAtivo(filtro)
+  const pendentesVistos = filtrando ? pendentes.filter((x) => passaFiltro(filtro, x.name, x.cat, x.store ?? '')) : pendentes
   const total = mes.buys.reduce((s, b) => s + b.amount, 0)
   const habituais = produtosHabituais(lista, chave)
   const lojas = [...new Set([...lojasAtivas(lista).map((l) => l.nome), ...conhecidos.map((p) => p.store).filter(Boolean)])]
@@ -586,8 +590,9 @@ export function ComprasPage({ store, hoje, copiar, guardarFicheiro, uid, armazem
             </div>
           ) : null}
 
-          {pendentes.length === 0 ? <p className="vazio lista-vazia">Nada por comprar neste mês.</p> : CATEGORIAS.map((c) => {
-            const itens = pendentes.filter((x) => x.cat === c.id)
+          {pendentes.length ? <FiltroProdutos filtro={filtro} onMudar={setFiltro} lojas={lojas} onde="lista de compras" /> : null}
+          {pendentes.length === 0 ? <p className="vazio lista-vazia">Nada por comprar neste mês.</p> : pendentesVistos.length === 0 ? <p className="vazio lista-vazia">Nada encontrado com este filtro ({pendentes.length} por comprar).</p> : CATEGORIAS.map((c) => {
+            const itens = pendentesVistos.filter((x) => x.cat === c.id)
             return itens.length ? (
               <div key={c.id} className="grupo-lista">
                 <h4>{c.nome}</h4>

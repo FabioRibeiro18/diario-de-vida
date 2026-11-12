@@ -424,6 +424,8 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 
 .acoes-linha { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.filtro-produtos { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; margin: 10px 0; }
+.filtro-produtos input, .filtro-produtos select { min-width: 0; padding: 8px 10px; font-size: 14px; }
 .form-despensa { display: grid; grid-template-columns: 72px 104px 84px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
 .form-despensa > input[name="despensa"] { grid-column: 1 / -1; }
 .form-despensa input, .form-despensa select { min-width: 0; padding: 8px 10px; font-size: 14px; }

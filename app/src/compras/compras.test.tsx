@@ -9,6 +9,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ComprasPage } from './ComprasPage'
+import { FILTRO_VAZIO, SEM_LOJA, passaFiltro } from './FiltroProdutos'
 import { estimarPrecos, guardarPrecos, lerEmFalta, lerPrecoDaPagina, lerPrecos, lerProduto, lojaDoLink, precoDeclarado, validarLink, valoresEmEuros } from './precos'
 import {
   importarLinhas,
@@ -197,6 +198,33 @@ describe('ComprasPage', () => {
     expect(store.obter().months['2026-11'].items[0].name).toBe('Papel')
   })
 
+  it('procura na despensa e na lista por loja e por tipo', async () => {
+    const { user, store } = montar()
+    store.alterar((l) => {
+      let r = adicionarDespensa(l, 'Arroz', 'mercearia', { id: 'd1', agora: 1 }).lista
+      r = adicionarDespensa(r, 'Champô', 'higiene', { id: 'd2', agora: 2 }).lista
+      r = definirLojaProduto(r, 'Arroz', 'Lidl')
+      r = adicionarItem(r, '2026-11', 'Leite', '', 'frescos', { id: 'i1', agora: 3 }, 'Continente').lista
+      return adicionarItem(r, '2026-11', 'Pão', '', 'padaria', { id: 'i2', agora: 4 }, 'Lidl').lista
+    })
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Filtrar a lista de compras por loja' }), 'Lidl')
+    expect(screen.getByText('Pão')).toBeInTheDocument()
+    expect(screen.queryByText('Leite')).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Limpar' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Procurar produto na lista de compras' }), 'frescos')
+    expect(screen.getByText('Leite')).toBeInTheDocument()
+    expect(screen.queryByText('Pão')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Despensa' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filtrar a despensa por tipo' }), 'higiene')
+    expect(screen.getByRole('checkbox', { name: 'Tenho Champô' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Tenho Arroz' })).toBeNull()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filtrar a despensa por tipo' }), '')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Filtrar a despensa por loja' }), 'Lidl')
+    expect(screen.getByRole('checkbox', { name: 'Tenho Arroz' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Tenho Champô' })).toBeNull()
+  })
+
   it('o preço define-se na despensa e a lista lê-o de lá', async () => {
     const { user, store } = montar()
     await user.click(screen.getByRole('button', { name: 'Despensa' }))
@@ -300,11 +328,11 @@ describe('ComprasPage', () => {
     const { user } = montar()
     await user.type(screen.getByRole('combobox', { name: 'Item' }), 'Leite')
     await user.type(screen.getByRole('combobox', { name: 'Loja do produto' }), 'Lidl{Enter}')
-    expect(screen.getByText('Lidl')).toBeInTheDocument()
+    expect(screen.getByText('Lidl', { selector: 'small' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remover Leite' }))
     await user.click(screen.getByRole('button', { name: 'Adicionar Leite' }))
     expect(screen.getByText('Leite', { exact: false, selector: 'label' })).toBeInTheDocument()
-    expect(screen.getByText('Lidl')).toBeInTheDocument()
+    expect(screen.getByText('Lidl', { selector: 'small' })).toBeInTheDocument()
   })
 
   it('guarda o link, lê o preço da loja e recusa a Amazon', async () => {
@@ -925,5 +953,20 @@ describe('registar gastos pelo chat', () => {
     expect(registarGasto(l, 'gastei 5 minutos a correr', CH, n)).toBeNull()
     expect(registarGasto(l, 'quanto papel tenho?', CH, n)).toBeNull()
     expect(registarGasto(l, 'o papel acabou?', CH, n)).toBeNull()
+  })
+})
+
+describe('passaFiltro', () => {
+  it('o texto procura no nome, na loja e no tipo, sem acentos', () => {
+    const f = { ...FILTRO_VAZIO, texto: 'champo' }
+    expect(passaFiltro(f, 'Champô', 'higiene', '')).toBe(true)
+    expect(passaFiltro({ ...FILTRO_VAZIO, texto: 'lidl' }, 'Arroz', 'mercearia', 'Lidl')).toBe(true)
+    expect(passaFiltro({ ...FILTRO_VAZIO, texto: 'merce' }, 'Arroz', 'mercearia', '')).toBe(true)
+    expect(passaFiltro({ ...FILTRO_VAZIO, texto: 'leite' }, 'Arroz', 'mercearia', '')).toBe(false)
+  })
+  it('sem loja só mostra os produtos sem loja', () => {
+    expect(passaFiltro({ ...FILTRO_VAZIO, loja: SEM_LOJA }, 'Arroz', 'mercearia', '')).toBe(true)
+    expect(passaFiltro({ ...FILTRO_VAZIO, loja: SEM_LOJA }, 'Arroz', 'mercearia', 'Lidl')).toBe(false)
+    expect(passaFiltro({ ...FILTRO_VAZIO, loja: 'lidl' }, 'Arroz', 'mercearia', 'Lidl')).toBe(true)
   })
 })

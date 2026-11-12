@@ -18,6 +18,7 @@ import {
   type Lista,
   type ListaStore,
 } from './lista'
+import { FILTRO_VAZIO, FiltroProdutos, filtroAtivo, passaFiltro } from './FiltroProdutos'
 
 type Props = {
   store: ListaStore
@@ -71,12 +72,16 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   const [cat, setCat] = useState('auto')
   const [loja, setLoja] = useState('')
   const [unidade, setUnidade] = useState('')
+  const [filtro, setFiltro] = useState(FILTRO_VAZIO)
   const itens = lista.despensa ?? []
-  const naoTenho = itens.filter((x) => !x.tem)
-  const tenho = itens.filter((x) => x.tem)
   const nomes = new Set(itens.map((x) => normalizar(x.name)))
   const conhecidos = produtosConhecidos(lista)
   const lojaDe = (n: string) => conhecidos.find((p) => normalizar(p.name) === normalizar(n))?.store ?? ''
+  const filtrando = filtroAtivo(filtro)
+  const visiveis = filtrando ? itens.filter((x) => passaFiltro(filtro, x.name, x.cat, lojaDe(x.name))) : itens
+  const naoTenho = visiveis.filter((x) => !x.tem)
+  const tenho = visiveis.filter((x) => x.tem)
+  const contar = (n: number, de: ItemDespensa[]) => (filtrando ? `${n} de ${de.length}` : String(n))
   const sugestoes = conhecidos.filter((p) => !nomes.has(normalizar(p.name))).slice(0, 12)
 
   function adicionar(e: FormEvent) {
@@ -155,10 +160,12 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
   })
 
   return (
+    <>
+    {itens.length ? <FiltroProdutos filtro={filtro} onMudar={setFiltro} lojas={lojas} onde="despensa" /> : null}
     <div className="dia-colunas">
       <main className="dia-principal">
         <section className="cartao">
-          <div className="momento-topo"><h3>Tenho ({tenho.length})</h3></div>
+          <div className="momento-topo"><h3>Tenho ({contar(tenho.length, itens.filter((x) => x.tem))})</h3></div>
           <form className="form-despensa" onSubmit={adicionar}>
             <input name="despensa" autoComplete="off" aria-label="Produto da despensa" placeholder="O que tens em casa…" value={nome} onChange={(e) => setNome(e.target.value)} />
             <input name="qtd-despensa" inputMode="numeric" autoComplete="off" aria-label="Quantidade em casa" placeholder="Qtd." value={qtd} onChange={(e) => setQtd(e.target.value)} />
@@ -192,15 +199,16 @@ export function DespensaPainel({ store, lista, chave, onAviso, comDesfazer, text
               ))}
             </div>
           ) : null}
-          {tenho.length ? grupos(tenho) : <p className="vazio lista-vazia">Ainda não há nada marcado como “tenho”. Adiciona um produto, ou marca-o como comprado na lista de compras.</p>}
+          {tenho.length ? grupos(tenho) : filtrando ? <p className="vazio lista-vazia">Nada encontrado com este filtro.</p> : <p className="vazio lista-vazia">Ainda não há nada marcado como “tenho”. Adiciona um produto, ou marca-o como comprado na lista de compras.</p>}
         </section>
       </main>
       <aside className="dia-lateral coluna-larga" aria-label="O que falta em casa">
         <section className="cartao">
-          <div className="momento-topo"><h3>Não tenho ({naoTenho.length})</h3></div>
-          {naoTenho.length ? grupos(naoTenho) : <p className="vazio lista-vazia">Não falta nada.</p>}
+          <div className="momento-topo"><h3>Não tenho ({contar(naoTenho.length, itens.filter((x) => !x.tem))})</h3></div>
+          {naoTenho.length ? grupos(naoTenho) : filtrando ? <p className="vazio lista-vazia">Nada encontrado com este filtro.</p> : <p className="vazio lista-vazia">Não falta nada.</p>}
         </section>
       </aside>
     </div>
+    </>
   )
 }
