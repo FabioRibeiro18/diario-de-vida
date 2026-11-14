@@ -101,8 +101,12 @@ const limpar = (v) => {
 };
 const secao = (obj, nome) => (nome ? { [nome]: obj?.[nome] ?? null } : obj);
 const SECOES = 'Sem «secao» devolve só os nomes das secoes e o tamanho de cada uma; com «secao» devolve essa parte.';
-const resumo = (obj) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) =>
-  [k, Array.isArray(v) ? `${v.length} itens` : v && typeof v === 'object' ? `${Object.keys(v).length} chaves` : typeof v]));
+// Secoes pequenas vem completas (ex.: «evitar», «lojas»); as grandes so resumidas, com a forma de as abrir.
+const resumo = (obj, limite = 1500) => Object.fromEntries(Object.entries(obj || {}).map(([k, v]) => {
+  if (JSON.stringify(v ?? null).length <= limite) return [k, v];
+  const tam = Array.isArray(v) ? `${v.length} itens` : `${Object.keys(v || {}).length} chaves`;
+  return [k, `«${tam}, grande: pede esta secao com secao="${k}"»`];
+}));
 
 server.registerTool('ler_casa', {
   description: 'Lê a casa partilhada (lista de compras por mes, despensa, ementa, receitas, lojas, apagao, prendas, produtos a evitar). ' + SECOES,
