@@ -7,3 +7,6 @@ Thumbs.db
 # segredos locais
 .env.push.local
 *.local.env
+
+# MCP
+mcp/node_modules/
