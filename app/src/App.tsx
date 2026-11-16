@@ -58,6 +58,8 @@ import { TrabalhoPage } from './dados/TrabalhoPage'
 import { temasSupabase } from './temas/temasSupabase'
 import { ReceitasPage } from './receitas/ReceitasPage'
 import { receitasSupabase } from './receitas/receitasSupabase'
+import { NutricionistaPage } from './nutricionista/NutricionistaPage'
+import { nutricionistaSupabase } from './nutricionista/nutricionistaSupabase'
 import { SubmenuCasa } from './compras/SubmenuCasa'
 import { partesCasa, type ParteCasa } from './compras/partesCasa'
 import { guardarApagaoAtivo, lerApagaoAtivo } from './compras/apagao'
@@ -69,12 +71,13 @@ import { guardarClaudeLigado, lerClaudeLigado } from './compras/claudePrecos'
 import { PassadeiraPage } from './passadeira/PassadeiraPage'
 import { carregarPlano, gravarPlano } from './passadeira/planoSupabase'
 
-type Pagina = 'dia' | 'trabalho' | 'temas' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
+type Pagina = 'dia' | 'trabalho' | 'temas' | 'nutricionista' | 'passadeira' | 'estatisticas' | 'financas' | 'compras' | 'calendario' | 'chat' | 'ranking' | 'conta'
 
 const SEPARADORES: { id: Pagina; nome: string }[] = [
   { id: 'dia', nome: 'Dia' },
   { id: 'trabalho', nome: 'Trabalho' },
   { id: 'temas', nome: 'Temas' },
+  { id: 'nutricionista', nome: 'Nutricionista' },
   { id: 'passadeira', nome: 'Passadeira' },
   { id: 'estatisticas', nome: 'Estatísticas' },
   { id: 'financas', nome: 'Finanças' },
@@ -526,6 +529,8 @@ export default function App() {
           <TrabalhoPage store={store} hoje={hoje} />
         ) : pagina === 'temas' ? (
           <TemasPage api={temasSupabase} hoje={hoje} uid={session.user.id} />
+        ) : pagina === 'nutricionista' ? (
+          <NutricionistaPage api={nutricionistaSupabase} hoje={hoje} />
         ) : pagina === 'passadeira' ? (
           <PassadeiraPage
             uid={session.user.id}

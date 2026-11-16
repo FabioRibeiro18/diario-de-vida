@@ -567,6 +567,19 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .etiqueta-receita.adoramos { color: var(--fundo); background: var(--acento); border-color: var(--acento); }
 .etiqueta-receita.gostamos { color: var(--acento); border-color: var(--acento); }
 .etiqueta-receita.nao-gostamos { color: var(--erro); border-color: var(--erro); }
+/* Nutricionista */
+.nutri-intro { margin: 0 0 6px; max-width: 70ch; }
+.nutri-seccao { margin: 22px 0 10px; }
+.nutri-grelha { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+.nutri-cartao { min-width: 0; }
+.nutri-hoje { max-width: 640px; }
+.nutri-hoje ul.rotina { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.nutri-hoje ul.rotina label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; padding: 6px 4px; border-radius: 8px; }
+.nutri-hoje ul.rotina label:hover { background: var(--fundo); }
+.nutri-hoje ul.rotina input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.nutri-hoje .feito .rotina-titulo { text-decoration: line-through; color: var(--suave); }
+.nutri-hoje .rotina-hora { font-size: 13px; color: var(--suave); }
+.nutri-progresso { font-variant-numeric: tabular-nums; }
 @media (max-width: 900px) {
   .receitas-grelha { grid-template-columns: minmax(0, 1fr); }
   .receitas-grelha > .cartao { position: static; }
