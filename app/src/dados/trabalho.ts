@@ -189,4 +189,57 @@ export function formatarSaldo(min: number): string {
   return `${min < 0 ? '-' : '+'}${h}h${m ? `${m}m` : ''}`
 }
 
+// ── Horas extra com indicação de projeto / desenvolvimento ──
+// Guardadas no dia em `extraWork` (mesmo formato na app antiga). Não mexem no banco de horas.
+export type TipoExtra = 'projeto' | 'desenvolvimento'
+export const TIPOS_EXTRA: { valor: TipoExtra; nome: string }[] = [
+  { valor: 'projeto', nome: 'Projeto' },
+  { valor: 'desenvolvimento', nome: 'Desenvolvimento' },
+]
+export type HoraExtra = { id: string; tipo: TipoExtra; nome: string; mins: number; nota: string }
+
+export function lerHorasExtra(d: DayData): HoraExtra[] {
+  if (!Array.isArray(d.extraWork)) return []
+  return d.extraWork.flatMap((e: unknown) => {
+    if (!e || typeof e !== 'object') return []
+    const r = e as Record<string, unknown>
+    const mins = Number(r.mins)
+    if (!Number.isFinite(mins) || mins <= 0) return []
+    return [{
+      id: typeof r.id === 'string' ? r.id : String(mins),
+      tipo: r.tipo === 'desenvolvimento' ? 'desenvolvimento' : 'projeto',
+      nome: typeof r.nome === 'string' ? r.nome : '',
+      mins,
+      nota: typeof r.nota === 'string' ? r.nota : '',
+    }]
+  })
+}
+
+// Aceita "1:30", "1h30", "1,5", "2" ou "90m"; devolve minutos (0 se não perceber).
+export function lerDuracao(texto: string): number {
+  const s = texto.trim().toLowerCase().replace(',', '.')
+  let m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})?$/)
+  if (m) return Number(m[1]) * 60 + Number(m[2] ?? 0)
+  m = s.match(/^(\d{1,3})\s*m(in)?$/)
+  if (m) return Number(m[1])
+  return /^\d*\.?\d+$/.test(s) ? Math.round(Number(s) * 60) : 0
+}
+
+// Total de horas extra num mês (AAAA-MM), por tipo e projeto, do maior para o menor.
+export function horasExtraDoMes(dias: DiaDatado[], mes: string) {
+  const grupos = new Map<string, { tipo: TipoExtra; nome: string; mins: number }>()
+  let total = 0
+  for (const { data, dados } of dias) {
+    if (!data.startsWith(`${mes}-`)) continue
+    for (const e of lerHorasExtra(dados)) {
+      const chave = `${e.tipo}|${e.nome.trim().toLowerCase()}`
+      const g = grupos.get(chave) ?? { tipo: e.tipo, nome: e.nome.trim(), mins: 0 }
+      g.mins += e.mins
+      grupos.set(chave, g)
+      total += e.mins
+    }
+  }
+  return { total, grupos: [...grupos.values()].sort((a, b) => b.mins - a.mins) }
+}
+
 // ── Exercício ──

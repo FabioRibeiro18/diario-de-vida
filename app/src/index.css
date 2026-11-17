@@ -154,6 +154,10 @@ textarea:focus-visible, select:focus-visible { outline: 2px solid var(--acento);
 .resumo-trabalho { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; }
 .campo-hora { display: flex; align-items: flex-end; gap: 6px; }
 .campo-hora label { flex: 1; min-width: 0; }
+.etiqueta-extra { flex: none; padding: 1px 8px; font-size: 12px; background: var(--borda); border-radius: 999px; }
+.extra-texto { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.extra-texto small { color: var(--suave); }
+.extra-horas { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
 .niveis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .topo-esquerda { display: flex; align-items: center; gap: 20px; min-width: 0; }
 .navegacao { display: flex; gap: 4px; }

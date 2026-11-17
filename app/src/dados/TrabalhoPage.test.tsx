@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TrabalhoPage } from './TrabalhoPage'
 import { createDayStore, type DayData, type RemoteDays } from './dayStore'
-import { calcularDia, diasUteis, feriado, pascoa } from './trabalho'
+import { calcularDia, diasUteis, feriado, lerDuracao, pascoa } from './trabalho'
 
 const DIAS: Record<string, DayData> = {
   '2026-10-30': { workStart: '09:00', workEnd: '18:00' },
@@ -60,6 +60,24 @@ describe('TrabalhoPage', () => {
     expect(store.getDay('2026-11-02').workEnd).toBe('18:00')
   })
 
+  it('regista horas extra com projeto ou desenvolvimento e soma o mês', async () => {
+    const { store } = montar()
+    const user = userEvent.setup()
+    await screen.findByRole('button', { name: '2026-11-02, 10:00, +2h' })
+    await user.selectOptions(screen.getByLabelText('Tipo'), 'desenvolvimento')
+    await user.type(screen.getByLabelText('Projeto / tema'), 'Portal')
+    await user.type(screen.getByLabelText('Horas'), '1,5')
+    await user.click(screen.getByRole('button', { name: 'Adicionar horas extra' }))
+    const lista = screen.getByRole('list', { name: 'Horas extra do dia' })
+    expect(lista).toHaveTextContent('DesenvolvimentoPortal1:30')
+    expect(store.getDay('2026-11-09').extraWork).toEqual([expect.objectContaining({ tipo: 'desenvolvimento', nome: 'Portal', mins: 90 })])
+    expect(screen.getByText(/Este mês:/)).toHaveTextContent('Este mês: 1:30 — Desenvolvimento · Portal 1:30')
+
+    await user.type(screen.getByLabelText('Horas'), 'abc')
+    await user.click(screen.getByRole('button', { name: 'Adicionar horas extra' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Indica as horas')
+  })
+
   it('mostra os feriados nacionais e de Lisboa', async () => {
     expect(pascoa(2026)).toBe('2026-04-05')
     expect(feriado('2026-04-03')).toBe('Sexta-feira Santa')
@@ -93,5 +111,11 @@ describe('TrabalhoPage', () => {
     expect(screen.getByRole('status')).toHaveTextContent('3 dias marcados como férias.')
     expect(store.getDay('2026-11-16').workOff).toBe('ferias')
     expect(store.getDay('2026-11-14').workOff).toBeUndefined()
+  })
+})
+
+describe('lerDuracao', () => {
+  it('aceita vários formatos de horas', () => {
+    expect(['1:30', '1h30', '1,5', '2', '90m', 'abc', ''].map(lerDuracao)).toEqual([90, 90, 90, 120, 90, 0, 0])
   })
 })

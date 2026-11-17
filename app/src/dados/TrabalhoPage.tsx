@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
 import type { DayData, DayStore } from './dayStore'
 import { TrabalhoCard } from './TrabalhoCard'
+import { HorasExtraCard } from './HorasExtraCard'
 import { AUSENCIAS, BANCO_INICIO, bancoDeHoras, calcularDia, diaSemTrabalho, diasDoMes, diasUteis, feriasNoAno, formatarHoras, formatarSaldo, type Ausencia } from './trabalho'
 
 type Props = {
@@ -158,6 +159,14 @@ export function TrabalhoPage({ store, hoje }: Props) {
         data={data}
         todosOsDias={ateHoje}
         horaAgora={horaAgora}
+        onGuardar={(patch) => store.update(data, patch)}
+      />
+
+      <HorasExtraCard
+        key={`extra-${data}`}
+        dia={store.getDay(data)}
+        data={data}
+        todosOsDias={store.daysBetween(BANCO_INICIO, ate)}
         onGuardar={(patch) => store.update(data, patch)}
       />
 
