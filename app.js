@@ -891,6 +891,7 @@ function restoreFields() {
   set('lunchStart', d.lunchStart||''); set('lunchEnd', d.lunchEnd||'');
   markWorkEntry(); markWorkExit(); calcWorkHours(); renderOvertimeBank();
   set('workMood', d.workMood); set('workFocus', d.workFocus); set('workNotes', d.workNotes);
+  try { renderExtraWork(); } catch (e) {}
   set('screenStart', d.screenStart); set('screenEnd', d.screenEnd);
   set('bathroomNotes', d.bathroomNotes);
   set('journalEntry', d.journalEntry); set('bestMoment', d.bestMoment); set('gratitude', d.gratitude);
@@ -4565,7 +4566,7 @@ function loadWorkDayIntoForm(date) {
   set('workMood',    d.workMood    || '');
   set('workFocus',   d.workFocus   || '');
   set('workNotes',   d.workNotes   || '');
-  markWorkEntry(); markWorkExit(); calcWorkHours();
+  markWorkEntry(); markWorkExit(); calcWorkHours(); renderExtraWork();
 }
 
 function saveWorkDay() {
@@ -4591,6 +4592,129 @@ function saveWorkDay() {
   if (msg) msg.textContent = '⏳ a guardar…';
   p.then(r => { if (msg) msg.textContent = dayLabel + saveMsgText(r, ''); });
   return p;
+}
+
+// ── HORAS EXTRA com indicação de projeto / desenvolvimento ──
+// Guardadas em DB[dia].extraWork = [{id, tipo, nome, mins, nota}]; gravam logo ao adicionar/apagar.
+const EXTRA_WORK_TIPOS = { projeto: '📁 Projeto', desenvolvimento: '🛠 Desenvolvimento' };
+
+function _extraWorkDate() {
+  try { return workEditDate || TODAY; } catch (e) { return TODAY; }
+}
+
+function _fmtMins(m) {
+  const h = Math.floor(m / 60), r = m % 60;
+  return h + 'h' + (r ? String(r).padStart(2, '0') : '');
+}
+
+// Aceita "1:30", "1h30", "1.5", "1,5" ou "90m"
+function parseExtraHours(txt) {
+  const s = String(txt || '').trim().toLowerCase().replace(',', '.');
+  if (!s) return 0;
+  let m = s.match(/^(\d{1,2})\s*[:h]\s*(\d{1,2})?$/);
+  if (m) return parseInt(m[1], 10) * 60 + (parseInt(m[2] || '0', 10));
+  m = s.match(/^(\d{1,3})\s*m(in)?$/);
+  if (m) return parseInt(m[1], 10);
+  const n = parseFloat(s);
+  return (isFinite(n) && /^\d*\.?\d+$/.test(s)) ? Math.round(n * 60) : 0;
+}
+
+function _persistExtraWork(date) {
+  try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) {}
+  const msg = document.getElementById('extraWorkMsg');
+  if (msg) { msg.style.color = 'var(--muted)'; msg.textContent = '⏳ a guardar…'; }
+  SyncManager.saveDay(date).then(r => { if (msg) msg.textContent = saveMsgText(r, ''); });
+}
+
+function addExtraWork() {
+  const date = _extraWorkDate();
+  const msg = document.getElementById('extraWorkMsg');
+  const tipo = document.getElementById('extraWorkType').value;
+  const nome = document.getElementById('extraWorkName').value.trim();
+  const mins = parseExtraHours(document.getElementById('extraWorkHours').value);
+  const nota = document.getElementById('extraWorkNote').value.trim();
+  if (!mins || mins > 24 * 60) {
+    if (msg) { msg.style.color = 'var(--amber)'; msg.textContent = 'Indica as horas (ex: 1:30 ou 1,5).'; }
+    document.getElementById('extraWorkHours').focus();
+    return;
+  }
+  if (!DB[date]) DB[date] = {};
+  const d = DB[date];
+  d.extraWork = (Array.isArray(d.extraWork) ? d.extraWork.slice() : []);
+  d.extraWork.push({ id: Date.now().toString(36), tipo, nome, mins, nota });
+  d.savedAt = new Date().toISOString();
+  document.getElementById('extraWorkHours').value = '';
+  document.getElementById('extraWorkNote').value = '';
+  _persistExtraWork(date);
+  renderExtraWork();
+}
+
+function removeExtraWork(id) {
+  const date = _extraWorkDate();
+  const d = DB[date];
+  if (!d || !Array.isArray(d.extraWork)) return;
+  if (!confirm('Apagar este registo de horas extra?')) return;
+  d.extraWork = d.extraWork.filter(e => e.id !== id);
+  d.savedAt = new Date().toISOString();
+  _persistExtraWork(date);
+  renderExtraWork();
+}
+
+function renderExtraWork() {
+  const list = document.getElementById('extraWorkList');
+  if (!list) return;
+  const date = _extraWorkDate();
+  const items = ((DB[date] || {}).extraWork) || [];
+
+  list.innerHTML = items.length ? items.map(e => `
+    <div style="display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;">
+      <span class="tag ${e.tipo === 'desenvolvimento' ? 'tag-sky' : 'tag-green'}" style="flex:0 0 auto;">${escHtml(EXTRA_WORK_TIPOS[e.tipo] || e.tipo)}</span>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size: calc(13px * var(--font-scale));color:var(--text);overflow-wrap:anywhere;">${escHtml(e.nome || '(sem nome)')}</div>
+        ${e.nota ? `<div style="font-size: calc(11px * var(--font-scale));color:var(--muted);overflow-wrap:anywhere;">${escHtml(e.nota)}</div>` : ''}
+      </div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size: calc(13px * var(--font-scale));color:var(--amber);flex:0 0 auto;">${_fmtMins(e.mins || 0)}</span>
+      <button onclick="removeExtraWork('${escHtml(e.id)}')" aria-label="Apagar" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size: calc(14px * var(--font-scale));flex:0 0 auto;">✕</button>
+    </div>`).join('')
+    : `<div style="font-family:'JetBrains Mono',monospace;font-size: calc(10px * var(--font-scale));color:var(--faint);">sem horas extra registadas neste dia</div>`;
+
+  // Total do dia vs. overtime calculado pelo horário
+  const totalEl = document.getElementById('extraWorkTotal');
+  if (totalEl) {
+    const tot = items.reduce((s, e) => s + (e.mins || 0), 0);
+    let txt = tot ? 'total ' + _fmtMins(tot) : '';
+    const s = document.getElementById('workStart').value, en = document.getElementById('workEnd').value;
+    if (tot && /^\d{1,2}:\d{2}$/.test(s) && /^\d{1,2}:\d{2}$/.test(en)) {
+      const ls = document.getElementById('lunchStart').value, le = document.getElementById('lunchEnd').value;
+      const lunch = (ls && le) ? Math.max(0, parseTimeToMins(le) - parseTimeToMins(ls)) : 60;
+      const ot = parseTimeToMins(en) - parseTimeToMins(s) - lunch - 480;
+      if (ot > 0) txt += ' · overtime do horário ' + _fmtMins(ot);
+    }
+    totalEl.textContent = txt;
+  }
+
+  // Sugestões de nomes já usados + resumo do mês
+  const names = new Set(), month = date.slice(0, 7), byKey = {};
+  Object.entries(DB).forEach(([k, d]) => {
+    if (!d || !Array.isArray(d.extraWork)) return;
+    d.extraWork.forEach(e => {
+      if (e.nome) names.add(e.nome);
+      if (k.slice(0, 7) === month) {
+        const key = (EXTRA_WORK_TIPOS[e.tipo] || e.tipo) + (e.nome ? ' · ' + e.nome : '');
+        byKey[key] = (byKey[key] || 0) + (e.mins || 0);
+      }
+    });
+  });
+  const dl = document.getElementById('extraWorkNames');
+  if (dl) dl.innerHTML = [...names].sort().map(n => `<option value="${escHtml(n)}">`).join('');
+  const monthEl = document.getElementById('extraWorkMonth');
+  if (monthEl) {
+    const parts = Object.entries(byKey).sort((a, b) => b[1] - a[1]);
+    const tot = parts.reduce((s, p) => s + p[1], 0);
+    monthEl.innerHTML = parts.length
+      ? `este mês: <b style="color:var(--text2);">${_fmtMins(tot)}</b> — ` + parts.map(([k, m]) => escHtml(k) + ' ' + _fmtMins(m)).join(' · ')
+      : '';
+  }
 }
 
 function stampWorkEntry() {
@@ -4991,6 +5115,7 @@ function buildRow(date, d) {
     lunchStart:d.lunchStart||'', lunchEnd:d.lunchEnd||'', almoco_mins:lunchMinsReal,
     trabalho_h:workH, overtime_dia:overtimeH,
     trabalho_humor:d.workMood||'', trabalho_foco:d.workFocus||'',
+    horas_extra:(Array.isArray(d.extraWork) ? d.extraWork.map(e => `${e.tipo}${e.nome ? ' ' + e.nome : ''} ${_fmtMins(e.mins||0)}`).join('; ') : ''),
     humor:d.selectedMood||'', energia:d.energyLevel||'',
     stress:d.stressLevel||'', ansiedade:d.anxietyLevel||'',
     diario:(d.journalEntry||'').substring(0,500),

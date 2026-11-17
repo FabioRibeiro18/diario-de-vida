@@ -759,6 +759,37 @@ window.addEventListener('unhandledrejection', function (ev) {
     </div>
   </div>
 
+  <!-- ▸ HORAS EXTRA (projeto / desenvolvimento) -->
+  <div class="card" id="extraWorkCard">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+      <div class="card-title" style="margin-bottom:0;">horas extra · projeto / desenvolvimento</div>
+      <span id="extraWorkTotal" style="font-family:'JetBrains Mono',monospace;font-size: calc(11px * var(--font-scale));color:var(--muted);"></span>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+      <div class="field" style="flex:0 0 150px;margin:0;"><label for="extraWorkType">Tipo</label>
+        <select id="extraWorkType">
+          <option value="projeto">📁 Projeto</option>
+          <option value="desenvolvimento">🛠 Desenvolvimento</option>
+        </select>
+      </div>
+      <div class="field" style="flex:2;min-width:160px;margin:0;"><label for="extraWorkName">Projeto / tema</label>
+        <input type="text" id="extraWorkName" list="extraWorkNames" placeholder="ex: Migração ERP" maxlength="80">
+        <datalist id="extraWorkNames"></datalist>
+      </div>
+      <div class="field" style="flex:0 0 90px;margin:0;"><label for="extraWorkHours">Horas</label>
+        <input type="text" id="extraWorkHours" placeholder="1:30" maxlength="6" inputmode="decimal">
+      </div>
+      <div class="field" style="flex:3;min-width:180px;margin:0;"><label for="extraWorkNote">Nota</label>
+        <input type="text" id="extraWorkNote" placeholder="o que fizeste (opcional)" maxlength="200"
+          onkeydown="if(event.key==='Enter')addExtraWork()">
+      </div>
+      <button class="btn btn-primary" onclick="addExtraWork()" style="flex:0 0 auto;padding:10px 16px;">＋ Adicionar</button>
+    </div>
+    <div id="extraWorkMsg" style="font-family:'JetBrains Mono',monospace;font-size: calc(10px * var(--font-scale));color:var(--amber);margin-top:6px;min-height:1em;"></div>
+    <div id="extraWorkList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px;"></div>
+    <div id="extraWorkMonth" style="font-family:'JetBrains Mono',monospace;font-size: calc(10px * var(--font-scale));color:var(--muted);margin-top:10px;"></div>
+  </div>
+
   <div class="card">
     <div class="card-title">como foi o trabalho</div>
     <div class="grid-2">
