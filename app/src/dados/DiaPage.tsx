@@ -15,7 +15,7 @@ import { HUMORES, lerHumor, patchHumor } from './humor'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
 import type { Favorita } from './refeicoes'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
-import { BANCO_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
+import { REGISTOS_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
 
 const ESTADO: Record<SyncStatus, string> = {
   synced: '☁ Tudo guardado',
@@ -72,7 +72,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   }
 
   useEffect(() => {
-    const carregar = () => store.refresh(BANCO_INICIO < somarDias(data, -DIAS_HISTORICO.length) ? BANCO_INICIO : somarDias(data, -DIAS_HISTORICO.length), hoje)
+    const carregar = () => store.refresh(REGISTOS_INICIO < somarDias(data, -DIAS_HISTORICO.length) ? REGISTOS_INICIO : somarDias(data, -DIAS_HISTORICO.length), hoje)
     void carregar()
     const voltou = () => {
       // a app pode ficar aberta de um dia para o outro
@@ -122,7 +122,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   const peso = paraNumero(dados.weight)
   const trabalho = calcularDia(dados)
   const sono = horasDeSono(dados.bedtime, dados.waketime)
-  const banco = bancoDeHoras(store.daysBetween(BANCO_INICIO, hoje))
+  const banco = bancoDeHoras(store.daysBetween(REGISTOS_INICIO, hoje))
   const eventos = eventosDoDia(dados)
   // do mais recente para o mais antigo
   const historico = DIAS_HISTORICO.map((n) => {
@@ -238,7 +238,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
               resumo={rSonos.media === null ? undefined : `Média: ${formatarHorasMin(rSonos.media)} em ${rSonos.dias} ${rSonos.dias === 1 ? 'noite' : 'noites'}`}
             />
           </div>
-          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} data={data} todosOsDias={store.daysBetween(BANCO_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
+          <div hidden={painel !== 'trabalho'}><TrabalhoCard dia={dados} data={data} todosOsDias={store.daysBetween(REGISTOS_INICIO, hoje)} horaAgora={horaAgora} onGuardar={guardar} /></div>
 
           <section className="cartao" hidden={painel !== 'dia'}>
             <h3 className="so-leitor">O teu dia</h3>

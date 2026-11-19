@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react
 import type { DayData, DayStore } from './dayStore'
 import { TrabalhoCard } from './TrabalhoCard'
 import { HorasExtraCard } from './HorasExtraCard'
-import { AUSENCIAS, BANCO_INICIO, bancoDeHoras, calcularDia, diaSemTrabalho, diasDoMes, diasUteis, feriasNoAno, formatarHoras, formatarSaldo, type Ausencia } from './trabalho'
+import { AUSENCIAS, REGISTOS_INICIO, bancoDeHoras, calcularDia, diaSemTrabalho, diasDoMes, diasUteis, feriasNoAno, formatarHoras, formatarSaldo, type Ausencia } from './trabalho'
 
 type Props = {
   store: DayStore
@@ -64,8 +64,8 @@ function MarcarPeriodo({ hoje, onMarcar }: { hoje: string; onMarcar: (datas: str
     <section className="cartao largo">
       <h3>Marcar férias ou folgas num período</h3>
       <form className="form-campos" onSubmit={submeter}>
-        <label>De<input name="periodo-de" type="date" min={BANCO_INICIO} value={de} onChange={(e) => { setDe(e.target.value); setFeito('') }} /></label>
-        <label>Até<input name="periodo-ate" type="date" min={de || BANCO_INICIO} value={ate} onChange={(e) => { setAte(e.target.value); setFeito('') }} /></label>
+        <label>De<input name="periodo-de" type="date" min={REGISTOS_INICIO} value={de} onChange={(e) => { setDe(e.target.value); setFeito('') }} /></label>
+        <label>Até<input name="periodo-ate" type="date" min={de || REGISTOS_INICIO} value={ate} onChange={(e) => { setAte(e.target.value); setFeito('') }} /></label>
         <label>Marcar como
           <select name="periodo-tipo" value={tipo} onChange={(e) => { setTipo(e.target.value as Ausencia | ''); setFeito('') }}>
             {AUSENCIAS.map((a) => <option key={a.valor} value={a.valor}>{a.nome}</option>)}
@@ -90,10 +90,10 @@ export function TrabalhoPage({ store, hoje }: Props) {
   const ate = fimDoMes > hoje ? fimDoMes : hoje
 
   useEffect(() => {
-    void store.refresh(BANCO_INICIO, ate)
+    void store.refresh(REGISTOS_INICIO, ate)
   }, [store, ate])
 
-  const ateHoje = store.daysBetween(BANCO_INICIO, hoje)
+  const ateHoje = store.daysBetween(REGISTOS_INICIO, hoje)
   const banco = bancoDeHoras(ateHoje)
   const doMes = diasDoMes(ateHoje, mes)
   const [ano, m] = mes.split('-').map(Number)
@@ -121,7 +121,7 @@ export function TrabalhoPage({ store, hoje }: Props) {
         <div className="momento-topo">
           <h3>{nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1)}</h3>
           <div className="acoes">
-            <button type="button" className="secundario quadrado" aria-label="Mês anterior" disabled={mes <= BANCO_INICIO.slice(0, 7)} onClick={() => mudarMes(-1)}>‹</button>
+            <button type="button" className="secundario quadrado" aria-label="Mês anterior" disabled={mes <= REGISTOS_INICIO.slice(0, 7)} onClick={() => mudarMes(-1)}>‹</button>
             {mes !== mesAtual ? <button type="button" className="secundario" onClick={() => { setMes(mesAtual); setData(hoje) }}>Hoje</button> : null}
             <button type="button" className="secundario quadrado" aria-label="Mês seguinte" onClick={() => mudarMes(1)}>›</button>
           </div>
@@ -166,7 +166,7 @@ export function TrabalhoPage({ store, hoje }: Props) {
         key={`extra-${data}`}
         dia={store.getDay(data)}
         data={data}
-        todosOsDias={store.daysBetween(BANCO_INICIO, ate)}
+        todosOsDias={store.daysBetween(REGISTOS_INICIO, ate)}
         onGuardar={(patch) => store.update(data, patch)}
       />
 

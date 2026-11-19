@@ -2,7 +2,13 @@ import type { DayData } from './dayStore'
 import type { DiaDatado } from './pesoSono'
 
 // Mesmas regras da app antiga, para o saldo ser igual nas duas.
-export const BANCO_INICIO = '2026-03-04'
+// Primeiro dia com registos de trabalho: carregar histórico e calendário a partir daqui.
+export const REGISTOS_INICIO = '2026-03-04'
+// O banco de horas só soma a partir daqui.
+export const BANCO_INICIO = '2026-11-14' // reset do banco de horas a 14/11/2026 (antes: 2026-03-04)
+let inicioBanco = BANCO_INICIO
+// Só para os testes, que usam dias anteriores ao reset.
+export function definirInicioBanco(data: string = BANCO_INICIO) { inicioBanco = data }
 const JORNADA_MIN = 480
 const ALMOCO_PADRAO_MIN = 60
 
@@ -58,7 +64,7 @@ export function bancoDeHoras(dias: DiaDatado[]): { totalMin: number; dias: numbe
   let totalMin = 0
   let contagem = 0
   for (const { data, dados } of dias) {
-    if (data < BANCO_INICIO) continue
+    if (data < inicioBanco) continue
     const dia = calcularDia(dados, data)
     if (!dia || dia.invalido || dia.ausencia === 'ferias') continue
     totalMin += dia.saldo
@@ -91,7 +97,7 @@ export function diasDoMes(dias: DiaDatado[], mes: string) {
     if (!entrada && !saida && !dia?.ausencia) continue
     if (dia?.ausencia === 'folga') folgas += 1
     else if (dia?.ausencia === 'ferias') ferias += 1
-    if (dia && !dia.invalido && data >= BANCO_INICIO) {
+    if (dia && !dia.invalido && data >= inicioBanco) {
       trabalhado += dia.trabalhado
       saldo += dia.saldo
       if (!dia.ausencia) contados += 1
