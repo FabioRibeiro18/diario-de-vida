@@ -2004,7 +2004,13 @@ function parseTimeToMins(t) {
 }
 
 // ── Banco de horas: soma overtime de todos os dias guardados
-const OVERTIME_START_DATE = '2026-03-04'; // data de início do banco de horas
+const OVERTIME_START_DATE = '2026-11-14'; // data de início do banco de horas (reset a 14/11/2026)
+// O botão «Resetar banco» guarda uma data mais recente em localStorage
+function overtimeStartDate() {
+  let r = null;
+  try { r = localStorage.getItem('dvOvertimeReset'); } catch (e) {}
+  return (r && r > OVERTIME_START_DATE) ? r : OVERTIME_START_DATE;
+}
 
 // ═══════════════════════════════════════════════════════════════════
 // 90 DIAS — PLANO DE ALTA PERFORMANCE
@@ -2061,11 +2067,12 @@ const N90_DAILY_CHECKS = {
 function calcOvertimeBank() {
   let totalMins = 0;
   let daysCount = 0;
+  const startDate = overtimeStartDate();
 
   Object.entries(DB).forEach(([date, d]) => {
     if (!d) return;
     // Só contar a partir da data de início
-    if (date < OVERTIME_START_DATE) return;
+    if (date < startDate) return;
 
     const startM = parseTimeToMins(d.workStart);
     const endM   = parseTimeToMins(d.workEnd);
@@ -2151,6 +2158,7 @@ function renderWorkCalendar() {
   }
 
   const today = localDateStr();
+  const otStart = overtimeStartDate();
   const weeks = {}; // semana ISO → {totalOt, days}
 
   for (let day = 1; day <= totalDays; day++) {
@@ -2159,7 +2167,7 @@ function renderWorkCalendar() {
     const isWeekend = dow === 0 || dow === 6;
     const dateStr = localDateStr(d);
     const isToday = dateStr === today;
-    const isBefore = dateStr < OVERTIME_START_DATE;
+    const isBefore = dateStr < otStart;
     const data    = getDayOT(dateStr);
 
     // Semana ISO (seg=início)
