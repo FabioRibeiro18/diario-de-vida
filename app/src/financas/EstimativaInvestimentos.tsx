@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { formatarEuros } from '../compras/lista'
 import { ESTIMATIVA_INICIAL, depoisDeImposto, estimarCarteira, type Estimativa } from './certificados'
-import { retornosDaMedia } from './cenarios'
+import { retornosDaMedia, retornosRealistas } from './cenarios'
 import { GraficoFuturo } from './GraficoFuturo'
 
 function Campo({ rotulo, valor, onMudar }: { rotulo: string; valor: number; onMudar: (n: number) => void }) {
@@ -40,6 +40,10 @@ export function EstimativaInvestimentos({ carteira, estimativa, media, onMudar }
         <Campo rotulo="Cenário médio (% ao ano)" valor={e.retornos[1]} onMudar={(n) => retorno(1, n)} />
         <Campo rotulo="Cenário alto (% ao ano)" valor={e.retornos[2]} onMudar={(n) => retorno(2, n)} />
       </div>
+      <p>
+        <button type="button" className="secundario" onClick={() => onMudar({ ...e, retornos: retornosRealistas(media) })}>Usar expetativas realistas</button>
+        {' '}<span className="detalhe">Põe 2 %, 6 % e 9 % ao ano (ou a média da carteira, se for mais baixa). O histórico de poucas ações que subiram muito costuma exagerar o futuro; a longo prazo, um índice mundial de ações rendeu cerca de 7 % ao ano antes de custos.</span>
+      </p>
       <p role="status"><strong>Daqui a {fim.ano} {fim.ano === 1 ? 'ano' : 'anos'}: {formatarEuros(fim.valores[1])}</strong> no cenário médio, entre {formatarEuros(fim.valores[0])} e {formatarEuros(fim.valores[2])}, com {formatarEuros(fim.investido)} postos por ti.</p>
       <GraficoFuturo
         pontos={linhas.map((l) => ({ ano: l.ano, principal: l.valores[1], base: l.investido, baixo: l.valores[0], alto: l.valores[2] }))}
