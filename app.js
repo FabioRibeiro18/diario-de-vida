@@ -1015,7 +1015,7 @@ function updateWaterProgress() {
   document.getElementById('waterCount').textContent = waterCount;
   document.getElementById('waterGoalNum').textContent = waterGoal;
   document.getElementById('toastWaterCount').textContent = waterCount;
-  document.getElementById('waterMl').textContent = (waterCount * 250) + ' ml';
+  document.getElementById('waterMl').textContent = (waterCount * 200) + ' ml';
   document.getElementById('ov-water').textContent = waterCount + '/' + waterGoal;
 
   const tag = document.getElementById('waterTag');
@@ -3544,7 +3544,7 @@ const FLOW_STEPS = [
       if (waterCount === 0) return ['Ainda não registado'];
       return [
         waterCount + ' de ' + waterGoal + ' copos',
-        (waterCount * 250) + ' ml',
+        (waterCount * 200) + ' ml',
         waterCount >= waterGoal ? 'Meta atingida' : 'Faltam ' + (waterGoal - waterCount) + ' copos'
       ];
     }
