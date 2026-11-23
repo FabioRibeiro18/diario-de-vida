@@ -447,6 +447,21 @@ for (const d of diasPassados.filter((x) => x.startsWith(mesAtual))) for (const e
   const k = `${e.tipo || 'extra'} · ${e.nome || 'sem nome'}`; extrasMes[k] = (extrasMes[k] || 0) + (e.mins || 0);
 }
 const ult7 = [...Array(7)].map((_, i) => somarDias(HOJE, -i)).filter((d) => met.has(d));
+// Água de hoje: copos de 200 ml desenhados e o ritmo (meta espalhada das 9h às 22h, como o alerta do Windows).
+const aguaHoje = (() => {
+  const copos = met.get(HOJE)?.agua ?? 0;
+  const meta = num(registos.find((r) => r.data === HOJE)?.dados?.waterGoal) ?? metaAgua;
+  const cheios = Math.min(meta, Math.floor(copos));
+  const desenho = '🥛'.repeat(cheios) + (copos % 1 && cheios < meta ? '◐' : '') + '▫️'.repeat(Math.max(0, meta - Math.ceil(copos)));
+  const litros = (c) => `${fmt(c * 0.2, 1)} L`;
+  const [h, m] = new Date().toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
+  const esperado = meta * Math.min(1, Math.max(0, (h + m / 60 - 9) / 13));
+  const dif = copos - esperado;
+  const ritmo = copos >= meta ? '✅ meta cumprida'
+    : dif >= 1 ? `à frente do ritmo (+${litros(dif)})`
+    : dif <= -1 ? `⚠️ atrás do ritmo (−${litros(-dif)})` : 'no ritmo';
+  return ['## Água hoje', '', desenho, '', `**${fmt(copos, 1)} de ${meta} copos** · ${litros(copos)} de ${litros(meta)} · ${ritmo}`, ''];
+})();
 gravar('Painel.md', [cabecalho({ tipo: 'painel', tags: ['diario/painel'] }), '# Painel', '',
   `Atualizado a ${new Date().toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' })} · ${link(semanaIso(HOJE), 'esta semana')} · ${link(mesAtual, 'este mês')} · [[Despensa]]`, '',
   '## A pedir atenção', '',
@@ -455,6 +470,7 @@ gravar('Painel.md', [cabecalho({ tipo: 'painel', tags: ['diario/painel'] }), '# 
   ...(poucaAgua.length ? [`- 💧 Pouca água (menos de ${metaAgua / 2} copos) em ${poucaAgua.length} dos últimos 14 dias: ${poucaAgua.map((d) => `[[${d}|${d.slice(8)}/${d.slice(5, 7)}]]`).join(', ')}`] : []),
   ...(humorBaixo.length ? [`- 🌧️ Humor em baixo nos últimos 14 dias: ${humorBaixo.map((d) => `[[${d}|${d.slice(8)}/${d.slice(5, 7)}]]`).join(', ')}`] : []),
   '',
+  ...aguaHoje,
   '## Peso', '',
   pesoAtual ? `**${fmt(pesoAtual.v)} kg** a ${pesoAtual.d}` + (metaPeso ? ` · meta ${fmt(metaPeso)} kg (faltam ${fmt(pesoAtual.v - metaPeso)})` : '')
     + (peso30 && peso30 !== pesoAtual ? ` · últimos 30 dias: ${pesoAtual.v - peso30.v >= 0 ? '+' : ''}${fmt(pesoAtual.v - peso30.v)} kg` : '') : '_Sem pesagens._', '',
