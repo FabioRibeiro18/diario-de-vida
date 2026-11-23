@@ -8,6 +8,8 @@ export const remoteSupabase: RemoteDays = {
       .select('data, dados, versao')
       .gte('data', from)
       .lte('data', to)
+      // também é chamada antes de cada envio de copos: sem limite, um pedido pendurado prendia a fila
+      .abortSignal(AbortSignal.timeout(20_000))
     if (error) throw new Error(error.message)
     return (data ?? []).map((r) => ({ date: String(r.data), dados: (r.dados ?? {}) as DayData, versao: r.versao as number }))
   },
