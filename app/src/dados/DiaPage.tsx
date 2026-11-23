@@ -13,6 +13,7 @@ import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../pa
 import { eventosDoDia } from './linhaDoTempo'
 import { HUMORES, lerHumor, patchHumor } from './humor'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
+import { proximoCopo } from './agua'
 import type { Favorita } from './refeicoes'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 import { REGISTOS_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
@@ -195,6 +196,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
               <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
                 <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
               </div>
+              {data === hoje ? <ProximoCopo copos={dia.copos} meta={dia.metaCopos} /> : null}
               <div className="acoes">
                 <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
                 <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
@@ -268,4 +270,14 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
       </div>
     </div>
   )
+}
+
+// Atualiza sozinho de minuto a minuto, para a contagem não ficar parada.
+function ProximoCopo({ copos, meta }: { copos: number; meta: number }) {
+  const [agora, setAgora] = useState(() => new Date())
+  useEffect(() => {
+    const t = setInterval(() => setAgora(new Date()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  return <p className="detalhe">{proximoCopo(copos, meta, agora)}</p>
 }
