@@ -460,7 +460,13 @@ const aguaHoje = (() => {
   const ritmo = copos >= meta ? '✅ meta cumprida'
     : dif >= 1 ? `à frente do ritmo (+${litros(dif)})`
     : dif <= -1 ? `⚠️ atrás do ritmo (−${litros(-dif)})` : 'no ritmo';
-  return ['## Água hoje', '', desenho, '', `**${fmt(copos, 1)} de ${meta} copos** · ${litros(copos)} de ${litros(meta)} · ${ritmo}`, ''];
+  // Hora do próximo copo (o painel é uma fotografia, por isso mostra a hora e não uma contagem).
+  const devido = Math.round(9 * 60 + (13 * 60 * copos) / meta);
+  const proximo = copos >= meta ? null
+    : devido <= h * 60 + m ? '⏰ Próximo copo: agora'
+    : `⏰ Próximo copo às ${String(Math.floor(devido / 60)).padStart(2, '0')}:${String(devido % 60).padStart(2, '0')}`;
+  return ['## Água hoje', '', desenho, '', `**${fmt(copos, 1)} de ${meta} copos** · ${litros(copos)} de ${litros(meta)} · ${ritmo}`, '',
+    ...(proximo ? [proximo, ''] : [])];
 })();
 gravar('Painel.md', [cabecalho({ tipo: 'painel', tags: ['diario/painel'] }), '# Painel', '',
   `Atualizado a ${new Date().toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' })} · ${link(semanaIso(HOJE), 'esta semana')} · ${link(mesAtual, 'este mês')} · [[Despensa]]`, '',
