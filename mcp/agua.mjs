@@ -38,8 +38,8 @@ try {
 
   if (acao === 'somar') {
     const n = Number(quant);
-    if (!(n > 0)) throw new Error('Quantidade inválida: ' + quant);
-    copos += n;
+    if (!Number.isFinite(n) || n === 0) throw new Error('Quantidade inválida: ' + quant);
+    copos = Math.max(0, copos + n); // negativo serve para corrigir um copo a mais
     // Mesmo caminho que a app do computador (função merge_dia), para a versão do dia avançar como lá.
     const patch = { waterCount: copos, waterGoal: Math.max(Number(dados.waterGoal) || 0, META), savedAt: new Date().toISOString() };
     const { error } = await sb.rpc('merge_dia', { p_data: dia, p_patch: patch, p_base_versao: atual?.versao ?? null });
