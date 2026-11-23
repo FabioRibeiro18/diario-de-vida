@@ -9,7 +9,7 @@ import type { Estimativa } from '../ia/ia'
 import type { Alimento } from './alimentos'
 import { Grafico } from '../estatisticas/Grafico'
 import { METRICAS, formatarHorasMin, resumoSerie, serie, tendencia } from '../estatisticas/estatisticas'
-import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../passadeira/passadeira'
+import { concluirSessao, descricaoSessao, estadoDaSessao, gravarDia, lerPlano } from '../passadeira/passadeira'
 import { eventosDoDia } from './linhaDoTempo'
 import { HUMORES, lerHumor, patchHumor } from './humor'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
@@ -142,7 +142,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   const proxima = sessao && estadoDaSessao(sessao, dados, hoje) === 'hoje' ? sessao : undefined
   const registoProxima = proxima ? concluirSessao(proxima) : null
   const mudarCopos = (delta: number) => store.add(data, 'waterCount', delta)
-  const guardar = (patch: Record<string, unknown>) => store.update(data, patch)
+  const guardar = (patch: Record<string, unknown>) => gravarDia(store, data, patch)
 
   return (
     <div className="pagina-dia">
@@ -262,7 +262,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
                   <strong>A seguir: passadeira</strong>
                   <small>{descricaoSessao(proxima)}</small>
                 </div>
-                {registoProxima ? <button type="button" className="secundario" onClick={() => store.update(data, registoProxima)}>Registar sessão</button> : null}
+                {registoProxima ? <button type="button" className="secundario" onClick={() => gravarDia(store, data, registoProxima)}>Registar sessão</button> : null}
               </div>
             ) : null}
           </section>

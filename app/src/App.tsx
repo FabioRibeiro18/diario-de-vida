@@ -31,7 +31,7 @@ import { remoteFinancas } from './financas/financasSupabase'
 import { analisarGastos, gastoEntre } from './financas/analise'
 import { prazosProximos } from './financas/emprestimos'
 import { balancoDevido, contextoDaSemana } from './estatisticas/balanco'
-import { descricaoSessao, lerPlano } from './passadeira/passadeira'
+import { descricaoSessao, gravarDia, lerPlano } from './passadeira/passadeira'
 import { contarPorRever, normalizarEstado } from './financas/movimentos'
 import { DiaPage } from './dados/DiaPage'
 import { PainelHoje, type DadosPainel } from './dados/PainelHoje'
@@ -305,12 +305,12 @@ export default function App() {
       const dia = dataLocal(new Date())
       const r = prepararRegisto(store.getDay(dia), texto, horaAgora())
       if (!r) return { ok: false, mensagem: `Não percebi. Experimenta: ${EXEMPLOS_REGISTO}` }
-      store.update(dia, r.patch)
+      gravarDia(store, dia, r.patch)
       ultimo = { dia, antes: r.antes, descricao: r.descricao }
       return { ok: true, mensagem: `Registado: ${r.descricao}.` }
     }, () => {
       if (!ultimo) return { ok: false, mensagem: 'Não há nada para anular.' }
-      store.update(ultimo.dia, ultimo.antes)
+      gravarDia(store, ultimo.dia, ultimo.antes)
       const mensagem = `Anulado: ${ultimo.descricao}.`
       ultimo = null
       return { ok: false, mensagem }

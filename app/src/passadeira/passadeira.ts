@@ -1,4 +1,4 @@
-import type { DayData } from '../dados/dayStore'
+import type { DayData, DayStore } from '../dados/dayStore'
 import type { DiaDatado } from '../dados/pesoSono'
 import { paraNumero } from '../dados/pesoSono'
 import { dataLocal, somarDias } from '../dados/resumoDia'
@@ -304,4 +304,17 @@ export function gerarPlano(h: Historico, dias: DiaDatado[], hoje: string, diasPa
 
 export function hojeLocal(): string {
   return dataLocal(new Date())
+}
+
+// Durante o treino bebe-se meio litro: 2,5 copos de 20 cl, como o botão «Treino» do alerta.
+export const COPOS_DO_TREINO = 2.5
+
+// Grava o dia e, quando o treino aparece (ou é apagado), soma (ou tira) a água bebida no treino.
+// Editar um treino que já existia não mexe na água.
+export function gravarDia(store: Pick<DayStore, 'getDay' | 'update' | 'add'>, data: string, patch: DayData): void {
+  const antes = store.getDay(data)
+  const tinha = treinou(antes)
+  const tem = treinou({ ...antes, ...patch })
+  store.update(data, patch)
+  if (tem !== tinha) store.add(data, 'waterCount', tem ? COPOS_DO_TREINO : -COPOS_DO_TREINO)
 }

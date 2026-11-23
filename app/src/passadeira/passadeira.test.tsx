@@ -201,7 +201,8 @@ describe('PassadeiraPage: rascunhos e plano', () => {
     window.sessionStorage.clear()
     const remote = {
       fetchRange: vi.fn(async (): Promise<RemoteDay[]> => Object.entries(dados).map(([date, d]) => ({ date, dados: d, versao: 1 }))),
-      mergeDay: vi.fn(async (_d: string, patch: DayData) => ({ versao: 2, dados: patch })),
+      // como o merge_dia: devolve o dia inteiro, já com o que chegou
+      mergeDay: vi.fn(async (d: string, patch: DayData) => ({ versao: 2, dados: (dados[d] = { ...dados[d], ...patch }) })),
     }
     const m = new Map<string, string>()
     const store = createDayStore({ remote, storage: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }, uid: 'u' })

@@ -20,6 +20,7 @@ import {
   lerTreino,
   ritmo,
   treinoParaPatch,
+  gravarDia,
   ultimoPeso,
   validarTreino,
   velocidade,
@@ -196,7 +197,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
   function guardar(t: Treino) {
     const km = paraNumero(t.distancia) ?? 0
     setAviso(bateuRecorde(dias, data, km) ? `🏆 Novo recorde de distância: ${formatarNumero(km)} km!` : '')
-    store.update(data, treinoParaPatch(t))
+    gravarDia(store, data, treinoParaPatch(t))
   }
 
   function mover() {
@@ -206,8 +207,8 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
       setAviso(`${formatarData(anterior)} já tem um treino. Apaga-o primeiro se quiseres substituí-lo.`)
       return
     }
-    store.update(anterior, treinoParaPatch(atual))
-    store.update(data, TREINO_VAZIO)
+    gravarDia(store, anterior, treinoParaPatch(atual))
+    gravarDia(store, data, TREINO_VAZIO)
     setAviso(`Treino movido para ${formatarData(anterior)}.`)
     setData(anterior)
   }
@@ -271,7 +272,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
           <strong>{sessaoHoje ? (sessaoHoje.descanso ? 'Descanso' : descricaoSessao(sessaoHoje)) : 'Sem plano para hoje'}</strong>
         </div>
         {estadoHoje === 'feito' ? <small className="estado-sessao estado-feito">{ROTULO_ESTADO.feito}</small> : null}
-        {patchHoje ? <button type="button" className="secundario" onClick={() => store.update(hoje, patchHoje)}>Registar como feito</button> : null}
+        {patchHoje ? <button type="button" className="secundario" onClick={() => gravarDia(store, hoje, patchHoje)}>Registar como feito</button> : null}
       </section>
 
       <div className="dia-colunas">
@@ -286,7 +287,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
               onGuardar={guardar}
               onApagar={() => {
                 setAviso('')
-                store.update(data, TREINO_VAZIO)
+                gravarDia(store, data, TREINO_VAZIO)
               }}
               onMover={mover}
             />
@@ -360,7 +361,7 @@ export function PassadeiraPage({ store, hoje, carregarPlano, guardarPlano, pedir
                       </div>
                       <small className={`estado-sessao estado-${estado}`}>{ROTULO_ESTADO[estado]}</small>
                       {podeConcluir && patch ? (
-                        <button type="button" className="secundario" aria-label={`Registar sessão de ${formatarData(s.data)}`} onClick={() => store.update(s.data, patch)}>Registar</button>
+                        <button type="button" className="secundario" aria-label={`Registar sessão de ${formatarData(s.data)}`} onClick={() => gravarDia(store, s.data, patch)}>Registar</button>
                       ) : null}
                     </li>
                   )
