@@ -13,6 +13,7 @@ import { concluirSessao, descricaoSessao, estadoDaSessao, lerPlano } from '../pa
 import { eventosDoDia } from './linhaDoTempo'
 import { HUMORES, lerHumor, patchHumor } from './humor'
 import { formatarNumero, horasDeSono, paraNumero } from './pesoSono'
+import { coposDesenho, litros, ritmoAgua } from './agua'
 import type { Favorita } from './refeicoes'
 import { dataLocal, formatarData, resumirDia, somarDias } from './resumoDia'
 import { REGISTOS_INICIO, bancoDeHoras, calcularDia, formatarHoras, formatarSaldo } from './trabalho'
@@ -191,13 +192,18 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             </section>
             <section className="cartao">
               <h3>Água</h3>
-              <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
-              <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
-                <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
+              <p className="valor">{formatarNumero(dia.copos)} <small>de {dia.metaCopos} copos · {litros(dia.copos)} de {litros(dia.metaCopos)}</small></p>
+              <div className="copos" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
+                {coposDesenho(dia.copos, dia.metaCopos).map((c, i) => <i key={i} className={c} />)}
               </div>
+              {data === hoje ? (() => {
+                const r = ritmoAgua(dia.copos, dia.metaCopos, new Date())
+                return <p className={`ritmo-agua ${r.estado}`}>{r.texto}</p>
+              })() : null}
               <div className="acoes">
                 <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
                 <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
+                <button type="button" className="secundario" aria-label="Treino, meio litro" onClick={() => mudarCopos(2.5)}>Treino · 0,5 L</button>
               </div>
             </section>
             <Grafico

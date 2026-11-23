@@ -304,6 +304,13 @@ button.quadrado { width: 44px; height: 44px; padding: 0; font-size: 16px; }
 .barras-rotulo { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
 .barras-rotulo strong { font-family: var(--mono); font-weight: 500; white-space: nowrap; }
 .barras .barra { margin-top: 4px; }
+.copos { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+.copos i { width: 16px; height: 20px; border: 1.5px solid var(--serie-2); border-top-width: 0; border-radius: 2px 2px 5px 5px; }
+.copos i.cheio { background: var(--serie-2); }
+.copos i.meio { background: linear-gradient(to top, var(--serie-2) 50%, transparent 50%); }
+.ritmo-agua { margin: 8px 0 0; font-size: 13px; color: var(--suave); }
+.ritmo-agua.frente, .ritmo-agua.cumprida { color: var(--acento); }
+.ritmo-agua.atras { color: var(--erro); }
 .form-lista-curta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .form-lista-curta input { min-width: 0; padding: 8px 10px; font-size: 14px; }
 .form-lista-curta.com-quem { grid-template-columns: minmax(0, 1fr) auto auto; }
