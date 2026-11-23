@@ -40,13 +40,9 @@ try {
     const n = Number(quant);
     if (!(n > 0)) throw new Error('Quantidade inválida: ' + quant);
     copos += n;
-    const row = {
-      user_id: s.user.id, data: dia,
-      dados: { ...dados, waterCount: copos, waterGoal: Math.max(Number(dados.waterGoal) || 0, META) },
-      atualizado_em: new Date().toISOString(),
-    };
-    if (atual && typeof atual.versao === 'number') row.versao = atual.versao + 1;
-    const { error } = await sb.from('diario_registos').upsert(row, { onConflict: 'user_id,data' });
+    // Mesmo caminho que a app do computador (função merge_dia), para a versão do dia avançar como lá.
+    const patch = { waterCount: copos, waterGoal: Math.max(Number(dados.waterGoal) || 0, META), savedAt: new Date().toISOString() };
+    const { error } = await sb.rpc('merge_dia', { p_data: dia, p_patch: patch, p_base_versao: atual?.versao ?? null });
     if (error) throw error;
   } else if (acao !== 'ler') {
     throw new Error('Uso: node agua.mjs ler | somar <copos>');
