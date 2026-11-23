@@ -174,4 +174,48 @@ describe('createDayStore', () => {
     storage.setItem('dv2:u1:dias', '{partido')
     expect(criar(remote, storage).getDay(DIA)).toEqual({})
   })
+
+  it('soma copos à água que está na nuvem, mesmo se outro sítio gravou entretanto', async () => {
+    const { s, remote } = servidor({ waterCount: 1 })
+    const store = criar(remote)
+    await store.refresh(DIA, DIA)
+    s.offline = true
+    store.add(DIA, 'waterCount', 1)
+    await store.retry()
+    expect(store.getDay(DIA).waterCount).toBe(2)
+    // o alerta do Windows grava 2 copos enquanto a app está sem rede
+    s.offline = false
+    s.dados.waterCount = 3
+    await store.retry()
+    expect(s.dados.waterCount).toBe(4)
+    expect(store.getDay(DIA).waterCount).toBe(4)
+  })
+
+  it('junta somas seguidas e respeita um valor fixo posterior', async () => {
+    const { s, remote } = servidor({ waterCount: 5 })
+    const store = criar(remote)
+    s.offline = true
+    store.add(DIA, 'waterCount', 1)
+    await store.retry()
+    store.add(DIA, 'waterCount', 2)
+    await store.retry()
+    s.offline = false
+    await store.retry()
+    expect(s.dados.waterCount).toBe(8)
+    s.offline = true
+    store.add(DIA, 'waterCount', 1)
+    store.update(DIA, { waterCount: 0 })
+    await store.retry()
+    s.offline = false
+    await store.retry()
+    expect(s.dados.waterCount).toBe(0)
+  })
+
+  it('nunca desce a água abaixo de zero', async () => {
+    const { s, remote } = servidor({ waterCount: 0 })
+    const store = criar(remote)
+    store.add(DIA, 'waterCount', -1)
+    await store.retry()
+    expect(s.dados.waterCount).toBe(0)
+  })
 })

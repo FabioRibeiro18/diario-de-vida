@@ -24,6 +24,9 @@ export type DayStore = {
   getDay(date: string): DayData
   daysBetween(from: string, to: string): { data: string; dados: DayData }[]
   update(date: string, patch: DayData): void
+  // Soma ao valor que estiver na nuvem quando o envio sair (ex.: +1 copo), em vez de
+  // gravar um total que pode já estar desatualizado se outro sítio gravou entretanto.
+  add(date: string, campo: string, delta: number): void
   refresh(from: string, to: string): Promise<void>
   retry(): Promise<void>
   status(): SyncStatus
@@ -35,7 +38,7 @@ export type DayStore = {
   version(): number
 }
 
-type Job = { date: string; patch: DayData }
+type Job = { date: string; patch: DayData; soma?: Record<string, number> }
 type Estado = { days: Record<string, { dados: DayData; versao: number | null }>; queue: Job[] }
 
 type Options = {
@@ -86,15 +89,52 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
     listeners.forEach((f) => f())
   }
 
-  function pendentes(date: string): DayData {
-    return Object.assign({}, ...estado.queue.filter((j) => j.date === date).map((j) => j.patch)) as DayData
+  const numero = (v: unknown) => Number(v) || 0
+
+  // Aplica por ordem os envios ainda por fazer deste dia sobre os dados de base.
+  function comPendentes(date: string, base: DayData): DayData {
+    const r = { ...base }
+    for (const j of estado.queue) {
+      if (j.date !== date) continue
+      Object.assign(r, j.patch)
+      for (const [k, d] of Object.entries(j.soma ?? {})) r[k] = Math.max(0, numero(r[k]) + d)
+    }
+    return r
+  }
+
+  // Junta o job b ao a (a vem antes): um valor fixo em b anula as somas de a para esse campo.
+  function juntar(a: Job, b: Job) {
+    const soma = { ...(a.soma ?? {}) }
+    for (const k of Object.keys(b.patch)) delete soma[k]
+    for (const [k, d] of Object.entries(b.soma ?? {})) soma[k] = (soma[k] ?? 0) + d
+    a.patch = { ...a.patch, ...b.patch }
+    if (Object.keys(soma).length) a.soma = soma
+    else delete a.soma
+  }
+
+  function enfileirar(job: Job) {
+    const ultimo = estado.queue[estado.queue.length - 1]
+    if (ultimo && ultimo.date === job.date && ultimo !== aEnviar) juntar(ultimo, job)
+    else estado.queue.push(job)
+  }
+
+  // As somas são resolvidas contra o valor atual da nuvem, mesmo antes de enviar.
+  async function resolver(job: Job): Promise<DayData> {
+    if (!job.soma || !Object.keys(job.soma).length) return job.patch
+    const [atual] = await remote.fetchRange(job.date, job.date)
+    const patch = { ...job.patch }
+    for (const [k, d] of Object.entries(job.soma)) {
+      const base = k in job.patch ? job.patch[k] : atual?.dados[k]
+      patch[k] = Math.max(0, numero(base) + d)
+    }
+    return patch
   }
 
   // Alterações feitas durante um envio que falhou seguem juntas na próxima tentativa.
   function juntarEnviosDoMesmoDia() {
     estado.queue = estado.queue.reduce<Job[]>((fila, job) => {
       const anterior = fila[fila.length - 1]
-      if (anterior?.date === job.date) anterior.patch = { ...anterior.patch, ...job.patch }
+      if (anterior?.date === job.date) juntar(anterior, job)
       else fila.push(job)
       return fila
     }, [])
@@ -131,9 +171,10 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
           aEnviar = job
           avisar()
           try {
-            const r = await remote.mergeDay(job.date, job.patch, estado.days[job.date]?.versao ?? null)
+            const patch = await resolver(job)
+            const r = await remote.mergeDay(job.date, patch, estado.days[job.date]?.versao ?? null)
             estado.queue.shift()
-            estado.days[job.date] = { dados: { ...r.dados, ...pendentes(job.date) }, versao: r.versao }
+            estado.days[job.date] = { dados: comPendentes(job.date, r.dados), versao: r.versao }
             falha = null
             ultimoErro = null
             tentativas = 0
@@ -173,9 +214,17 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
       const completo = { ...patch, savedAt: now().toISOString() }
       const dia = estado.days[date] ?? { dados: {}, versao: null }
       estado.days[date] = { ...dia, dados: { ...dia.dados, ...completo } }
-      const ultimo = estado.queue[estado.queue.length - 1]
-      if (ultimo && ultimo.date === date && ultimo !== aEnviar) Object.assign(ultimo.patch, completo)
-      else estado.queue.push({ date, patch: completo })
+      enfileirar({ date, patch: completo })
+      guardar()
+      avisar()
+      void drenar()
+    },
+
+    add(date, campo, delta) {
+      const dia = estado.days[date] ?? { dados: {}, versao: null }
+      const savedAt = now().toISOString()
+      estado.days[date] = { ...dia, dados: { ...dia.dados, [campo]: Math.max(0, numero(dia.dados[campo]) + delta), savedAt } }
+      enfileirar({ date, patch: { savedAt }, soma: { [campo]: delta } })
       guardar()
       avisar()
       void drenar()
@@ -185,7 +234,7 @@ export function createDayStore({ remote, storage, uid, now = () => new Date(), s
       try {
         const dias = await remote.fetchRange(from, to)
         for (const d of dias) {
-          estado.days[d.date] = { dados: { ...d.dados, ...pendentes(d.date) }, versao: d.versao }
+          estado.days[d.date] = { dados: comPendentes(d.date, d.dados), versao: d.versao }
         }
         if (!estado.queue.length) falha = null
         guardar()

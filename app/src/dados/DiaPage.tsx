@@ -140,7 +140,7 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
   const sessao = data === hoje && plano ? lerPlano(plano, hoje).find((s) => s.data === hoje) : undefined
   const proxima = sessao && estadoDaSessao(sessao, dados, hoje) === 'hoje' ? sessao : undefined
   const registoProxima = proxima ? concluirSessao(proxima) : null
-  const mudarCopos = (delta: number) => store.update(data, { waterCount: Math.max(0, dia.copos + delta) })
+  const mudarCopos = (delta: number) => store.add(data, 'waterCount', delta)
   const guardar = (patch: Record<string, unknown>) => store.update(data, patch)
 
   return (
