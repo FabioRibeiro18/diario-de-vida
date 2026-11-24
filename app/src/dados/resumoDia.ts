@@ -38,7 +38,7 @@ export function resumirDia(d: DayData): ResumoDia {
   )
   return {
     copos: Math.max(0, numero(d.waterCount)),
-    metaCopos: numero(d.waterGoal) || 8,
+    metaCopos: Math.max(numero(d.waterGoal) || 0, 15), // 15 copos de 200 ml = 3 L
     kcal: refeicoes.reduce((s, m) => s + m.kcal, 0),
     refeicoes,
     exercicios: lista(d.exercises).map((e) => ({ nome: texto(e.name), minutos: numero(e.duration) || null })),
