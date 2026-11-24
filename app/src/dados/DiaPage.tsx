@@ -192,14 +192,15 @@ export function DiaPage({ store, calcularKcal, ementaDe, pesquisarAlimento, carr
             </section>
             <section className="cartao">
               <h3>Água</h3>
-              <p className="valor">{dia.copos} <small>de {dia.metaCopos} copos</small></p>
+              <p className="valor">{formatarNumero(dia.copos)} <small>de {dia.metaCopos} copos · {formatarNumero(dia.copos * 0.2)} de {formatarNumero(dia.metaCopos * 0.2)} L</small></p>
               <div className="barra" role="progressbar" aria-label="Copos de água" aria-valuemin={0} aria-valuemax={dia.metaCopos} aria-valuenow={Math.min(dia.copos, dia.metaCopos)}>
                 <i style={{ width: `${Math.min(100, (dia.copos / dia.metaCopos) * 100)}%` }} />
               </div>
               {data === hoje ? <ProximoCopo copos={dia.copos} meta={dia.metaCopos} /> : null}
               <div className="acoes">
-                <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-1)}>−</button>
+                <button type="button" className="secundario quadrado" aria-label="Menos um copo" disabled={dia.copos === 0} onClick={() => mudarCopos(-Math.min(1, dia.copos))}>−</button>
                 <button type="button" className="secundario esticar" aria-label="Mais um copo" onClick={() => mudarCopos(1)}>+ 1 copo</button>
+                <button type="button" className="secundario" aria-label="Água do treino, meio litro" title="Soma 2,5 copos (500 ml)" onClick={() => mudarCopos(2.5)}>Treino · 0,5 L</button>
               </div>
             </section>
             <Grafico

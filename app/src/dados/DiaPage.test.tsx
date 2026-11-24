@@ -49,6 +49,16 @@ describe('DiaPage', () => {
     expect(patch).not.toHaveProperty('campoDaAppAntiga')
   })
 
+  it('o botão do treino soma meio litro', async () => {
+    const { remote } = montar({ waterCount: 3 })
+    const user = userEvent.setup()
+    await screen.findByText(/de 15 copos/)
+    await user.click(screen.getByRole('button', { name: 'Água do treino, meio litro' }))
+    await waitFor(() => expect(remote.mergeDay).toHaveBeenCalled())
+    expect(vi.mocked(remote.mergeDay).mock.calls[0][1].waterCount).toBe(5.5)
+    expect(screen.getByText(/de 15 copos/).parentElement).toHaveTextContent('5,5 de 15 copos · 1,1 de 3 L')
+  })
+
   it('não deixa avançar para o futuro e permite voltar atrás', async () => {
     montar({})
     const user = userEvent.setup()
