@@ -65,16 +65,26 @@ describe('lógica do Budget', () => {
     expect(m[1].diferenca).toBe(-50000)
   })
 
-  it('objetivos: reparte, acumula e diz quanto falta', () => {
+  it('objetivos: só soma o que foi confirmado; a percentagem fica como sugestão', () => {
     const meses = [{ mes: 'a', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }, { mes: 'b', entradas: 0, despesas: 0, diferenca: 0, poupanca: 50000 }]
-    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('x', 100000, 25, 10000)] }, meses)
-    expect(o.guardado).toBe(10000 + 25000 + 12500)
-    expect(o.linhas).toEqual([{ mes: 'a', noMes: 25000, acumulado: 35000, falta: 65000, pct: 25 }, { mes: 'b', noMes: 12500, acumulado: 47500, falta: 52500, pct: 25 }])
+    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [{ ...obj('x', 100000, 25, 10000), meses: { b: 12500 } }] }, meses)
+    expect(o.guardado).toBe(10000 + 12500)
+    expect(o.linhas).toEqual([
+      { mes: 'a', noMes: 0, acumulado: 10000, falta: 90000, pct: 25, confirmado: false, sugestao: 25000 },
+      { mes: 'b', noMes: 12500, acumulado: 22500, falta: 77500, pct: 25, confirmado: true, sugestao: 0 },
+    ])
     expect(o.falta).toBe(100000 - o.guardado)
     expect(o.porMes).toBe(12500)
     expect(o.mesesEmFalta).toBe(Math.ceil(o.falta / o.porMes))
     expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('y', 100, 10, 100)] }, [])[0]).toMatchObject({ falta: 0, progresso: 1, mesesEmFalta: 0 })
     expect(estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('z', 100, 10)] }, [])[0].mesesEmFalta).toBeNull()
+  })
+
+  it('objetivos: nunca há valores negativos', () => {
+    const meses = [{ mes: 'a', entradas: 0, despesas: 0, diferenca: 0, poupanca: -50000 }]
+    const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [{ ...obj('x', 100000, 25, -295500), meses: { a: -100 } }] }, meses)
+    expect(o.guardado).toBe(0)
+    expect(o.linhas[0]).toMatchObject({ noMes: 0, sugestao: 0 })
   })
 
   it('num mês com folha e extrato vale a folha, e os objetivos usam o valor da folha', () => {
@@ -102,13 +112,14 @@ describe('lógica do Budget', () => {
   it('objetivos: nada entra antes da data de início', () => {
     const meses = [{ mes: '2026-10', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }, { mes: '2026-11', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }]
     const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [{ ...obj('x', 100000, 10), inicio: '2026-11-01' }] }, meses)
-    expect(o.linhas.map((l) => l.noMes)).toEqual([0, 10000])
+    expect(o.linhas.map((l) => l.sugestao)).toEqual([0, 10000])
+    expect(o.guardado).toBe(0)
   })
 
   it('prevê o mês em que o objetivo fica cumprido', () => {
     const meses = [{ mes: '2026-11', entradas: 0, despesas: 0, diferenca: 0, poupanca: 100000 }]
     const [o] = estadoObjetivos({ ...ORCAMENTO_VAZIO, objetivos: [obj('x', 200000, 50)] }, meses)
-    expect(o).toMatchObject({ mesesEmFalta: 3, previsao: '2027-02' })
+    expect(o).toMatchObject({ mesesEmFalta: 4, previsao: '2027-03' })
   })
 
   it('reparte um valor pelas percentagens e soma as compras por mês', () => {
@@ -225,7 +236,7 @@ describe('importar o ficheiro Budget', () => {
     expect(r.objetivos[0].meses).toEqual({ '2026-01': 40000 })
     expect(r.objetivos[0].pctMeses).toEqual({ '2026-01': 50 })
     const [o] = estadoObjetivos(r, evolucao(ESTADO_SEM_EXTRATO, r))
-    expect(o.linhas.map((l) => [l.noMes, l.pct])).toEqual([[40000, 50], [80000, 50]])
+    expect(o.linhas.map((l) => [l.noMes, l.sugestao, l.pct])).toEqual([[40000, 0, 50], [0, 80000, 50]])
   })
 
   it('recusa ficheiros que não são o Budget', () => {

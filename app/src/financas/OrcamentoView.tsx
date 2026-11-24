@@ -547,6 +547,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                 {VISTAS.map((v) => <button type="button" key={v.id} className="separador" aria-pressed={vistaGrelha === v.id} onClick={() => setVistaGrelha(v.id)}>{v.nome}</button>)}
               </div>
             </div>
+            {vistaGrelha === 'noMes' && objetivos.some((o) => o.linhas.some((l) => !l.confirmado && l.sugestao > 0)) ? <p className="detalhe">Só conta o que confirmares. Os valores com «?» são a parte da poupança sugerida para cada objetivo: carrega se a puseste mesmo de lado.</p> : null}
             {editarObjetivos ? <p className="detalhe">Para corrigir um mês, escolhe «Guardado no mês» e escreve o valor na tabela. Grava ao sair do campo ou com Enter. O total guardado acompanha.</p> : null}
             <div className="tabela-rolar">
               <table className="tabela-orcamento tabela-grelha">
@@ -559,7 +560,9 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                         <td key={l.mes}>
                           {editarObjetivos && vistaGrelha === 'noMes'
                             ? <CampoNumero rotulo={`${o.nome} em ${nomeMes(l.mes)}`} valor={l.noMes / 100} onMudar={(n) => mudarObjetivo(o.id, { meses: { ...o.meses, [l.mes]: Math.round(n * 100) } })} />
-                            : vistaGrelha === 'pct' ? pct(l.pct) : eurosCurto(l[vistaGrelha])}
+                            : vistaGrelha === 'noMes' && !l.confirmado && l.sugestao > 0
+                              ? <button type="button" className="secundario sugestao-mes" title="Ainda não confirmado: carrega se puseste isto de lado" aria-label={`Pôr de lado ${eurosCurto(l.sugestao)} em ${o.nome} em ${nomeMes(l.mes)}`} onClick={() => mudarObjetivo(o.id, { meses: { ...o.meses, [l.mes]: l.sugestao } })}>+{eurosCurto(l.sugestao)}?</button>
+                              : vistaGrelha === 'pct' ? pct(l.pct) : eurosCurto(l[vistaGrelha])}
                         </td>
                       ))}
                     </tr>

@@ -90,7 +90,8 @@ export function evolucao(estado: EstadoFinancas, orc: Orcamento): MesOrcamento[]
   return [...daFolha, ...doExtrato].sort((x, y) => x.mes.localeCompare(y.mes))
 }
 
-export type LinhaObjetivo = { mes: string; noMes: number; acumulado: number; falta: number; pct: number }
+// noMes só conta o que foi posto de lado (folha ou escrito à mão); sugestao é a parte da poupança por confirmar.
+export type LinhaObjetivo = { mes: string; noMes: number; acumulado: number; falta: number; pct: number; confirmado: boolean; sugestao: number }
 export type EstadoObjetivo = Objetivo & { guardado: number; falta: number; progresso: number; porMes: number; mesesEmFalta: number | null; previsao: string | null; linhas: LinhaObjetivo[] }
 
 function somarMeses(mes: string, n: number): string {
@@ -144,18 +145,20 @@ export function manterDaApp(anterior: Orcamento, novo: Orcamento): Orcamento {
 export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoObjetivo[] {
   return orc.objetivos.map((o) => {
     const alvo = alvoDe(o)
-    let acumulado = o.inicial
+    // Nada fica negativo, e nada entra sem confirmação: a percentagem só sugere quanto pôr de lado.
+    let acumulado = Math.max(0, o.inicial)
     const linhas = meses.map((m) => {
-      // o valor do mês vem da folha ou foi escrito à mão; sem ele, usa a percentagem geral.
-      // Antes da data de início não entra nada, e um mês sem poupança não tira dinheiro aos objetivos.
       const antesDoInicio = !!o.inicio && m.mes < o.inicio.slice(0, 7)
-      const noMes = o.meses?.[m.mes] !== undefined ? o.meses[m.mes] : antesDoInicio ? 0 : Math.max(0, Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100)
+      const confirmado = o.meses?.[m.mes] !== undefined
+      const noMes = confirmado ? Math.max(0, o.meses![m.mes]) : 0
+      const sugestao = confirmado || antesDoInicio ? 0 : Math.max(0, Math.trunc((m.poupanca / 100) * (o.pct / 100)) * 100)
       acumulado += noMes
-      return { mes: m.mes, noMes, acumulado, falta: Math.max(0, alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct }
+      return { mes: m.mes, noMes, acumulado, falta: Math.max(0, alvo - acumulado), pct: m.origem === 'folha' ? o.pctMeses?.[m.mes] ?? o.pct : o.pct, confirmado, sugestao }
     })
     const ultimo = linhas[linhas.length - 1]
     const falta = Math.max(0, alvo - acumulado)
-    const porMes = ultimo?.noMes ?? 0
+    // para a previsão vale o último mês posto de lado; sem nenhum, a sugestão do último mês
+    const porMes = [...linhas].reverse().find((l) => l.confirmado && l.noMes > 0)?.noMes ?? ultimo?.sugestao ?? 0
     const mesesEmFalta = falta === 0 ? 0 : porMes > 0 ? Math.ceil(falta / porMes) : null
     return {
       ...o,

@@ -29,7 +29,7 @@ describe('data de início dos objetivos', () => {
   it('o guardado escrito à mão não fica negativo ao mudar depois a data de início', () => {
     const meses: MesOrcamento[] = ['2026-09', '2026-10'].map((mes) => ({ mes, entradas: 300000, despesas: 100000, diferenca: 200000, poupanca: 200000, origem: 'folha' }))
     const orc = (o: Objetivo) => ({ ...ORCAMENTO_VAZIO, objetivos: [o] })
-    const [antes] = estadoObjetivos(orc(objetivo()), meses)
+    const [antes] = estadoObjetivos(orc(objetivo({ meses: { '2026-09': 100000, '2026-10': 100000 } })), meses)
     expect(antes.guardado).toBe(200000)
     const zerado = { ...objetivo(), ...fixarGuardado(antes, 0) }
     expect(estadoObjetivos(orc(zerado), meses)[0].guardado).toBe(0)

@@ -10,6 +10,7 @@ export function VistaSimples({ estado, orc, hoje }: { estado: EstadoFinancas; or
   const ultimo = meses[meses.length - 1]
   const guardado = objetivos.reduce((s, o) => s + o.guardado, 0)
   const falta = objetivos.reduce((s, o) => s + o.falta, 0)
+  const porConfirmar = objetivos.reduce((s, o) => s + o.linhas.reduce((t, l) => t + (l.confirmado ? 0 : l.sugestao), 0), 0)
 
   if (!objetivos.length && !orc.investimentos.length && !ultimo) {
     return <p className="vazio">Ainda não há dados neste computador. Abre aqui as Finanças partilhadas com o código, ou repõe uma cópia.</p>
@@ -25,6 +26,7 @@ export function VistaSimples({ estado, orc, hoje }: { estado: EstadoFinancas; or
       {objetivos.length ? (
         <section className="cartao bloco-financas">
           <h3>Objetivos</h3>
+          {porConfirmar > 0 ? <p className="detalhe">Por confirmar: {formatarEuros(porConfirmar)} da poupança ainda não foi posto de lado em nenhum objetivo. Confirma em Orçamento → Objetivos, vista «Guardado no mês».</p> : null}
           <ul className="itens objetivos-simples">
             {objetivos.map((o) => {
               const ritmo = ritmoDoObjetivo(o, hoje)
