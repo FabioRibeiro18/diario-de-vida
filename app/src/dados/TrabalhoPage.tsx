@@ -86,7 +86,8 @@ export function TrabalhoPage({ store, hoje }: Props) {
   const mesAtual = hoje.slice(0, 7)
   const [mes, setMes] = useState(mesAtual)
   const [data, setData] = useState(hoje)
-  const fimDoMes = `${mes}-31`
+  const [anoMes, numMes] = mes.split('-').map(Number)
+  const fimDoMes = `${mes}-${String(new Date(anoMes, numMes, 0).getDate()).padStart(2, '0')}`
   const ate = fimDoMes > hoje ? fimDoMes : hoje
 
   useEffect(() => {
