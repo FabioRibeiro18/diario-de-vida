@@ -458,8 +458,11 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .ponto-carteira { fill: transparent; }
 .ponto-carteira:hover { fill: var(--serie); }
 .evolucao-limites { display: flex; justify-content: space-between; color: var(--suave); }
-.objetivos-simples li { flex-wrap: wrap; gap: 10px; }
-.objetivos-simples progress { flex: 1 1 120px; accent-color: var(--serie); }
+.objetivos-simples li { display: grid; grid-template-columns: minmax(8em, 12em) minmax(120px, 1fr) 3.5em 19em; align-items: center; gap: 10px; }
+.objetivos-simples progress { width: 100%; accent-color: var(--serie); }
+.objetivos-simples li > strong { text-align: right; }
+.objetivos-simples li > small { text-align: right; }
+@media (max-width: 700px) { .objetivos-simples li { grid-template-columns: 1fr 3.5em; } .objetivos-simples li > strong { grid-row: 1; grid-column: 2; } .objetivos-simples progress, .objetivos-simples li > small { grid-column: 1 / -1; } .objetivos-simples li > small { text-align: left; } }
 .ir-as-compras { display: flex; flex-direction: column; gap: 14px; }
 .ir-as-compras .itens li { padding: 8px 0; }
 .linha-compras { font-size: 16px; }
