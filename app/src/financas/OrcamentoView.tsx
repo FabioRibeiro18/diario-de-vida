@@ -18,6 +18,7 @@ import {
   alvoDe,
   comParcelas,
   manterDaApp,
+  fixarGuardado,
   importarBudget,
   investidoPorMes,
   repartir,
@@ -522,7 +523,7 @@ export function OrcamentoView({ estado, orc, hoje, onMudar, parte = 'tudo' }: Pr
                   <label>% da poupança<CampoNumero rotulo={`Percentagem de ${o.nome}`} valor={o.pct} onMudar={(n) => mudarObjetivo(o.id, { pct: n })} /></label>
                   <label>Data de início<input type="date" autoComplete="off" aria-label={`Data de início de ${o.nome}`} value={o.inicio ?? ''} onChange={(e) => mudarObjetivo(o.id, { inicio: e.target.value || undefined })} /></label>
                   <label>Prazo<input type="month" autoComplete="off" aria-label={`Prazo de ${o.nome}`} value={o.prazo ?? ''} onChange={(e) => mudarObjetivo(o.id, { prazo: e.target.value || undefined })} /></label>
-                  <label>Guardado até agora (€)<CampoNumero rotulo={`Guardado em ${o.nome}`} valor={o.guardado / 100} onMudar={(n) => mudarObjetivo(o.id, { inicial: o.inicial + Math.round(n * 100) - o.guardado })} /></label>
+                  <label>Guardado até agora (€)<CampoNumero rotulo={`Guardado em ${o.nome}`} valor={o.guardado / 100} onMudar={(n) => mudarObjetivo(o.id, fixarGuardado(o, Math.round(n * 100)))} /></label>
                   <button type="button" className="remover" aria-label={`Apagar objetivo ${o.nome}`} onClick={() => onMudar({ ...orc, objetivos: orc.objetivos.filter((x) => x.id !== o.id) })}>×</button>
                 </div>
               ) : null}

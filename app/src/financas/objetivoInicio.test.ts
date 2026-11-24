@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ORCAMENTO_VAZIO, manterDaApp, normalizarOrcamento, type Objetivo } from './orcamento'
+import { ORCAMENTO_VAZIO, estadoObjetivos, fixarGuardado, manterDaApp, normalizarOrcamento, type MesOrcamento, type Objetivo } from './orcamento'
 
 const objetivo = (extra: Partial<Objetivo> = {}): Objetivo => ({ id: 'a', nome: 'Carro', alvo: 100000, pct: 50, inicial: 0, ...extra })
 
@@ -24,5 +24,18 @@ describe('data de início dos objetivos', () => {
     expect(r[0].prazo).toBe('2027-06')
     expect(r[1].prazo).toBeUndefined()
     expect(r[1].inicio).toBeUndefined()
+  })
+
+  it('o guardado escrito à mão não fica negativo ao mudar depois a data de início', () => {
+    const meses: MesOrcamento[] = ['2026-09', '2026-10'].map((mes) => ({ mes, entradas: 300000, despesas: 100000, diferenca: 200000, poupanca: 200000, origem: 'folha' }))
+    const orc = (o: Objetivo) => ({ ...ORCAMENTO_VAZIO, objetivos: [o] })
+    const [antes] = estadoObjetivos(orc(objetivo()), meses)
+    expect(antes.guardado).toBe(200000)
+    const zerado = { ...objetivo(), ...fixarGuardado(antes, 0) }
+    expect(estadoObjetivos(orc(zerado), meses)[0].guardado).toBe(0)
+    expect(estadoObjetivos(orc({ ...zerado, inicio: '2027-01-01' }), meses)[0].guardado).toBe(0)
+    expect(estadoObjetivos(orc({ ...zerado, pct: 10 }), meses)[0].guardado).toBe(0)
+    const com = { ...objetivo(), ...fixarGuardado(antes, 50000) }
+    expect(estadoObjetivos(orc({ ...com, inicio: '2027-01-01' }), meses)[0].guardado).toBe(50000)
   })
 })

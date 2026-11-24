@@ -171,6 +171,12 @@ export function estadoObjetivos(orc: Orcamento, meses: MesOrcamento[]): EstadoOb
   })
 }
 
+// «Guardado até agora» escrito à mão: os meses que já passaram ficam fixos a zero e o valor vai todo para o inicial.
+// Assim, mudar depois a data de início ou a percentagem não o torna negativo (antes guardava-se só a diferença).
+export function fixarGuardado(o: EstadoObjetivo, valor: number): Pick<Objetivo, 'inicial' | 'meses'> {
+  return { inicial: valor, meses: { ...o.meses, ...Object.fromEntries(o.linhas.map((l) => [l.mes, 0])) } }
+}
+
 // Quanto é preciso guardar por mês até ao prazo, a contar com o mês em curso
 export function ritmoDoObjetivo(o: EstadoObjetivo, hoje: string): { porMes: number; meses: number; atrasado: boolean } | null {
   if (!o.prazo || o.falta === 0) return null
