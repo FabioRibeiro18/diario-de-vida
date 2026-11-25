@@ -5,7 +5,7 @@ import { chavePrincipal, mesesComDados, NEUTRAS, SEM_CATEGORIA, type EstadoFinan
 // Dinheiro que muda de sítio: não é razão para avisar nem é uma subscrição.
 const NAO_AVISAR = new Set(['Stocks', 'Certificados de Aforro'])
 
-const MESES_REFERENCIA = 3
+const MESES_REFERENCIA = 6
 
 export type Alerta = { categoria: string; gasto: number; media: number; tipo: 'acima' | 'perto' }
 export type Analise = {
