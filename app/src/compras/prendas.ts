@@ -1,4 +1,4 @@
-import type { Lista, QuemNaoGosta } from './lista'
+import type { Lista } from './lista'
 
 // Prendas de Natal: área sazonal da Casa. Fica dentro da lista partilhada, por isso
 // com a Casa partilhada a Marta e o Fábio veem e mexem nas mesmas prendas.
@@ -19,15 +19,12 @@ export type Prenda = {
   ideia: string
   /** Em cêntimos. */
   preco?: number
-  /** Quem trata dela; sem valor, os dois. */
-  quem?: QuemNaoGosta
   estado: EstadoPrenda
 }
 
-/** Orçamento por ano (chave "2026"), em cêntimos. */
+/** Orçamento por ano (chave "2026") e por pessoa (chave "2026|mãe"), em cêntimos. */
 export type OrcamentoPrendas = Record<string, number>
 
-const QUEM: QuemNaoGosta[] = ['Fábio', 'Marta']
 const ESTADOS = ESTADOS_PRENDA.map((e) => e.id)
 
 /** O Natal de que se trata: em janeiro ainda se fecham as contas do anterior. */
@@ -50,7 +47,7 @@ export function adicionarPrenda(lista: Lista, p: Omit<Prenda, 'estado'> & { esta
   const para = p.para.trim()
   const ideia = p.ideia.trim()
   if (!para) return lista
-  const nova: Prenda = { id: p.id, ano: p.ano, para, ideia, estado: p.estado ?? 'ideia', ...(p.preco ? { preco: p.preco } : {}), ...(p.quem ? { quem: p.quem } : {}) }
+  const nova: Prenda = { id: p.id, ano: p.ano, para, ideia, estado: p.estado ?? 'ideia', ...(p.preco ? { preco: p.preco } : {}) }
   return { ...lista, prendas: [...(lista.prendas ?? []), nova] }
 }
 
@@ -61,7 +58,6 @@ export function alterarPrenda(lista: Lista, id: string, patch: Partial<Omit<Pren
       if (p.id !== id) return p
       const n = { ...p, ...patch }
       if (!n.preco) delete n.preco
-      if (!n.quem) delete n.quem
       return n
     }),
   }
@@ -75,6 +71,21 @@ export function definirOrcamento(lista: Lista, ano: number, centimos: number | n
   const orc = { ...(lista.prendasOrcamento ?? {}) }
   if (centimos && centimos > 0) orc[String(ano)] = centimos
   else delete orc[String(ano)]
+  return { ...lista, prendasOrcamento: orc }
+}
+
+const chavePessoa = (ano: number, para: string) => `${ano}|${para.trim().toLocaleLowerCase('pt-PT')}`
+
+export function orcamentoDaPessoa(lista: Lista, ano: number, para: string): number | null {
+  return lista.prendasOrcamento?.[chavePessoa(ano, para)] ?? null
+}
+
+export function definirOrcamentoPessoa(lista: Lista, ano: number, para: string, centimos: number | null): Lista {
+  if (!para.trim()) return lista
+  const orc = { ...(lista.prendasOrcamento ?? {}) }
+  const k = chavePessoa(ano, para)
+  if (centimos && centimos > 0) orc[k] = centimos
+  else delete orc[k]
   return { ...lista, prendasOrcamento: orc }
 }
 
@@ -127,14 +138,13 @@ export function validarPrendas(v: unknown): Prenda[] | undefined {
       ideia: typeof p.ideia === 'string' ? p.ideia : '',
       estado: ESTADOS.includes(p.estado) ? p.estado : 'ideia',
       ...(Number.isInteger(p.preco) && p.preco > 0 ? { preco: p.preco } : {}),
-      ...(QUEM.includes(p.quem) ? { quem: p.quem } : {}),
     }))
 }
 
 export function validarOrcamento(v: unknown): OrcamentoPrendas | undefined {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
   const fora: OrcamentoPrendas = {}
-  for (const [k, n] of Object.entries(v)) if (/^\d{4}$/.test(k) && Number.isInteger(n) && (n as number) > 0) fora[k] = n as number
+  for (const [k, n] of Object.entries(v)) if (/^\d{4}(\|.+)?$/.test(k) && Number.isInteger(n) && (n as number) > 0) fora[k] = n as number
   return fora
 }
 

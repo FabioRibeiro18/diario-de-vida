@@ -13,6 +13,7 @@ import {
   epocaDeNatal,
   guardarPrendasAtivo,
   lerPrendasAtivo,
+  orcamentoDaPessoa,
   porPessoa,
   prendasDoAno,
   resumoPrendas,
@@ -87,11 +88,41 @@ describe('Prendas de Natal: ecrã', () => {
     await userEvent.type(screen.getByLabelText('Para quem'), 'Mãe')
     await userEvent.type(screen.getByLabelText('Prenda'), 'Livro')
     await userEvent.type(screen.getByLabelText('Preço'), '19,90')
-    await userEvent.selectOptions(screen.getByLabelText('Quem trata'), 'Marta')
     await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
-    expect(store.obter().prendas).toMatchObject([{ ano: 2026, para: 'Mãe', ideia: 'Livro', preco: 1990, quem: 'Marta', estado: 'ideia' }])
+    expect(store.obter().prendas).toMatchObject([{ ano: 2026, para: 'Mãe', ideia: 'Livro', preco: 1990, estado: 'ideia' }])
     await userEvent.selectOptions(screen.getByLabelText('Estado da prenda para Mãe'), 'comprada')
     expect(resumoPrendas(store.obter(), 2026).gasto).toBe(1990)
+  })
+
+  it('junta mais prendas à mesma pessoa, cada uma com o seu valor', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Prendas de Natal' }))
+    await userEvent.type(screen.getByLabelText('Para quem'), 'Mãe')
+    await userEvent.type(screen.getByLabelText('Prenda'), 'Livro')
+    await userEvent.type(screen.getByLabelText('Preço'), '20')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    await userEvent.type(screen.getByLabelText('Outra prenda para Mãe'), 'Cachecol')
+    await userEvent.type(screen.getByLabelText('Preço da outra prenda para Mãe'), '12,50')
+    await userEvent.click(screen.getByRole('button', { name: 'Juntar' }))
+    expect(store.obter().prendas?.map((p) => [p.para, p.ideia, p.preco])).toEqual([['Mãe', 'Livro', 2000], ['Mãe', 'Cachecol', 1250]])
+    expect(screen.getByRole('heading', { name: /Mãe/ }).textContent).toContain('32,50')
+    expect(screen.queryByLabelText('Quem trata')).toBeNull()
+  })
+
+  it('cada pessoa tem o seu orçamento e avisa quando passa', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Prendas de Natal' }))
+    await userEvent.type(screen.getByLabelText('Para quem'), 'Pai')
+    await userEvent.type(screen.getByLabelText('Preço'), '40')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    await userEvent.type(screen.getByLabelText('Orçamento para Pai'), '30{Enter}')
+    expect(orcamentoDaPessoa(store.obter(), 2026, 'pai')).toBe(3000)
+    expect(resumoPrendas(store.obter(), 2026).orcamento).toBeNull()
+    const h = screen.getByRole('heading', { name: /Pai/ })
+    expect(h.textContent).toMatch(/40,00.*de.*30,00/)
+    expect(h.querySelector('.prendas-passou')).not.toBeNull()
+    const volta = validarLista(JSON.parse(JSON.stringify(store.obter())))
+    expect(orcamentoDaPessoa(volta!, 2026, 'Pai')).toBe(3000)
   })
 
   it('recusa um preço impossível', async () => {

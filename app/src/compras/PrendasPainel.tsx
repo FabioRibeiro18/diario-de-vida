@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react'
-import { QUEM_NAO_GOSTA, formatarEuros, lerValor, type Lista, type ListaStore, type QuemNaoGosta } from './lista'
+import { formatarEuros, lerValor, type Lista, type ListaStore } from './lista'
 import {
   ESTADOS_PRENDA,
   adicionarPrenda,
   alterarPrenda,
   anoDasPrendas,
   definirOrcamento,
+  definirOrcamentoPessoa,
+  orcamentoDaPessoa,
   pessoasConhecidas,
   porPessoa,
   prendasDoAno,
@@ -22,7 +24,6 @@ type Props = {
   novoId?: () => string
 }
 
-const lerQuem = (v: string) => (QUEM_NAO_GOSTA.includes(v as QuemNaoGosta) ? (v as QuemNaoGosta) : undefined)
 const valorEmTexto = (c?: number) => (c ? (c / 100).toFixed(2).replace('.', ',') : '')
 
 export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => crypto.randomUUID() }: Props) {
@@ -30,7 +31,6 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
   const [para, setPara] = useState('')
   const [ideia, setIdeia] = useState('')
   const [preco, setPreco] = useState('')
-  const [quem, setQuem] = useState('')
   const [erro, setErro] = useState('')
   const [orcTexto, setOrcTexto] = useState<string | null>(null)
 
@@ -45,7 +45,7 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
     const centimos = preco.trim() ? lerValor(preco) : undefined
     if (centimos === null) return setErro('O preço não está certo (ex.: 25 ou 19,90).')
     setErro('')
-    store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para, ideia, preco: centimos, quem: lerQuem(quem) }))
+    store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para, ideia, preco: centimos }))
     setIdeia('')
     setPreco('')
   }
@@ -97,10 +97,6 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
         <datalist id="prendas-pessoas">{pessoas.map((p) => <option key={p} value={p} />)}</datalist>
         <input name="ideia" autoComplete="off" aria-label="Prenda" placeholder="Prenda ou ideia" value={ideia} onChange={(e) => setIdeia(e.target.value)} />
         <input name="preco" inputMode="decimal" autoComplete="off" aria-label="Preço" placeholder="€" value={preco} onChange={(e) => setPreco(e.target.value)} />
-        <select aria-label="Quem trata" value={quem} onChange={(e) => setQuem(e.target.value)}>
-          <option value="">Os dois</option>
-          {QUEM_NAO_GOSTA.map((q) => <option key={q} value={q}>{q}</option>)}
-        </select>
         <button type="submit">Adicionar</button>
       </form>
       {erro ? <p className="erro" role="alert">{erro}</p> : null}
@@ -108,9 +104,25 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
       {grupos.length ? grupos.map((g) => {
         const soma = g.prendas.reduce((s, p) => s + (p.preco ?? 0), 0)
         const prontas = g.prendas.every((p) => p.estado !== 'ideia')
+        const orcP = orcamentoDaPessoa(lista, ano, g.para)
+        const passouP = orcP !== null && soma > orcP
         return (
           <div key={g.para} className="prendas-pessoa">
-            <h4>{prontas ? '✓ ' : ''}{g.para}{soma ? <span className="detalhe"> · {formatarEuros(soma)}</span> : null}</h4>
+            <div className="prendas-pessoa-topo">
+              <h4>
+                {prontas ? '✓ ' : ''}{g.para}
+                {soma || orcP !== null ? (
+                  <span className={passouP ? 'detalhe prendas-passou' : 'detalhe'}> · {formatarEuros(soma)}{orcP !== null ? <> de {formatarEuros(orcP)}</> : null}</span>
+                ) : null}
+              </h4>
+              <OrcamentoPessoa
+                key={`o${orcP ?? 0}`}
+                para={g.para}
+                valor={orcP}
+                erro={setErro}
+                guardar={(c) => store.alterar((l) => definirOrcamentoPessoa(l, ano, g.para, c))}
+              />
+            </div>
             <ul>
               {g.prendas.map((p) => (
                 <li key={p.id} className={`prenda prenda-${p.estado}`}>
@@ -138,10 +150,6 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
                   <select aria-label={`Estado da prenda para ${p.para}`} value={p.estado} onChange={(e) => store.alterar((l) => alterarPrenda(l, p.id, { estado: e.target.value as EstadoPrenda }))}>
                     {ESTADOS_PRENDA.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
                   </select>
-                  <select aria-label={`Quem trata da prenda para ${p.para}`} value={p.quem ?? ''} onChange={(e) => store.alterar((l) => alterarPrenda(l, p.id, { quem: lerQuem(e.target.value) }))}>
-                    <option value="">os dois</option>
-                    {QUEM_NAO_GOSTA.map((q) => <option key={q} value={q}>{q}</option>)}
-                  </select>
                   <button
                     type="button"
                     className="secundario quadrado"
@@ -151,9 +159,66 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
                 </li>
               ))}
             </ul>
+            <MaisUmaPrenda
+              para={g.para}
+              erro={setErro}
+              adicionar={(ideia, preco) => store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para: g.para, ideia, preco }))}
+            />
           </div>
         )
       }) : <p className="vazio">Ainda não há prendas para {ano}.</p>}
     </section>
+  )
+}
+
+/** Mais uma prenda para a mesma pessoa, cada uma com o seu valor. */
+function MaisUmaPrenda({ para, erro, adicionar }: { para: string; erro: (t: string) => void; adicionar: (ideia: string, preco?: number) => void }) {
+  const [ideia, setIdeia] = useState('')
+  const [preco, setPreco] = useState('')
+
+  function juntar(e: FormEvent) {
+    e.preventDefault()
+    if (!ideia.trim() && !preco.trim()) return
+    const centimos = preco.trim() ? lerValor(preco) : undefined
+    if (centimos === null) return erro('O preço não está certo (ex.: 25 ou 19,90).')
+    erro('')
+    adicionar(ideia, centimos)
+    setIdeia('')
+    setPreco('')
+  }
+
+  return (
+    <form className="prenda prenda-mais" onSubmit={juntar}>
+      <input autoComplete="off" aria-label={`Outra prenda para ${para}`} placeholder="+ outra prenda" value={ideia} onChange={(e) => setIdeia(e.target.value)} />
+      <input inputMode="decimal" autoComplete="off" aria-label={`Preço da outra prenda para ${para}`} placeholder="€" value={preco} onChange={(e) => setPreco(e.target.value)} />
+      <button type="submit" className="secundario">Juntar</button>
+    </form>
+  )
+}
+
+/** Quanto se quer gastar com esta pessoa; em branco, sem limite. */
+function OrcamentoPessoa({ para, valor, erro, guardar }: { para: string; valor: number | null; erro: (t: string) => void; guardar: (c: number | null) => void }) {
+  const [texto, setTexto] = useState(() => valorEmTexto(valor ?? undefined))
+
+  function fechar() {
+    const c = texto.trim() ? lerValor(texto) : null
+    if (texto.trim() && c === null) { setTexto(valorEmTexto(valor ?? undefined)); return erro('O orçamento não está certo (ex.: 50).') }
+    erro('')
+    if (c !== valor) guardar(c)
+  }
+
+  return (
+    <label className="prendas-orc">
+      Orçamento
+      <input
+        inputMode="decimal"
+        aria-label={`Orçamento para ${para}`}
+        placeholder="sem limite"
+        value={texto}
+        onChange={(e) => setTexto(e.target.value)}
+        onBlur={fechar}
+        onKeyDown={(e) => { if (e.key === 'Enter') fechar() }}
+      />
+    </label>
   )
 }
