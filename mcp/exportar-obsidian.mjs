@@ -419,7 +419,7 @@ for (const mes of meses) {
 const serie = (desde, campo) => diasPassados.filter((d) => d >= desde && met.get(d)[campo] != null).map((d) => ({ x: d, y: met.get(d)[campo] }));
 const ultimoRegisto = [...registos].reverse().find((r) => r.data <= HOJE)?.dados ?? {};
 const metaPeso = num(ultimoRegisto.weightGoal) ?? num([...registos].reverse().find((r) => r.dados?.weightGoal)?.dados.weightGoal);
-const metaAgua = num(ultimoRegisto.waterGoal) ?? 8;
+const metaAgua = 10; // 10 copos de 200 ml = 2 L
 const d120 = somarDias(HOJE, -120), d30 = somarDias(HOJE, -29), d60 = somarDias(HOJE, -59);
 gravar('_anexos/peso.svg', grafico({ pontos: serie(d120, 'peso'), meta: metaPeso, unidade: ' kg', ate: HOJE }));
 gravar('_anexos/agua.svg', grafico({ pontos: serie(d30, 'agua'), tipo: 'barras', meta: metaAgua, unidade: ' copos', de: d30, ate: HOJE }));
@@ -450,7 +450,7 @@ const ult7 = [...Array(7)].map((_, i) => somarDias(HOJE, -i)).filter((d) => met.
 // Água de hoje: copos de 200 ml desenhados e o ritmo (meta espalhada das 9h às 19h, como o alerta do Windows).
 const aguaHoje = (() => {
   const copos = met.get(HOJE)?.agua ?? 0;
-  const meta = num(registos.find((r) => r.data === HOJE)?.dados?.waterGoal) ?? metaAgua;
+  const meta = metaAgua;
   const cheios = Math.min(meta, Math.floor(copos));
   const desenho = '🥛'.repeat(cheios) + (copos % 1 && cheios < meta ? '◐' : '') + '▫️'.repeat(Math.max(0, meta - Math.ceil(copos)));
   const litros = (c) => `${fmt(c * 0.2, 1)} L`;

@@ -1,5 +1,5 @@
 // Água do dia, usada pelo alerta do Windows (Documents\Lembretes\agua.ps1).
-// Uso:  node mcp/agua.mjs ler            → {"copos":3,"meta":15}
+// Uso:  node mcp/agua.mjs ler            → {"copos":3,"meta":10}
 //       node mcp/agua.mjs somar <copos>  → soma copos de 200 ml ao registo de hoje (aceita meios, ex.: 2.5)
 // Credenciais: DIARIO_EMAIL / DIARIO_PASSWORD; se faltarem, usa as do servidor MCP «diario» em ~/.claude.json.
 import { createClient } from '@supabase/supabase-js';
@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const META = 15; // 15 copos de 200 ml = 3 L
+const META = 10; // 10 copos de 200 ml = 2 L
 const sb = createClient('https://nocafjkyiaigxttwdkei.supabase.co', 'sb_publishable_JemTyDpY6iPhrpSAemaQDg_ws94_aBm', {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -41,13 +41,13 @@ try {
     if (!Number.isFinite(n) || n === 0) throw new Error('Quantidade inválida: ' + quant);
     copos = Math.max(0, copos + n); // negativo serve para corrigir um copo a mais
     // Mesmo caminho que a app do computador (função merge_dia), para a versão do dia avançar como lá.
-    const patch = { waterCount: copos, waterGoal: Math.max(Number(dados.waterGoal) || 0, META), savedAt: new Date().toISOString() };
+    const patch = { waterCount: copos, waterGoal: META, savedAt: new Date().toISOString() };
     const { error } = await sb.rpc('merge_dia', { p_data: dia, p_patch: patch, p_base_versao: atual?.versao ?? null });
     if (error) throw error;
   } else if (acao !== 'ler') {
     throw new Error('Uso: node agua.mjs ler | somar <copos>');
   }
-  console.log(JSON.stringify({ copos, meta: Math.max(Number(dados.waterGoal) || 0, META) }));
+  console.log(JSON.stringify({ copos, meta: META }));
 } catch (e) {
   console.error(String(e.message || e));
   process.exit(1);

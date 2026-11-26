@@ -464,7 +464,7 @@ if (Array.isArray(meals)) {
 }
 let exercises  = DAY.exercises  || [];
 let waterCount = DAY.waterCount || 0;
-let waterGoal  = Math.max(DAY.waterGoal || 0, 15);   // 15 copos de 200 ml = 3 L
+let waterGoal  = 10;   // 10 copos de 200 ml = 2 L (fixa; ignora metas antigas guardadas)
 let moods      = DAY.moods      || {};
 let habitsDone = DAY.habitsDone || {};
 
@@ -545,7 +545,7 @@ getDayQuote();
 
 const HABITS = [
   {id:'h1',icon:'🌞',name:'Exposição ao sol matinal',desc:'10-15 min de luz natural pela manhã regula o ritmo circadiano, melhora o humor e ajuda na perda de peso.'},
-  {id:'h2',icon:'💧',name:'Beber 3 L de água (15 copos)',desc:'A água ajuda a sentir saciedade, acelera o metabolismo e elimina toxinas. Essencial para perda de peso.'},
+  {id:'h2',icon:'💧',name:'Beber 2 L de água (10 copos)',desc:'A água ajuda a sentir saciedade, acelera o metabolismo e elimina toxinas. Essencial para perda de peso.'},
   {id:'h3',icon:'📵',name:'Sem ecrãs 1h antes de dormir',desc:'A luz azul suprime a melatonina e piora a qualidade do sono, que por sua vez afeta o metabolismo.'},
   {id:'h4',icon:'🚶',name:'Caminhar pelo menos 20 min',desc:'Mesmo uma caminhada curta melhora a circulação, queima calorias e reduz o apetite.'},
   {id:'h5',icon:'🦷',name:'Higiene oral completa',desc:'Escovagem + fio dentário. Escovar os dentes depois do jantar reduz a vontade de petiscar.'},
@@ -861,7 +861,7 @@ function reloadTodayFromDB() {
   meals        = fresh.meals        || {breakfast:[],lunch:[],dinner:[],snacks:[]};
   exercises    = fresh.exercises    || [];
   waterCount   = fresh.waterCount   || 0;
-  waterGoal    = Math.max(fresh.waterGoal || 0, 15);
+  waterGoal    = 10;
   selectedMood = fresh.selectedMood || '';
   habitsDone   = fresh.habitsDone   || {};
   hobbies      = fresh.hobbies      || [];
@@ -1026,7 +1026,7 @@ function updateWaterProgress() {
 }
 
 function updateWaterGoal() {
-  waterGoal = parseInt(document.getElementById('waterGoalInput').value) || 15;
+  waterGoal = parseInt(document.getElementById('waterGoalInput').value) || 10;
   renderWaterDrops();
 }
 
@@ -2042,7 +2042,7 @@ const N90_WEEKS = [
   { w:1,  phase:1, focus:'Audit & Reset',        theme:'🧭', desc:'Avalia onde estás. Define os teus 3 objetivos principais. Começa as rotinas base.' },
   { w:2,  phase:1, focus:'Sono & Energia',        theme:'🌙', desc:'Sono consistente 7-8h. Hora de deitar fixa. Sem ecrãs 1h antes de dormir.' },
   { w:3,  phase:1, focus:'Movimento Diário',      theme:'🚶', desc:'20 min de movimento todos os dias. Sem exceções. Qualquer forma conta.' },
-  { w:4,  phase:1, focus:'Alimentação Limpa',     theme:'🥗', desc:'Reduz açúcar e ultra-processados. 3 L de água. Regista tudo.' },
+  { w:4,  phase:1, focus:'Alimentação Limpa',     theme:'🥗', desc:'Reduz açúcar e ultra-processados. 2 L de água. Regista tudo.' },
   { w:5,  phase:1, focus:'Foco Profundo',         theme:'🎯', desc:'Blocos de trabalho de 90 min. Uma tarefa de cada vez. Elimina distrações.' },
   { w:6,  phase:1, focus:'Revisão Fase 1',        theme:'📊', desc:'Analisa os últimos 30 dias. O que funcionou? Ajusta o que não funcionou.' },
   // Fase 2 — Aceleração
@@ -2058,7 +2058,7 @@ const N90_WEEKS = [
 
 const N90_DAILY_CHECKS = {
   mindset:   ['✍️ Reflexão matinal (5 min)', '🙏 3 gratidões', '🎯 1 objetivo do dia definido', '📵 Sem redes sociais antes das 10h'],
-  fisico:    ['🌅 Exposição ao sol matinal', '💧 3 L de água', '🏃 20 min de movimento', '😴 Na cama antes das 23h'],
+  fisico:    ['🌅 Exposição ao sol matinal', '💧 2 L de água', '🏃 20 min de movimento', '😴 Na cama antes das 23h'],
   trabalho:  ['📋 Top 3 tarefas definidas', '⏱ Bloco de foco profundo (90 min)', '📵 Telefone silenciado no trabalho', '✅ Revisão do dia (5 min)'],
   alimentacao: ['🥗 Proteína ao pequeno-almoço', '🍽️ Comer devagar e sem distrações', '🚫 Sem açúcar depois das 20h', '📝 Refeições registadas no app'],
 };
@@ -3740,7 +3740,7 @@ function getMascotReaction() {
   let wc = 0, wg = 8;
   try {
     wc = (typeof waterCount === 'number') ? waterCount : (today.waterCount || 0);
-    wg = (typeof waterGoal === 'number' && waterGoal > 0) ? waterGoal : (today.waterGoal || 15);
+    wg = (typeof waterGoal === 'number' && waterGoal > 0) ? waterGoal : (today.waterGoal || 10);
   } catch (e) {}
 
   let sleepH = 0;
@@ -8129,7 +8129,7 @@ FASE ATUAL: ${N90_PHASES.find(p=>dayNum>=p.days[0]&&dayNum<=p.days[1])?.name} �
 DADOS REAIS DOS ÚLTIMOS 7 DIAS:
 - Sono médio: ${stats.sonoMedio}h (objetivo: 7-8h)
 - Peso atual: ${stats.pesoAtual}
-- Copos de água/dia: ${stats.aguaMedia} (objetivo: 15)
+- Copos de água/dia: ${stats.aguaMedia} (objetivo: 10)
 - Dias de trabalho registados: ${stats.diasTrabalhados}/7
 
 Gera o FOCO DESTA SEMANA com:
