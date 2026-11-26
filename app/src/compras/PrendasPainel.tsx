@@ -81,6 +81,7 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
         <span><strong>{r.porComprar}</strong> por comprar</span>
         <span>Gasto <strong>{formatarEuros(r.gasto)}</strong></span>
         <span className={passou ? 'prendas-passou' : undefined}>Previsto <strong>{formatarEuros(r.previsto)}</strong>{r.orcamento !== null ? <> de {formatarEuros(r.orcamento)}</> : null}</span>
+        {r.semValor ? <span title="Pessoas sem orçamento nem preço: ainda não contam no previsto"><strong>{r.semValor}</strong> sem valor</span> : null}
         <label className="prendas-orc">
           Orçamento
           <input

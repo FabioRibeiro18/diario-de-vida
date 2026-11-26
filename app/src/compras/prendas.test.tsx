@@ -10,6 +10,7 @@ import {
   alterarPrenda,
   anoDasPrendas,
   definirOrcamento,
+  definirOrcamentoPessoa,
   epocaDeNatal,
   guardarPrendasAtivo,
   finalizarPessoa,
@@ -46,7 +47,7 @@ describe('Prendas de Natal: dados', () => {
     l = com(l, 'd', 'Avó', 5000, 2025)
     l = alterarPrenda(l, 'a', { estado: 'comprada' })
     l = definirOrcamento(l, 2026, 5000)
-    expect(resumoPrendas(l, 2026)).toEqual({ total: 3, porComprar: 2, gasto: 3000, previsto: 6000, orcamento: 5000 })
+    expect(resumoPrendas(l, 2026)).toEqual({ total: 3, porComprar: 2, gasto: 3000, previsto: 6000, semValor: 0, orcamento: 5000 })
     expect(porPessoa(prendasDoAno(l, 2026)).map((g) => [g.para, g.prendas.length])).toEqual([['Mãe', 2], ['Pai', 1]])
   })
 
@@ -66,6 +67,20 @@ describe('Prendas de Natal: dados', () => {
     expect(lerPrendasAtivo(s, 'marta')).toBe(false)
     expect(partesCasa({ receitas: true, partilha: true }).some((p) => p.id === 'prendas')).toBe(false)
     expect(partesCasa({ receitas: true, partilha: true, prendas: true }).some((p) => p.id === 'prendas')).toBe(true)
+  })
+})
+
+describe('Prendas de Natal: previsto pelos orçamentos', () => {
+  it('conta o maior entre orçamento e prendas; finalizada conta só o gasto', () => {
+    let l = com(LISTA_VAZIA, 'a', 'Mãe', 1000)
+    l = definirOrcamentoPessoa(l, 2026, 'Mãe', 3000) // orçamento acima das prendas: 30
+    l = com(l, 'b', 'Pai', 4000)
+    l = definirOrcamentoPessoa(l, 2026, 'Pai', 2500) // prendas acima do orçamento: 40
+    l = com(l, 'c', 'Avó', 500)
+    l = definirOrcamentoPessoa(l, 2026, 'Avó', 2000)
+    l = finalizarPessoa(l, 2026, 'Avó', true) // finalizada: 5
+    l = com(l, 'd', 'Tio') // sem nada
+    expect(resumoPrendas(l, 2026)).toMatchObject({ previsto: 7500, semValor: 1 })
   })
 })
 

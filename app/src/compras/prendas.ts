@@ -113,8 +113,13 @@ export type ResumoPrendas = {
   porComprar: number
   /** Soma dos preços das que já não são só ideia. */
   gasto: number
-  /** Soma de todos os preços (ideias incluídas). */
+  /**
+   * O que se conta gastar: por pessoa, o maior entre o orçamento dela e a soma das prendas;
+   * se a pessoa está finalizada, só a soma.
+   */
   previsto: number
+  /** Pessoas ainda por finalizar sem orçamento nem preço. */
+  semValor: number
   orcamento: number | null
 }
 
@@ -124,7 +129,15 @@ export function resumoPrendas(lista: Lista, ano: number): ResumoPrendas {
     total: ps.length,
     porComprar: ps.filter((p) => p.estado === 'ideia').length,
     gasto: ps.filter((p) => p.estado !== 'ideia').reduce((s, p) => s + (p.preco ?? 0), 0),
-    previsto: ps.reduce((s, p) => s + (p.preco ?? 0), 0),
+    ...porPessoa(ps).reduce(
+      (r, g) => {
+        const soma = g.prendas.reduce((s, p) => s + (p.preco ?? 0), 0)
+        if (pessoaFinalizada(g.prendas)) return { ...r, previsto: r.previsto + soma }
+        const orc = orcamentoDaPessoa(lista, ano, g.para) ?? 0
+        return { previsto: r.previsto + Math.max(soma, orc), semValor: r.semValor + (soma || orc ? 0 : 1) }
+      },
+      { previsto: 0, semValor: 0 },
+    ),
     orcamento: lista.prendasOrcamento?.[String(ano)] ?? null,
   }
 }
