@@ -12,6 +12,7 @@ import {
   definirOrcamento,
   epocaDeNatal,
   guardarPrendasAtivo,
+  finalizarPessoa,
   lerPrendasAtivo,
   orcamentoDaPessoa,
   porPessoa,
@@ -68,6 +69,20 @@ describe('Prendas de Natal: dados', () => {
   })
 })
 
+describe('Prendas de Natal: finalizar', () => {
+  it('finaliza só aquela pessoa nesse ano, sobrevive à validação e reabre', () => {
+    let l = com(LISTA_VAZIA, 'a', 'Mãe')
+    l = com(l, 'b', 'mãe ')
+    l = com(l, 'c', 'Pai')
+    l = com(l, 'd', 'Mãe', undefined, 2025)
+    l = finalizarPessoa(l, 2026, 'Mãe', true)
+    expect(l.prendas?.filter((p) => p.fechada).map((p) => p.id)).toEqual(['a', 'b'])
+    const v = validarLista(JSON.parse(JSON.stringify(l)))!
+    expect(v.prendas?.filter((p) => p.fechada).map((p) => p.id)).toEqual(['a', 'b'])
+    expect(finalizarPessoa(v, 2026, 'Mãe', false).prendas?.some((p) => 'fechada' in p)).toBe(false)
+  })
+})
+
 describe('Prendas de Natal: ecrã', () => {
   function pagina(prendas: boolean) {
     let guardada: Lista = LISTA_VAZIA
@@ -107,6 +122,22 @@ describe('Prendas de Natal: ecrã', () => {
     expect(store.obter().prendas?.map((p) => [p.para, p.ideia, p.preco])).toEqual([['Mãe', 'Livro', 2000], ['Mãe', 'Cachecol', 1250]])
     expect(screen.getByRole('heading', { name: /Mãe/ }).textContent).toContain('32,50')
     expect(screen.queryByLabelText('Quem trata')).toBeNull()
+  })
+
+  it('finalizar encolhe a pessoa numa linha e reabrir volta a mostrar tudo', async () => {
+    const store = pagina(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Prendas de Natal' }))
+    await userEvent.type(screen.getByLabelText('Para quem'), 'Avó')
+    await userEvent.type(screen.getByLabelText('Prenda'), 'Manta')
+    await userEvent.type(screen.getByLabelText('Preço'), '25')
+    await userEvent.click(screen.getByRole('button', { name: 'Adicionar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Finalizar prendas de Avó' }))
+    expect(store.obter().prendas?.[0].fechada).toBe(true)
+    expect(screen.getByRole('heading', { name: /Avó/ }).textContent).toMatch(/Finalizado.*1 prenda.*25,00/)
+    expect(screen.queryByLabelText('Outra prenda para Avó')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir prendas de Avó' }))
+    expect(store.obter().prendas?.[0].fechada).toBeUndefined()
+    expect(screen.getByLabelText('Outra prenda para Avó')).toBeTruthy()
   })
 
   it('cada pessoa tem o seu orçamento e avisa quando passa', async () => {

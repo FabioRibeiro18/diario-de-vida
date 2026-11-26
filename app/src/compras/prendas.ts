@@ -20,6 +20,8 @@ export type Prenda = {
   /** Em cêntimos. */
   preco?: number
   estado: EstadoPrenda
+  /** A pessoa já está finalizada: não há mais nada a tratar para ela. */
+  fechada?: true
 }
 
 /** Orçamento por ano (chave "2026") e por pessoa (chave "2026|mãe"), em cêntimos. */
@@ -58,10 +60,27 @@ export function alterarPrenda(lista: Lista, id: string, patch: Partial<Omit<Pren
       if (p.id !== id) return p
       const n = { ...p, ...patch }
       if (!n.preco) delete n.preco
+      if (!n.fechada) delete n.fechada
       return n
     }),
   }
 }
+
+/** Finaliza (ou reabre) todas as prendas dessa pessoa nesse ano. */
+export function finalizarPessoa(lista: Lista, ano: number, para: string, finalizar: boolean): Lista {
+  const k = para.trim().toLocaleLowerCase('pt-PT')
+  return {
+    ...lista,
+    prendas: (lista.prendas ?? []).map((p) => {
+      if (p.ano !== ano || p.para.trim().toLocaleLowerCase('pt-PT') !== k) return p
+      if (finalizar) return { ...p, fechada: true }
+      const { fechada: _, ...resto } = p
+      return resto
+    }),
+  }
+}
+
+export const pessoaFinalizada = (prendas: Prenda[]) => prendas.length > 0 && prendas.every((p) => p.fechada)
 
 export function removerPrenda(lista: Lista, id: string): Lista {
   return { ...lista, prendas: (lista.prendas ?? []).filter((p) => p.id !== id) }
@@ -138,6 +157,7 @@ export function validarPrendas(v: unknown): Prenda[] | undefined {
       ideia: typeof p.ideia === 'string' ? p.ideia : '',
       estado: ESTADOS.includes(p.estado) ? p.estado : 'ideia',
       ...(Number.isInteger(p.preco) && p.preco > 0 ? { preco: p.preco } : {}),
+      ...(p.fechada === true ? { fechada: true as const } : {}),
     }))
 }
 

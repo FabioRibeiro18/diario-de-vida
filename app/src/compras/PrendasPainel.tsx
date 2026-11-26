@@ -7,6 +7,8 @@ import {
   anoDasPrendas,
   definirOrcamento,
   definirOrcamentoPessoa,
+  finalizarPessoa,
+  pessoaFinalizada,
   orcamentoDaPessoa,
   pessoasConhecidas,
   porPessoa,
@@ -35,7 +37,8 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
   const [orcTexto, setOrcTexto] = useState<string | null>(null)
 
   const prendas = prendasDoAno(lista, ano)
-  const grupos = porPessoa(prendas)
+  // As pessoas já finalizadas passam para o fim.
+  const grupos = porPessoa(prendas).sort((a, b) => Number(pessoaFinalizada(a.prendas)) - Number(pessoaFinalizada(b.prendas)))
   const r = resumoPrendas(lista, ano)
   const pessoas = pessoasConhecidas(lista)
 
@@ -106,6 +109,19 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
         const prontas = g.prendas.every((p) => p.estado !== 'ideia')
         const orcP = orcamentoDaPessoa(lista, ano, g.para)
         const passouP = orcP !== null && soma > orcP
+        const finalizar = (sim: boolean) => store.alterar((l) => finalizarPessoa(l, ano, g.para, sim))
+        if (pessoaFinalizada(g.prendas)) return (
+          <div key={g.para} className="prendas-pessoa prendas-finalizada">
+            <div className="prendas-pessoa-topo">
+              <h4>
+                ✓ {g.para}
+                <span className="detalhe"> · Finalizado · {g.prendas.length} {g.prendas.length === 1 ? 'prenda' : 'prendas'}{soma ? <> · {formatarEuros(soma)}</> : null}</span>
+              </h4>
+              <button type="button" className="secundario" aria-label={`Reabrir prendas de ${g.para}`} onClick={() => finalizar(false)}>Reabrir</button>
+            </div>
+            <p className="detalhe">{g.prendas.map((p) => p.ideia || 'sem nome').join(' · ')}</p>
+          </div>
+        )
         return (
           <div key={g.para} className="prendas-pessoa">
             <div className="prendas-pessoa-topo">
@@ -122,6 +138,7 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
                 erro={setErro}
                 guardar={(c) => store.alterar((l) => definirOrcamentoPessoa(l, ano, g.para, c))}
               />
+              <button type="button" className="secundario" aria-label={`Finalizar prendas de ${g.para}`} onClick={() => finalizar(true)}>Finalizar</button>
             </div>
             <ul>
               {g.prendas.map((p) => (
