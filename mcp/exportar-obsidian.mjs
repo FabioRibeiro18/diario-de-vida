@@ -447,7 +447,7 @@ for (const d of diasPassados.filter((x) => x.startsWith(mesAtual))) for (const e
   const k = `${e.tipo || 'extra'} · ${e.nome || 'sem nome'}`; extrasMes[k] = (extrasMes[k] || 0) + (e.mins || 0);
 }
 const ult7 = [...Array(7)].map((_, i) => somarDias(HOJE, -i)).filter((d) => met.has(d));
-// Água de hoje: copos de 200 ml desenhados e o ritmo (meta espalhada das 9h às 22h, como o alerta do Windows).
+// Água de hoje: copos de 200 ml desenhados e o ritmo (meta espalhada das 9h às 19h, como o alerta do Windows).
 const aguaHoje = (() => {
   const copos = met.get(HOJE)?.agua ?? 0;
   const meta = num(registos.find((r) => r.data === HOJE)?.dados?.waterGoal) ?? metaAgua;
@@ -455,13 +455,13 @@ const aguaHoje = (() => {
   const desenho = '🥛'.repeat(cheios) + (copos % 1 && cheios < meta ? '◐' : '') + '▫️'.repeat(Math.max(0, meta - Math.ceil(copos)));
   const litros = (c) => `${fmt(c * 0.2, 1)} L`;
   const [h, m] = new Date().toLocaleTimeString('pt-PT', { timeZone: 'Europe/Lisbon', hour: '2-digit', minute: '2-digit' }).split(':').map(Number);
-  const esperado = meta * Math.min(1, Math.max(0, (h + m / 60 - 9) / 13));
+  const esperado = meta * Math.min(1, Math.max(0, (h + m / 60 - 9) / 10));
   const dif = copos - esperado;
   const ritmo = copos >= meta ? '✅ meta cumprida'
     : dif >= 1 ? `à frente do ritmo (+${litros(dif)})`
     : dif <= -1 ? `⚠️ atrás do ritmo (−${litros(-dif)})` : 'no ritmo';
   // Hora do próximo copo (o painel é uma fotografia, por isso mostra a hora e não uma contagem).
-  const devido = Math.round(9 * 60 + (13 * 60 * copos) / meta);
+  const devido = Math.round(9 * 60 + (10 * 60 * copos) / meta);
   const proximo = copos >= meta ? null
     : devido <= h * 60 + m ? '⏰ Próximo copo: agora'
     : `⏰ Próximo copo às ${String(Math.floor(devido / 60)).padStart(2, '0')}:${String(devido % 60).padStart(2, '0')}`;
