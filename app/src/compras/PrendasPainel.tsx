@@ -33,6 +33,7 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
   const [para, setPara] = useState('')
   const [ideia, setIdeia] = useState('')
   const [preco, setPreco] = useState('')
+  const [estado, setEstado] = useState<EstadoPrenda>('ideia')
   const [erro, setErro] = useState('')
   const [orcTexto, setOrcTexto] = useState<string | null>(null)
 
@@ -48,9 +49,10 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
     const centimos = preco.trim() ? lerValor(preco) : undefined
     if (centimos === null) return setErro('O preço não está certo (ex.: 25 ou 19,90).')
     setErro('')
-    store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para, ideia, preco: centimos }))
+    store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para, ideia, preco: centimos, estado }))
     setIdeia('')
     setPreco('')
+    setEstado('ideia')
   }
 
   function guardarOrcamento() {
@@ -101,6 +103,9 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
         <datalist id="prendas-pessoas">{pessoas.map((p) => <option key={p} value={p} />)}</datalist>
         <input name="ideia" autoComplete="off" aria-label="Prenda" placeholder="Prenda ou ideia" value={ideia} onChange={(e) => setIdeia(e.target.value)} />
         <input name="preco" inputMode="decimal" autoComplete="off" aria-label="Preço" placeholder="€" value={preco} onChange={(e) => setPreco(e.target.value)} />
+        <select aria-label="Estado" value={estado} onChange={(e) => setEstado(e.target.value as EstadoPrenda)}>
+          {ESTADOS_PRENDA.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+        </select>
         <button type="submit">Adicionar</button>
       </form>
       {erro ? <p className="erro" role="alert">{erro}</p> : null}
@@ -180,7 +185,7 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
             <MaisUmaPrenda
               para={g.para}
               erro={setErro}
-              adicionar={(ideia, preco) => store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para: g.para, ideia, preco }))}
+              adicionar={(ideia, preco, estado) => store.alterar((l) => adicionarPrenda(l, { id: novoId(), ano, para: g.para, ideia, preco, estado }))}
             />
           </div>
         )
@@ -190,9 +195,10 @@ export function PrendasPainel({ store, lista, hoje, comDesfazer, novoId = () => 
 }
 
 /** Mais uma prenda para a mesma pessoa, cada uma com o seu valor. */
-function MaisUmaPrenda({ para, erro, adicionar }: { para: string; erro: (t: string) => void; adicionar: (ideia: string, preco?: number) => void }) {
+function MaisUmaPrenda({ para, erro, adicionar }: { para: string; erro: (t: string) => void; adicionar: (ideia: string, preco: number | undefined, estado: EstadoPrenda) => void }) {
   const [ideia, setIdeia] = useState('')
   const [preco, setPreco] = useState('')
+  const [estado, setEstado] = useState<EstadoPrenda>('ideia')
 
   function juntar(e: FormEvent) {
     e.preventDefault()
@@ -200,15 +206,19 @@ function MaisUmaPrenda({ para, erro, adicionar }: { para: string; erro: (t: stri
     const centimos = preco.trim() ? lerValor(preco) : undefined
     if (centimos === null) return erro('O preço não está certo (ex.: 25 ou 19,90).')
     erro('')
-    adicionar(ideia, centimos)
+    adicionar(ideia, centimos, estado)
     setIdeia('')
     setPreco('')
+    setEstado('ideia')
   }
 
   return (
     <form className="prenda prenda-mais" onSubmit={juntar}>
       <input autoComplete="off" aria-label={`Outra prenda para ${para}`} placeholder="+ outra prenda" value={ideia} onChange={(e) => setIdeia(e.target.value)} />
       <input inputMode="decimal" autoComplete="off" aria-label={`Preço da outra prenda para ${para}`} placeholder="€" value={preco} onChange={(e) => setPreco(e.target.value)} />
+      <select aria-label={`Estado da outra prenda para ${para}`} value={estado} onChange={(e) => setEstado(e.target.value as EstadoPrenda)}>
+        {ESTADOS_PRENDA.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
+      </select>
       <button type="submit" className="secundario">Juntar</button>
     </form>
   )
