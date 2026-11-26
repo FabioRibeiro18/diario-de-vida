@@ -1,9 +1,9 @@
-// Quando chega a hora do próximo copo. A meta espalha-se das 9h às 22h,
+// Quando chega a hora do próximo copo. A meta espalha-se das 9h às 19h,
 // igual ao alerta do Windows: estás em dia enquanto os copos bebidos
 // chegarem para o ritmo; o próximo copo é quando deixam de chegar.
 
 const INICIO = 9
-const FIM = 22
+const FIM = 19
 
 export function proximoCopo(copos: number, meta: number, agora: Date): string {
   if (meta <= 0 || copos >= meta) return 'Meta de água cumprida'
