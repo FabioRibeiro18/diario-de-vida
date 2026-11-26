@@ -57,7 +57,7 @@ describe('mensagens de erro', () => {
 describe('prompt do chat', () => {
   it('envia só totais, sem notas nem diário', () => {
     const c = contextoDoDia({ waterCount: 3, weight: '80', bedtime: '23:00', waketime: '07:00', journalEntry: 'SEGREDO', workNotes: 'SEGREDO', meals: { lunch: [{ name: 'Arroz', cal: 500 }] } })
-    expect(c).toContain('água: 3/15 copos')
+    expect(c).toContain('água: 3/10 copos')
     expect(c).toContain('peso: 80 kg')
     expect(c).toContain('sono: 8.0h')
     expect(c).toContain('500 kcal')

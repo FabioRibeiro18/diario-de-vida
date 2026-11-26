@@ -22,10 +22,10 @@ describe('resumirDia', () => {
     expect(r.exercicios).toEqual([{ nome: 'Correr', minutos: null }])
   })
 
-  it('a meta é de 15 copos (3 L), no mínimo', () => {
-    expect(resumirDia({}).metaCopos).toBe(15)
-    expect(resumirDia({ waterGoal: 8 }).metaCopos).toBe(15)
-    expect(resumirDia({ waterGoal: 20 }).metaCopos).toBe(20)
+  it('a meta é sempre de 10 copos (2 L)', () => {
+    expect(resumirDia({}).metaCopos).toBe(10)
+    expect(resumirDia({ waterGoal: 8 }).metaCopos).toBe(10)
+    expect(resumirDia({ waterGoal: 15 }).metaCopos).toBe(10)
   })
 
   it('aguenta um dia vazio', () => {
