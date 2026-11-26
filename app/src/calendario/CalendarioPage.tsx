@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import type { DayStore } from '../dados/dayStore'
+import { lerAusencia, type Ausencia } from '../dados/trabalho'
 import { formatarData } from '../dados/resumoDia'
 import { REPETICOES, fimDoEvento, gerarIcs, novoEventoPessoal, recolherEventos, urlGoogle, type Evento, type EventoPessoal, type Preferencias } from './calendario'
 
@@ -21,7 +23,11 @@ type Props = {
   armazem?: { getItem(k: string): string | null; setItem(k: string, v: string): void }
   pedirPermissao?: () => Promise<boolean>
   onMudou?: () => void
+  // para mostrar na grelha as férias e folgas da página Trabalho
+  dias?: Pick<DayStore, 'daysBetween' | 'refresh' | 'subscribe' | 'version'>
 }
+
+const SEM_DIAS = { subscribe: () => () => {}, version: () => 0 }
 
 function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoal) => Promise<boolean> }) {
   const [titulo, setTitulo] = useState('')
@@ -65,7 +71,7 @@ function FormEvento({ hoje, onCriar }: { hoje: string; onCriar: (e: EventoPessoa
   )
 }
 
-export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, guardarPessoais, google, uid, armazem, pedirPermissao, onMudou }: Props) {
+export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, guardarPessoais, google, uid, armazem, pedirPermissao, onMudou, dias }: Props) {
   const [config, setConfig] = useState<ConfigCalendario | null>(null)
   const [erro, setErro] = useState('')
   const [erroGuardar, setErroGuardar] = useState('')
@@ -97,6 +103,16 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
   const inicioVisivel = somarDias(inicioMes, -6)
   const de = inicioVisivel < hoje ? inicioVisivel : hoje
   const ate = fimMes > somarDias(hoje, 60) ? fimMes : somarDias(hoje, 60)
+
+  useSyncExternalStore((dias ?? SEM_DIAS).subscribe, (dias ?? SEM_DIAS).version)
+  useEffect(() => {
+    if (dias) void dias.refresh(inicioVisivel, fimMes)
+  }, [dias, inicioVisivel, fimMes])
+  const ausencias = new Map<string, Ausencia>()
+  for (const d of dias?.daysBetween(inicioVisivel, fimMes) ?? []) {
+    const a = lerAusencia(d.dados)
+    if (a) ausencias.set(d.data, a)
+  }
 
   const atualizarGoogle = useCallback(async () => {
     if (!google) return
@@ -247,6 +263,7 @@ export function CalendarioPage({ hoje, carregar, abrirExterno, guardarFicheiro, 
               hoje={hoje}
               escolhido={escolhido}
               eventos={naGrelha}
+              ausencias={ausencias}
               onEscolher={setEscolhido}
               onMudarMes={mudarMes}
               onHoje={() => {

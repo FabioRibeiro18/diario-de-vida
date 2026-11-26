@@ -320,4 +320,9 @@ describe('feriados e descanso na grelha', () => {
     expect(natal).toHaveAccessibleName('25 de dezembro, Feriado, Natal, 1 evento')
     expect(natal).toHaveTextContent('Jantar')
   })
+  it('mostra as férias e folgas da página Trabalho', () => {
+    render(<MesCalendario ano={2026} mes={11} hoje={HOJE} escolhido={HOJE} eventos={[]} ausencias={new Map([['2026-12-09', 'ferias'], ['2026-12-10', 'folga']])} onEscolher={vi.fn()} onMudarMes={vi.fn()} onHoje={vi.fn()} />)
+    expect(screen.getByRole('button', { name: /^9 de dezembro/ })).toHaveAccessibleName('9 de dezembro, Férias')
+    expect(screen.getByRole('button', { name: /^10 de dezembro/ })).toHaveAccessibleName('10 de dezembro, Folga')
+  })
 })

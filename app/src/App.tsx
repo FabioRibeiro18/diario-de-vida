@@ -599,6 +599,7 @@ export default function App() {
             armazem={window.localStorage}
             pedirPermissao={pedirPermissaoNotificacoes}
             onMudou={() => void atualizarEventosAviso()}
+            dias={store ?? undefined}
             abrirExterno={abrirExterno}
             guardarFicheiro={guardarFicheiro}
             guardarPessoais={async (eventos) => {

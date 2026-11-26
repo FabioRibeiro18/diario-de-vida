@@ -1,4 +1,4 @@
-import { diaSemTrabalho } from '../dados/trabalho'
+import { diaSemTrabalho, type Ausencia } from '../dados/trabalho'
 import { diasDoMes } from './avisosEventos'
 import type { Evento } from './calendario'
 
@@ -16,9 +16,11 @@ type Props = {
   onEscolher: (data: string) => void
   onMudarMes: (delta: number) => void
   onHoje: () => void
+  // férias e folgas marcadas na página Trabalho, por data
+  ausencias?: Map<string, Ausencia>
 }
 
-export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, onMudarMes, onHoje }: Props) {
+export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, onMudarMes, onHoje, ausencias }: Props) {
   const porDia = new Map<string, Evento[]>()
   for (const e of eventos) porDia.set(e.data, [...(porDia.get(e.data) ?? []), e])
   return (
@@ -37,7 +39,8 @@ export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, 
           const nome = FORMATO_DIA.format(new Date(a, m - 1, dd))
           // Como na página Trabalho: fim de semana é Descanso; feriado mostra o nome por baixo.
           const livre = diaSemTrabalho(d.data)
-          const marca = livre ? (livre === 'Descanso' ? 'Descanso' : 'Feriado') : null
+          const ausencia = ausencias?.get(d.data)
+          const marca = ausencia ? (ausencia === 'ferias' ? 'Férias' : 'Folga') : livre ? (livre === 'Descanso' ? 'Descanso' : 'Feriado') : null
           const feriadoNome = livre && livre !== 'Descanso' ? livre : null
           return (
             <button
@@ -50,7 +53,7 @@ export function MesCalendario({ ano, mes, hoje, escolhido, eventos, onEscolher, 
               onClick={() => onEscolher(d.data)}
             >
               <span className="mes-numero">{dd}</span>
-              {marca ? <span className={`mes-evento mes-livre${feriadoNome ? ' feriado' : ''}`}>{marca}</span> : null}
+              {marca ? <span className={`mes-evento mes-livre${feriadoNome ? ' feriado' : ''}${ausencia ? ` ${ausencia}` : ''}`}>{marca}</span> : null}
               {feriadoNome ? <small>{feriadoNome}</small> : null}
               {doDia.slice(0, MAX_VISIVEIS).map((e) => <span className="mes-evento" key={`${e.tipo}-${e.id ?? e.titulo}-${e.inicio}`}>{e.inicio ? `${e.inicio} ` : ''}{e.titulo}</span>)}
               {doDia.length > MAX_VISIVEIS ? <small>+{doDia.length - MAX_VISIVEIS}</small> : null}

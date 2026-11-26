@@ -502,6 +502,7 @@ label.orcamento-pct { flex-direction: row; justify-content: flex-start; align-it
 .mes-numero { font-size: 13px; }
 .mes-dia.hoje .mes-numero { font-weight: 700; color: var(--acento); }
 .mes-evento { overflow: hidden; padding: 1px 4px; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; background: var(--borda); border-radius: 4px; }
+.mes-livre.ferias { color: #fff; background: var(--acento); }
 .mes-dia small { font-size: 11px; color: var(--suave); }
 .botao-categoria { padding: 0; font: inherit; font-weight: 500; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--borda); }
 .botao-categoria:hover, .botao-categoria[aria-pressed="true"] { color: var(--acento); text-decoration-color: currentColor; }
